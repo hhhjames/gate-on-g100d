@@ -1,0 +1,189 @@
+/* Drawing for the Gate panel: straight onto the LCD layer in its own 960 x 640 pixels, one small rectangle at a time.
+ * Only what changed is drawn. Everything stands on a soft shade that is known for every pixel (one value for the row, one
+ * for the column), so a rectangle can be redrawn alone without reading the screen back.
+ *
+ * Letters are outlines (gate_font.inc), filled with exact area coverage: every size is sharp. A line of text is built
+ * as a coverage plane in the band buffer, then laid over the shade together with its own soft shadow. */
+#include "gate_font.inc"
+
+#define GW 960
+#define GH 640
+#define GSTRIDE gstride
+#define COV_MAX 52736                                /* bytes of the band buffer for the plane; the rest is for one letter */
+#define INK  0xF3F4EFu
+#define LIME 0xD7FF3Eu
+static int gstride;                                 /* words from row to row: the layer, or the line for the live view */
+static u32 ink, spent;                              /* the colour of the letters; pixels laid down in this round */
+enum { FACE_TEXT, FACE_LABEL };
+
+void p_osd_clean(const u32 *p, int w, int h);        /* plat: write w x h pixels of the LCD layer back to memory */
+int g_cam_text(const char *s, int px, u8 *plane, int w, int h, int x, int y);   /* bitmap.inc: the camera's own font */
+
+static u32 *osd;
+enum { SIDE_FLAT = 352 };                            /* the shade of the columns is the same up to here, and none from side_end on */
+static u8 shade[GH], side[GW]; static int side_end;
+static u8 *cov; static int cov_w, cov_h;
+static short *acc; static int acc_w;
+
+#define FAST __attribute__((optimize("O2")))
+static __attribute__((always_inline)) inline u32 mul255(u32 a, u32 b) { return (a * b * 257u + 32768u) >> 16; }
+/* colour c at alpha a over black at alpha s, as the LCD layer stores it: RRGGBBAA, already multiplied by alpha */
+static __attribute__((always_inline)) inline u32 over(u32 c, u32 a, u32 s)
+{
+    return mul255(c >> 16 & 255, a) << 24 | mul255(c >> 8 & 255, a) << 16 | mul255(c & 255, a) << 8 | (a + mul255(s, 255 - a));
+}
+static __attribute__((always_inline)) inline u32 at_x(int x, u32 s) { return x < side_end ? side[x] + mul255(s, 255u - side[x]) : s; }
+static void ramp(u8 *to, const short *at, const u8 *a, int n)      /* n points; before the first and after the last it stays as it is */
+{
+    for (int i = 0; i < n - 1; i++) for (int k = at[i]; k < at[i + 1]; k++) to[k] = (u8)(a[i] + (a[i + 1] - a[i]) * (k - at[i]) / (at[i + 1] - at[i]));
+}
+static void shade_init(int list)                     /* a value: only the foot is dark. The films: the head, the foot and the left */
+{
+    static const short Y[] = { 0, 300, 340, 390, 470, 560, 640 }; static const u8 A[] = { 0, 0, 30, 112, 160, 190, 208 };
+    static const short LY[] = { 0, 44, 74, 104, 500, 536, 566, 640 }; static const u8 LA[] = { 176, 142, 50, 0, 0, 92, 172, 208 };
+    static const short LX[] = { 0, SIDE_FLAT, 396, 450, 500 }; static const u8 LB[] = { 158, 158, 112, 28, 0 };
+    ramp(shade, list ? LY : Y, list ? LA : A, list ? 8 : 7);
+    ramp(side, LX, LB, 5); side_end = list ? LX[4] : 0;
+}
+static FAST void bar(int x, int y, int w, int h, u32 c, u32 a)
+{
+    if (x < 0) { w += x; x = 0; }
+    if (x + w > GW) w = GW - x;
+    if (w <= 0) return;
+    for (int j = y; j < y + h; j++) {
+        u32 *p = osd + j * GSTRIDE + x, s = shade[j], v = 0, was = 256; int i = 0;
+        if (x < SIDE_FLAT && side_end) for (v = over(c, a, at_x(0, s)); i < w && x + i < SIDE_FLAT; i++) p[i] = v;
+        if (!a) for (; i < w && x + i < side_end; i++) p[i] = at_x(x + i, s);
+        else for (; i < w && x + i < side_end; i++) { u32 k = side[x + i]; if (k != was) { v = over(c, a, at_x(x + i, s)); was = k; } p[i] = v; }
+        for (v = over(c, a, s); i < w; i++) p[i] = v;
+    }
+    p_osd_clean(osd + y * GSTRIDE + x, w, h);
+}
+static void wipe(int x, int y, int w, int h) { bar(x, y, w, h, 0, 0); }
+
+/* ---- one letter ---- */
+static FAST void seg(int x0, int y0, int x1, int y1)      /* an edge, 1/256 px: how much of every cell lies to its right */
+{
+    if (y0 == y1) return;
+    int dir = 1; if (y0 > y1) { int t = x0; x0 = x1; x1 = t; t = y0; y0 = y1; y1 = t; dir = -1; }
+    for (int r = y0 >> 8, y = y0, x = x0; y < y1; r++) {
+        int ye = (r + 1) << 8; if (ye > y1) ye = y1;
+        int xe = ye == y1 ? x1 : x0 + (x1 - x0) * (ye - y0) / (y1 - y0), a = x < xe ? x : xe, b = x < xe ? xe : x, left = (ye - y) * dir, all = left, w = b - a;
+        short *q = acc + r * acc_w;
+        for (int c = a >> 8, p = a;; c++) {
+            int e = (c + 1) << 8, last = e >= b; if (last) e = b;
+            int d = last ? left : all * (e - p) / w, part = d * (((p + e) >> 1) - (c << 8)) / 16;
+            left -= d; q[c] += (short)(d * 16 - part); q[c + 1] += (short)part; p = e;
+            if (last) break;
+        }
+        y = ye; x = xe;
+    }
+}
+static void curve(int x0, int y0, int x1, int y1, int x2, int y2)
+{
+    int n = 1 + g_isqrt((u32)(ABS(x0 - 2 * x1 + x2) + ABS(y0 - 2 * y1 + y2)) / 90), px = x0, py = y0;
+    for (int i = 1; i <= n; i++) {
+        int k = n - i, x = i == n ? x2 : (k * k * x0 + 2 * k * i * x1 + i * i * x2) / (n * n), y = i == n ? y2 : (k * k * y0 + 2 * k * i * y1 + i * i * y2) / (n * n);
+        seg(px, py, x, y); px = x; py = y;
+    }
+}
+static const gf_glyph *glyph_of(int face, unsigned cp)
+{
+    const gf_glyph *t = face ? GF_LABEL : GF_TEXT; int lo = 0, hi = (int)(face ? sizeof GF_LABEL : sizeof GF_TEXT) / (int)sizeof *t;
+    while (lo < hi) { int m = (lo + hi) >> 1; if (t[m].cp == cp) return t + m; if (t[m].cp < cp) lo = m + 1; else hi = m; }
+    return 0;
+}
+static void letter(int face, const gf_glyph *g, int px, int x8, int base)      /* x8: 1/256 px, base: row of the baseline */
+{
+    const u8 *d = (face ? GF_LABEL_pts : GF_TEXT_pts) + 3 * g->off; int n = g->n, k = px * 256;
+    if (!n) return;
+    int x0 = 1 << 30, y0 = x0, x1 = -x0, y1 = -x0;
+#define PT(i, X, Y, F) int F = d[3 * (i)] | d[3 * (i) + 1] << 8 | d[3 * (i) + 2] << 16, X = ((F >> 13) - 64) * k / 1000 + x8, Y = base * 256 - ((F >> 2 & 2047) - 256) * k / 1000
+    for (int i = 0; i < n; i++) { PT(i, x, y, f); (void)f; if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y; }
+    int cx = x0 >> 8, cy = y0 >> 8, w = (x1 >> 8) - cx + 3, h = (y1 >> 8) - cy + 1;
+    if (w * h > 8180) return;
+    acc_w = w; for (int i = 0; i < w * h; i++) acc[i] = 0;
+    int ox = cx * 256, oy = cy * 256, sx = 0, sy = 0, px_ = 0, py_ = 0, qx = 0, qy = 0, ctrl = 0, fresh = 1;
+    for (int i = 0; i < n; i++) {
+        PT(i, x, y, f); x -= ox; y -= oy;
+        if (fresh) { sx = px_ = x; sy = py_ = y; fresh = ctrl = 0; }
+        else if (f & 2) { if (ctrl) curve(px_, py_, qx, qy, x, y); else seg(px_, py_, x, y); px_ = x; py_ = y; ctrl = 0; }
+        else { if (ctrl) { int mx = (qx + x) / 2, my = (qy + y) / 2; curve(px_, py_, qx, qy, mx, my); px_ = mx; py_ = my; } qx = x; qy = y; ctrl = 1; }
+        if (f & 1) { if (ctrl) curve(px_, py_, qx, qy, sx, sy); else seg(px_, py_, sx, sy); fresh = 1; }
+    }
+#undef PT
+    for (int j = 0; j < h; j++) {
+        if (cy + j < 0 || cy + j >= cov_h) continue;
+        const short *q = acc + j * w; u8 *o = cov + (cy + j) * cov_w + cx; int sum = 0;
+        for (int i = 0; i < w; i++) {
+            sum += q[i]; int v = (sum < 0 ? -sum : sum) >> 4;
+            if (v && cx + i >= 0 && cx + i < cov_w) { v += o[i]; o[i] = (u8)(v > 255 ? 255 : v); }
+        }
+    }
+}
+
+/* ---- a line of text ---- */
+static unsigned next_char(const char **s)
+{
+    const u8 *p = (const u8 *)*s; unsigned c = *p++; int n = c >= 0xf0 ? 3 : c >= 0xe0 ? 2 : c >= 0xc0 ? 1 : 0;
+    if (n) c &= 0x3fu >> n;
+    while (n-- && (*p & 0xc0) == 0x80) c = c << 6 | (*p++ & 63);
+    *s = (const char *)p; return c;
+}
+static int ours(const char *s, int face) { while (*s) { unsigned c = next_char(&s); if (c != ' ' && c != 0x3000 && !glyph_of(face, c)) return 0; } return 1; }
+static int text_w(const char *s, int px, int face)
+{
+    if (!ours(s, face)) return g_cam_text(s, px, 0, 0, 0, 0, 0);
+    int w = 0;
+    while (*s) { unsigned c = next_char(&s); w += c == ' ' ? 250 : c == 0x3000 ? 1000 : glyph_of(face, c)->adv; }
+    return (w * px + 999) / 1000;
+}
+static int text_fit(const char *s, int px, int least, int room, int face) { while (px > least && text_w(s, px, face) > room) px -= 2; return px; }
+static void text_begin(int w, int h)                 /* an empty plane */
+{
+    u32 n; cov = (u8 *)p_scratch(&n); acc = (short *)(cov + COV_MAX); cov_w = (w + 3) & ~3; cov_h = h;
+    u32 *p = (u32 *)cov; for (int i = cov_w * h / 4; i > 0; i--) *p++ = 0;
+}
+static void text_add(const char *s, int px, int face, int x, int base)
+{
+    if (!ours(s, face)) { g_cam_text(s, px, cov, cov_w, cov_h, x, base); return; }
+    int at = x * 256;
+    while (*s) {
+        unsigned c = next_char(&s); const gf_glyph *g = c == ' ' || c == 0x3000 ? 0 : glyph_of(face, c);
+        if (g) letter(face, g, px, at, base);
+        at += (g ? g->adv : c == ' ' ? 250 : 1000) * px * 256 / 1000;
+    }
+}
+static u32 halo = 118;                               /* full shadow = 0.55 */
+static FAST void text_put(int x, int y, u32 al)           /* the plane over the shade, with a soft shadow around the letters */
+{
+    enum { R = 4 }; u16 *col = (u16 *)acc; int w = cov_w, h = cov_h; u32 k = al * halo, c1 = ink;
+    if (x + w > GW) x = GW - w;
+    int slope = x < side_end && side[x] != (x + w - 1 < side_end ? side[x + w - 1] : 0);
+    spent += (u32)(w * h);
+    if (!halo) {                                     /* on the dark ground of the menu: no shadow needed */
+        for (int j = 0; j < h; j++) {
+            const u8 *c = cov + j * w; u32 *d = osd + (y + j) * GSTRIDE + x, s = at_x(x, shade[y + j]), flat = over(0, 0, s);
+            for (int i = 0; i < w; i++) d[i] = c[i] ? over(c1, mul255(c[i], al), s) : flat;
+        }
+        p_osd_clean(osd + y * GSTRIDE + x, w, h); return;
+    }
+    for (int i = 0; i < w; i++) col[i] = 0;
+    for (int j = 0; j < R && j < h; j++) for (int i = 0; i < w; i++) col[i] = (u16)(col[i] + cov[j * w + i]);
+    for (int j = 0; j < h; j++) {
+        const u8 *c = cov + j * w, *in = j + R < h ? c + R * w : 0, *out = j > R ? c - (R + 1) * w : 0;
+        if (in) for (int i = 0; i < w; i++) col[i] = (u16)(col[i] + in[i]);
+        if (out) for (int i = 0; i < w; i++) col[i] = (u16)(col[i] - out[i]);
+        u32 *d = osd + (y + j) * GSTRIDE + x, row = shade[y + j], s = at_x(x, row), run = 0;
+        for (int i = 0; i < R; i++) run += col[i];
+        for (int i = 0; i < w; i++) {
+            if (i + R < w) run += col[i + R];
+            if (i > R) run -= col[i - R - 1];
+            u32 b = (run * k) >> 22;
+            if (slope) s = at_x(x + i, row);
+            u32 a = c[i]; b += mul255(s, 255 - b);
+            d[i] = a ? over(c1, mul255(a, al), b) : b;
+        }
+    }
+    p_osd_clean(osd + y * GSTRIDE + x, w, h);
+}

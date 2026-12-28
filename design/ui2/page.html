@@ -1,0 +1,86 @@
+<!doctype html>
+<html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Gate：G100D 固件界面样稿</title>
+<style>
+%%FONTS%%
+:root{--cn:"Gate UI","Source Han Sans SC","Microsoft YaHei UI","PingFang SC",sans-serif;--ink:#141517;--mut:#5D5C57;--line:#C6C3BA;--bg:#E7E6E1;color-scheme:light}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:500 16px/1.75 "Barlow",var(--cn)}
+.w{max-width:1240px;margin:0 auto;padding:0 28px 48px}h1{font-size:30px;line-height:1.2;font-weight:600;margin:0}h2{font-size:24px;line-height:1.4;font-weight:600;margin:0 0 6px}p{margin:0}
+header{padding:20px 0 12px;display:flex;align-items:center;gap:18px;flex-wrap:wrap}header p{color:var(--mut)}header .emb{fill:var(--ink)}header .emb .a{fill:#FF4D00}
+%%LCD%%
+.opts{display:grid;gap:6px;margin-bottom:14px}.opts.below{margin:16px 0 0}.opts>div{display:flex;gap:6px 26px;flex-wrap:wrap}.opts [role=group]{display:flex;align-items:center;gap:2px;flex-wrap:wrap}.opts span{color:var(--mut);font-size:14px;margin-right:8px;min-width:30px}
+.opts button{all:unset;box-sizing:border-box;cursor:pointer;padding:4px 11px;border-radius:3px;white-space:nowrap}.opts button:hover{background:#D8D6CE}.opts button[aria-pressed=true]{background:#CFCCC2}.opts .v button{padding:4px 15px}.opts .v button[aria-pressed=true]{background:var(--ink);color:#fff}
+.opts .tt,.opts .tt:hover,.opts .tt[aria-pressed=true]{width:26px;height:26px;padding:0;border-radius:50%;margin:3px 5px;background:linear-gradient(135deg,var(--a) 0 50%,var(--b) 50%);box-shadow:inset 0 0 0 1px rgba(0,0,0,.22)}.opts .tt[aria-pressed=true]{outline:2px solid var(--ink);outline-offset:2px}.opts .nm2{color:var(--mut);font-size:14px;margin:0 0 0 6px}
+.opts button:focus-visible,.ctl button:focus-visible{outline:3px solid #1F5EFF;outline-offset:2px}
+.body{background:#1A1B1C;border-radius:20px;padding:20px;display:grid;grid-template-columns:minmax(0,1fr) 212px;gap:24px;align-items:center}.body .fit{border-radius:3px;touch-action:none}.real .fit{width:240px;margin:0 auto}
+.ctl{display:grid;gap:16px;justify-items:center;color:#D5D8DB}.ctl button{all:unset;box-sizing:border-box;cursor:pointer;text-align:center;background:#2E3134;font:500 14px/1.2 "Barlow",var(--cn);-webkit-tap-highlight-color:transparent;touch-action:none;user-select:none;-webkit-user-select:none}.ctl button:active{background:#4A4E53}
+.ctl .top{display:grid;grid-template-columns:64px 76px 64px;gap:4px;align-items:center}.ctl .sh{width:76px;height:76px;border-radius:38px;background:#D9DCDF;color:#16181A;font-size:15px;line-height:76px}.ctl .sh:active{background:#fff}.ctl .fd{height:52px;line-height:52px;background:repeating-linear-gradient(90deg,#3A3E42 0 4px,#26282B 4px 8px);font-size:20px}.ctl .fd:first-child{border-radius:26px 0 0 26px}.ctl .fd:last-child{border-radius:0 26px 26px 0}
+.ctl .mid,.ctl .low{display:flex;justify-content:space-between;width:204px}.ctl .mid button,.ctl .low button{width:62px;height:42px;border-radius:21px;line-height:42px}.ctl .rec{background:#C62A1E;color:#fff}.ctl .rec:active{background:#E2493C}
+.ring4{position:relative;width:188px;height:188px;border-radius:94px;background:#232527;border:12px solid #34373B;touch-action:none}.ring4 button{position:absolute;width:50px;height:50px;background:none;line-height:50px;font-size:17px;border-radius:25px}.ring4 .U{left:57px;top:2px}.ring4 .D{left:57px;bottom:2px}.ring4 .L{left:2px;top:57px}.ring4 .R{right:2px;top:57px}.ring4 .SET{left:52px;top:52px;width:60px;height:60px;border-radius:30px;background:#3D4145;line-height:60px;font-size:15px}
+.ctl .rd{display:flex;gap:6px}.ctl .rd button{width:99px;height:38px;line-height:38px;border-radius:19px 5px 5px 19px;font-size:14px}.ctl .rd button+button{border-radius:5px 19px 19px 5px}
+.info{display:grid;grid-template-columns:1.2fr 1fr 1fr;gap:36px;margin-top:26px}.info h3{font-size:14px;font-weight:500;color:var(--mut);margin:7px 0 4px}.info p{max-width:440px}.info dl{display:grid;grid-template-columns:auto 1fr;gap:2px 16px;margin:0}.info dt{white-space:nowrap}.info dd{margin:0;color:#3F3E3B}
+.kb{margin-top:28px;padding-top:14px;border-top:1px solid var(--line);color:var(--mut);font-size:14px}.kb b{font-weight:600;color:var(--ink)}
+@media(max-width:940px){.body{grid-template-columns:1fr;gap:18px}.ctl{grid-template-columns:auto auto;justify-content:center;column-gap:26px;align-items:center}.ctl .ring4{grid-column:2;grid-row:1/4}.info{grid-template-columns:1fr;gap:16px}}
+@media(max-width:560px){.w{padding:0 14px 36px}.body{padding:10px 10px 18px;border-radius:14px}h1{font-size:28px}header{padding:18px 0 14px;gap:14px}.ctl{column-gap:8px;grid-template-columns:168px 158px}.ctl .top{grid-template-columns:50px 66px 50px}.ctl .sh{width:66px;height:66px;line-height:66px}.ctl .mid,.ctl .low{width:166px}.ctl .mid button,.ctl .low button{width:52px}.ctl .rd button{width:80px}.ring4{width:158px;height:158px;border-width:8px}.ring4 button{width:44px;height:44px;line-height:44px}.ring4 .U{left:49px}.ring4 .D{left:49px}.ring4 .L{top:49px}.ring4 .R{top:49px}.ring4 .SET{left:43px;top:43px;width:56px;height:56px;line-height:56px}.opts button{padding:4px 9px}.opts .v button{padding:4px 10px}}
+@media(prefers-reduced-motion:reduce){.lcd *{animation-duration:.01s!important;transition:none!important}}
+</style></head><body><div class="w">
+<header><h1>Gate</h1><p>G100D 固件界面样稿。按键照相机右手边排列，直接按就行。</p></header>
+<div class="opts"><div><div class="v" role="group" aria-label="画面"></div></div>
+<div><div data-k="th6" role="group" aria-label="主题"></div><div data-k="lamp" role="group" aria-label="明暗"></div><div data-k="pa" role="group" aria-label="配色"></div></div></div>
+<div class="body"><div class="fit"><div class="lcd"></div></div>
+<div class="ctl"><div class="top"><button class="fd" data-a="F-" aria-label="前转盘向左">‹</button><button class="sh" data-h="shot">快门</button><button class="fd" data-a="F+" aria-label="前转盘向右">›</button></div>
+<div class="mid"><button data-a="FN1">Fn1</button><button class="rec" data-a="REC">录像</button></div>
+<div class="ring4"><button class="U" data-a="U" aria-label="上">▲</button><button class="L" data-a="L" aria-label="左">◀</button><button class="SET" data-a="SET">SET</button><button class="R" data-a="R" aria-label="右">▶</button><button class="D" data-a="D" aria-label="下">▼</button></div>
+<div class="rd"><button data-a="-">后转盘 ‹</button><button data-a="+">› 后转盘</button></div>
+<div class="low"><button data-a="FN2">Fn2</button><button data-h="disp">DISP</button></div></div></div>
+<div class="opts below"><div><div data-k="bd" role="group" aria-label="边框"><span>边框</span></div><div data-k="asp" role="group" aria-label="画幅"><span>画幅</span></div></div>
+<div><div data-k="scene" role="group" aria-label="样片"><span>样片</span></div><div data-k="acc" role="group" aria-label="指示色"><span>指示色</span></div><div data-k="th" role="group" aria-label="小图"><span>小图</span></div><div data-k="real" role="group" aria-label="大小"><button>实物大小</button></div></div></div>
+<div class="info" aria-live="polite"></div>
+<p class="kb">键盘：<b>D</b> DISP（取景时按住半秒打开片袋）　<b>方向键</b>　<b>回车</b> SET　<b>[ ]</b> 或滚轮 后转盘　<b>, .</b> 前转盘　<b>F</b> Fn1　<b>Esc</b> Fn2　<b>空格</b> 快门（按住是半按）　<b>R</b> 录像。样片来自 Unsplash，胶片颜色用真实色表，片罐由固件自己的代码画出，包用片门自己的模型重新渲染。片门那一组胶片来自片门胶片包，作者和许可写在“关于”里。</p>
+</div>
+<script>const DATA=%%DATA%%;</script><script>%%CORE%%</script><script>%%THEMES%%</script><script>%%QR%%</script><script>%%FRAMES%%</script><script>%%SCREENS%%</script>
+<script>
+const OUT=[['SET','装上，点照片也行'],['Fn2','全部不改，退出'],['DISP','短按开菜单，按住看原图']],KEYS={bag:[['左右、转盘','换一卷'],['下','换胶片，再往下是调整'],['Fn1','这一卷的调整清零'],...OUT],film:[['左右、后转盘','换一款'],['前转盘','换一组'],['上下','回片袋，或去调整'],['Fn1','不加胶片'],...OUT],adj:[['左右、转盘','改数值'],['上下','换一项'],['Fn1','恢复默认'],...OUT]};
+const LIVEK=[['长按 DISP','打开片袋，点左下角标签也行'],['短按 DISP','还是原厂的显示切换'],['其他按键','都归原厂，和现在一样']];
+const INFO={
+none:['取景','照片占满屏幕，四周什么都不加。下面只有一行：装的哪一卷，拍到第几张，快门光圈感光度，曝光偏多少。转动转盘时，那个值会展开成镜头环上的刻度。',LIVEK,'这一行画在原厂“无信息”那一屏上，要先找到怎么认出这一屏。快门、光圈、感光度也要在 V1.5 上重新定位。找到之前，先只显示胶片和张数。'],
+gate:['边框：片门','胶片背后那道金属框。右上角的缺口是这卷胶片的记号，每卷都不一样，和大画幅页片的暗码一个道理。',LIVEK,'只用到胶片编号，六款里最先做。所有边框都要先在相机菜单里把图标放到画面外，照片才会让出位置。让出多少是算出来的，还没在相机上看过。'],
+sites:['边框：感光点','两边是没点亮的感光点。左边亮起来的是直方图，每个点只认自己那种颜色，和片门里的一样。最上面发红就是过曝了。右边是曝光偏多少。按下快门，会一行行读出来。',LIVEK,'直方图要能稳定读到取景画面。读不到就只留右边和快门那一下。'],
+needle:['边框：指针','老取景器的样子。左边快门，右边光圈，指针停在现在的位置，还能往哪边调一眼就知道。',LIVEK,'要先找到快门和光圈的读数。'],
+proof:['边框：小样','这一卷拍了什么，就一格一格贴在两边。拍满 36 张，正好填满。',LIVEK,'拍照时要顺手缩一张 39×26 的小图存进卡里，速度还没测。'],
+paper:['边框：放大纸','像把底片夹锉大一圈放出来的照片。黑边每拍一张都不一样，数字写在纸边上。',LIVEK,'黑边由程序现画，不占空间。晚上白边会刺眼，适合白天用。'],
+lcd:['边框：肩屏','下面是一条肩屏，平时灰底黑字。一动转盘，背光就亮起来。',LIVEK,'字形很省空间，第二个做。快门、光圈、感光度等找到读数再加。'],
+bag:['片袋','和片门首页是同一只包。五个口袋装五卷，每一格记着一款胶片和它的调整。左右一换，那一罐就提起来，画面马上跟着变。按 SET，片门在罐子那里合上，再从那里打开，就装好了。',KEYS.bag,'片罐先在电脑上用固件自己的代码画好，每罐约 15 KB，包口一张 70 KB，都放在卡里，打开时直接贴上。读卡和画图各要多久，还没在相机上量过。卡里没有这些图，就画一条素色包口，放盒标。'],
+film:['胶片','包沉下去，只留包口，上面排着十项。取景器里站着的这一卷，整个画面就是它，不用再画一张小的，所以只画左右四张。最外面两张故意不对焦，差不多省一半计算。',KEYS.film,'按相机上量过的速度粗算，四张约 3 毫秒。先出粗的再变清楚，转得快就只出粗的。还要先证明能稳定读到取景画面。读不到就换成胶片盒标，版面不用改。'],
+adj:['调整','一次只改一个值，刻度从指针下面滑过去。刻度下面的短横是默认位置，转回来很容易。转到头是一段斑马纹，和片门一样。',KEYS.adj,'颗粒、柔光、光晕只写进照片，相机的取景画面显示不出来，所以这里直接写明。'],
+menu:['菜单','五页就是包的五个口袋，左边是选项，右边一句话说明。',[['上下','选一项'],['左右、转盘','改这一项'],['前转盘','换一页'],['Fn2','回取景']],'几乎不占内存。现在的菜单先留着当退路，等新界面稳定了再换成它。'],
+about:['关于','固件叫 Gate，和片门用同一个标志。这里能扫码看片门，也能把这一格的胶片和调整带到手机上。恢复默认设置要先把裂开的字对准，不会误按。',[['上下','选一项'],['左右、转盘','对准裂像'],['前转盘','换一页'],['Fn2','回取景']],'配方那个二维码是真的，手机现在就能扫出文字。片门还要加一个“认出配方”的入口。下载地址等你定。'],
+bags:['换包','片门的六个主题、十八套配色都在。转盘换配色，上下换主题，前转盘换日夜。包就在下面跟着换，装的胶片不动。',[['左右、后转盘','换配色'],['上下','换主题'],['前转盘','夜和日'],['SET','就背这只'],['Fn2','不换了']],'点阵全由程序画，不用素材，可以最先上机。其他五套是图，每张 70 KB，放在卡里，背哪只读哪只。'],
+rec:['录像','画面照样完整，读数全放在下面的黑边里。',[['录像键','开始和停止']],'录像时处理器很忙，要先测过负载。测不过就只留红点。']};
+const VN=[['live','取景'],['bag','片袋'],['film','胶片'],['str','调整'],['bags','换包'],['menu','菜单'],['about','关于']],OP={lamp:[['night','夜'],['day','日']],bd:EDGES,asp:[['3:2','3:2'],['4:3','4:3'],['16:9','16:9'],['1:1','1:1']],acc:[['lime','青柠'],['amber','琥珀'],['red','红']],th:[[4,'4 张'],[2,'2 张'],[0,'不用']],scene:[['street','城市'],['landscape','山谷'],['portrait','人像']]},ROW={bd:'边框',acc:'指示色',th:'小图'};
+$('header').insertAdjacentHTML('afterbegin',EMB(52));$('.v').innerHTML=VN.map(v=>`<button data-v="${v[0]}">${v[1]}</button>`).join('');for(const k in OP)$(`[data-k=${k}]`).innerHTML+=OP[k].map(o=>`<button data-o="${o[0]}">${o[1]}</button>`).join('');
+$('[data-k=th6]').innerHTML+=BAGS.map(b=>`<button data-b="${b.k}">${b.l}</button>`).join('');document.documentElement.style.setProperty('--cans',`url(${DATA.cans})`);
+const place=()=>S.view=='live'?'live':S.view=='bags'?'bags':S.view=='menu'?S.page==4?'about':'menu':T()=='bag'||T()=='film'?T():'str';let pals='';
+function sync(){const at=place(),w=worn();if(pals!=w.b.k){pals=w.b.k;$('[data-k=pa]').innerHTML=w.b.p.map(p=>`<button class="tt" data-o="${p[0]}" title="${p[1]}" aria-label="${p[1]}" style="--a:${p[2]};--b:${p[6]}"></button>`).join('')+'<span class="nm2"></span>'}$('.nm2').textContent=w.l;$$('[data-b]').forEach(b=>b.setAttribute('aria-pressed',b.dataset.b==w.b.k));$$('[data-k=pa] button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.o==S.pa));$$('.v button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.v==at));for(const k in OP)$$(`[data-k=${k}] button`).forEach(b=>b.setAttribute('aria-pressed',b.dataset.o==String(S[k])));
+ const k=at=='live'?S.rec?'rec':S.bd:at=='str'?'adj':at,e=$('.info'),i=INFO[k];if(e.dataset.s!=k){e.dataset.s=k;e.innerHTML=`<div><h2>${i[0]}</h2><p>${i[1]}</p></div><div><h3>按键</h3><dl>${i[2].map(r=>`<dt>${r[0]}</dt><dd>${r[1]}</dd>`).join('')}</dl></div><div><h3>上机前要确认</h3><p>${i[3]}</p></div>`}}
+const fit=()=>{const f=$('.fit');f.firstElementChild.style.transform=`scale(${f.clientWidth/W})`};new ResizeObserver(fit).observe($('.fit'));
+function show(v){S.rec=0;S.split=null;if(v=='live')S.view='live';else if(v=='bags'){S.kept=[S.pa,S.lamp];S.page=3;S.row=0;S.view='bags'}else if(v=='menu'||v=='about'){S.view='menu';S.page=v=='about'?4:S.page==4?0:S.page;S.row=0}else if(S.view=='panel')toTab(tabAt(v));else openPanel(v)}
+const pick=e=>{const b=e.target.closest('button');if(!b||busy)return;const k=b.closest('[data-k]')?.dataset.k;S.anim='';S.done=0;S.gate='';
+ if(b.dataset.v)show(b.dataset.v);else if(b.dataset.b){if(worn().b.k!=b.dataset.b)S.pa=BAGS.find(x=>x.k==b.dataset.b).p[0][0]}else if(k=='real')b.setAttribute('aria-pressed',$('.body').classList.toggle('real'));else{S[k]=k=='th'?+b.dataset.o:b.dataset.o;if(ROW[k])opt(ROW[k])[2]=OP[k].findIndex(o=>o[0]==S[k]);if(k=='bd'&&S.view!='live'&&S.view!='panel')S.view='live'}if((b.dataset.b||k=='pa'||k=='lamp')&&S.view=='live')openPanel('bag');draw()};$$('.opts').forEach(o=>o.onclick=pick);
+$('.ctl').addEventListener('click',e=>{const b=e.target.closest('[data-a]');b&&act(b.dataset.a)});
+/* DISP: a hold on the main screen opens the pouch; inside, a hold shows the picture without film. Shutter: down = half, up = shot */
+let dt=0,held=0;const disp=d=>{if(busy)return;if(d){held=0;clearTimeout(dt);dt=setTimeout(()=>{held=1;S.anim='';if(S.view=='live')act('HOLD');else if(S.view=='panel'){S.cmp=1;draw()}},S.view=='live'?550:260)}else{clearTimeout(dt);if(S.cmp){S.cmp=0;draw()}else if(!held)act('DISP');held=0}};
+let down=0;const shut=async d=>{down=d;if(d){if(skip){skip();await ms(0)}if(busy||!down)return;S.anim='';S.view='live';S.half=1;draw()}else if(S.half){S.half=0;act('SHOT')}};
+const press={disp,shot:shut};$$('[data-h]').forEach(b=>{const f=press[b.dataset.h];b.addEventListener('pointerdown',e=>{b.setPointerCapture(e.pointerId);f(1)});b.addEventListener('pointerup',()=>f(0));b.addEventListener('pointercancel',()=>{clearTimeout(dt);S.cmp=S.half=0;draw()});b.addEventListener('contextmenu',e=>e.preventDefault())});
+/* a finger on the screen, as on the camera: films follow it, values go up to the right, a tap on the picture is SET */
+let ref=null,moved=0;const lcd=$('.lcd');lcd.addEventListener('pointerdown',e=>{ref=e.clientX;moved=0});addEventListener('pointerup',()=>ref=null);addEventListener('pointercancel',()=>ref=null);
+addEventListener('pointermove',e=>{if(ref===null||S.view!='panel'&&S.view!='bags'||busy)return;const row=S.view=='bags'||T()=='bag'||T()=='film',px=(row?120:42)*$('.fit').clientWidth/W,d=Math.sign(e.clientX-ref);if(Math.abs(e.clientX-ref)<px)return;ref+=d*px;moved=1;act((row?-d:d)>0?'R':'L')});
+lcd.addEventListener('click',e=>{if(moved)return moved=0;tap(e)});let acc=0;const wheel=e=>{e.preventDefault();acc+=e.deltaY||e.deltaX;if(Math.abs(acc)>40){act((e.shiftKey?'F':'')+(acc>0?'+':'-'));acc=0}};$('.fit').addEventListener('wheel',wheel,{passive:false});$('.ring4').addEventListener('wheel',wheel,{passive:false});
+const KEY={ArrowLeft:'L',ArrowRight:'R',ArrowUp:'U',ArrowDown:'D',Enter:'SET','[':'-',']':'+',',':'F-','.':'F+',f:'FN1',F:'FN1',Escape:'FN2',r:'REC',R:'REC'};
+addEventListener('keydown',e=>{if(e.ctrlKey||e.metaKey||e.altKey)return;const k=e.key;if(k=='d'||k=='D'){if(!e.repeat)disp(1);return}if(k==' '){if(e.target.matches('.opts button'))return;e.preventDefault();if(!e.repeat)shut(1);return}const a=KEY[k];if(!a||(a=='SET'&&e.target.matches('button')&&!e.target.closest('.lcd')))return;e.preventDefault();act(a)});
+addEventListener('keyup',e=>{if(e.key=='d'||e.key=='D')disp(0);if(e.key==' '&&!e.target.matches('.opts button'))shut(0)});
+setInterval(()=>{if(S.rec&&!document.hidden){S.tc++;S.anim='';draw()}},1000);
+Promise.all([...['500 20px Barlow','600 20px Barlow','600 20px "Barlow Condensed"'].map(f=>document.fonts.load(f,'A1')),document.fonts.load('500 20px "Gate UI"','片门'),document.fonts.load('400 20px "Gate Hand"','第1'),document.fonts.load('400 20px "Gate Databack"','12'),...['Old','Tall','Garamond'].map(f=>document.fonts.load(`400 20px "Gate ${f}"`,'A')),...['Song','Bold','Pixel','Round','Hand'].map(f=>document.fonts.load(`400 20px "Gate ${f}"`,'胶A')),new Promise(r=>SHEET.complete?r():SHEET.onload=r),...['street','landscape','portrait'].map(n=>new Promise(r=>{const i=new Image;i.onload=()=>{const c=mk(W,H),x=c.getContext('2d');x.drawImage(i,0,0);const k=mk(150,100),y=k.getContext('2d');y.imageSmoothingQuality='high';y.drawImage(c,0,0,150,100);src[n]={d:x.getImageData(0,0,W,H).data,t:y.getImageData(0,0,150,100).data};r()};i.src=DATA[n]}))]).then(()=>{
+ const h=new URLSearchParams(location.hash.slice(1)),n=k=>isNaN(h.get(k))?h.get(k):+h.get(k);for(const k of['slot','asp','bd','acc','th','scene','tv','av','iso','rec','tc','page','pa','lamp'])if(h.has(k))S[k]=k=='asp'?h.get(k):n(k);if(at(h.get('n'))>=0){S.slots[S.slot]={...roll(h.get('n'),h.has('c')?+h.get('c'):1)}}for(const k in ROW)opt(ROW[k])[2]=OP[k].findIndex(o=>o[0]==S[k]);
+ const v=h.get('view');if(v)show(v);if(h.has('tab')){if(S.view!='panel')openPanel(h.get('tab'));S.tab=tabAt(h.get('tab'));enter()}S.anim='';for(const k of['row','anim','dir','dev','half','cmp','done','e','gate','grpOn','rec','lit','split','from'])if(h.has(k))S[k]=n(k);if(h.has('wb'))A().wb=+h.get('wb');if(h.has('str'))A().str=+h.get('str');fit();draw()});
+</script></body></html>

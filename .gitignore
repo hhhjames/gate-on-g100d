@@ -1,0 +1,17 @@
+*.pyc
+__pycache__/
+/build/
+*.tmp
+*.gatetmp
+
+# ARM build outputs & simulator build outputs
+port/developer/s9_bridge/arm/
+port/developer/s9_bridge/sim/out/
+
+# Signed 100 MB Flash update containers (distributed via GitHub Releases as flash-assets-v1.5.zip)
+port/installer/flash_assets/
+
+# Personal user data of Gate Toolbox (LUTs, sounds, packages, config, logs)
+toolbox/data/
+toolbox/data-test/
+toolbox/firmware/

@@ -1,0 +1,112 @@
+/* A:\MYLUTS.BIN - the user's own looks, prepared on a PC by tools/make_luts.py.
+ *   header  "NMLT", u16 version (1 or 2), u16 LUT count, u16 group count, u16 hi_flag, u32 offset of the 9x9x9 tables
+ *   groups  20 bytes each: UTF-8 name, zero-terminated
+ *   LUTs    32 bytes each: UTF-8 name[20], u8 group, u8 flags, u16 first 9x9x9 table idx, u32 hi17_off (v2), u32 0
+ *   tables  2188 bytes each: 729 x {Y, Cb, Cr} 0..63, one zero
+ *   hi17    (v2 optional, after 9x9x9 tables) 14740 bytes each: 17x17x17 x {R, G, B} 0..255, one zero
+ * A LUT comes with a table made for the Standard Photo Style and, with MY_VLOG, a second one made for the camera's own
+ * V-Log L style. The one that matches the selected Photo Style is used, so no curve is emulated on 8-bit data. */
+#define MAXMY 96
+#define MAXMYGRP 16
+#define MY_REC 32
+#define MY_TAB 2188
+#define MY_HI17_BYTES 14739u
+#define MY_HI17_REC   14740u
+enum { MY_VLOG = 1, MY_SOLO = 2, MY_HI17 = 4 };   /* SOLO: replaces film; HI17: v2 17x17x17 RGB8 still table present */
+static const char MY_PATH[] = "a:\\MYLUTS.BIN";
+static char my_group[MAXMYGRP][20] FAR;
+static struct { u32 hi_off; u16 tab; u8 flags, rsv; } my_lut[MAXMY] FAR;
+#ifdef GATE_UI
+static u16 my_tone[MAXMY][4] FAR;                 /* three colours and a few words, see tools/lut_tone.py */
+#endif
+static int first_my, n_my, n_my_groups; static u32 my_tab0;
+static int my_index(int idx) { return idx >= first_my && idx < first_my + n_my ? idx - first_my : -1; }
+static void luts_scan_my(void)
+{
+    u8 hd[16], *rec = pack_record; int nt = 0;
+    first_my = n_luts; n_my = n_my_groups = 0;
+    if (p_fopen(MY_PATH)) return;
+    int size = p_fsize();
+    if (p_fread(hd, 16) != 16 || hd[0] != 'N' || hd[1] != 'M' || hd[2] != 'L' || hd[3] != 'T' ||
+        (hd[4] != 1 && hd[4] != 2) || hd[5]) { p_fclose(); return; }
+    int ver = hd[4], n = hd[6] | hd[7] << 8, ng = hd[8] | hd[9] << 8;
+    my_tab0 = (u32)hd[12] | (u32)hd[13] << 8 | (u32)hd[14] << 16 | (u32)hd[15] << 24;
+    if (size > (int)my_tab0) nt = (size - (int)my_tab0) / MY_TAB;
+    if (n < 1 || n > MAXMY || ng < 1 || ng > MAXMYGRP || my_tab0 < 16u + (u32)(ng * 20 + n * MY_REC) ||
+        p_fread(rec, (u32)(ng * 20)) != ng * 20) { p_fclose(); return; }
+    for (int i = 0; i < ng * 20; i++) my_group[i / 20][i % 20] = i % 20 == 19 ? 0 : (char)rec[i];
+    /* Read 32-byte LUT records in safe 16-entry (512 B) chunks so pack_record never overflows for MAXMY=96. */
+    int done = 0;
+    for (int off = 0; off < n && n_luts < MAXLUT && !done; off += 16) {
+        int chunk = n - off > 16 ? 16 : n - off;
+        if (p_fread(rec, (u32)(chunk * MY_REC)) != chunk * MY_REC) break;
+        for (int j = 0; j < chunk && n_luts < MAXLUT; j++) {
+            const u8 *r = rec + j * MY_REC;
+            int tab = r[22] | r[23] << 8;
+            u8 fl = r[21];
+            int need_tabs = 1 + ((fl & MY_VLOG) ? 1 : 0);
+            if (r[20] >= ng || tab + (fl & MY_VLOG) >= nt || !r[0]) { done = 1; break; }
+            u32 hi_off = 0u;
+            if (ver >= 2 && (fl & MY_HI17)) {
+                hi_off = (u32)r[24] | ((u32)r[25] << 8) | ((u32)r[26] << 16) | ((u32)r[27] << 24);
+                if (hi_off < my_tab0 + (u32)(tab + need_tabs) * MY_TAB ||
+                    hi_off + (u32)need_tabs * MY_HI17_REC > (u32)size) {
+                    hi_off = 0u; fl &= (u8)~MY_HI17;
+                }
+            } else {
+                fl &= (u8)~MY_HI17;
+            }
+            for (int k = 0; k < 19; k++) lut_name[n_luts][k] = (char)r[k];
+            lut_name[n_luts][19] = 0; lut_group[n_luts] = (u8)(N_LUT_GROUPS + r[20]);
+            my_lut[n_my].hi_off = hi_off; my_lut[n_my].tab = (u16)tab;
+            my_lut[n_my].flags = fl; my_lut[n_my].rsv = 0;
+            n_my++; n_luts++;
+        }
+    }
+#ifdef GATE_UI
+    for (int i = 0; i < MAXMY; i++) my_tone[i][3] = 0;
+    u32 tail = (u32)(8 * n + 8); int ok = (u32)size > my_tab0 + tail && !p_fseek((u32)size - tail) && p_fread(rec, tail) == (int)tail;
+    if (ok && rec[8 * n] == 'G' && rec[8 * n + 1] == 'T' && rec[8 * n + 2] == 'O' && rec[8 * n + 3] == 'N' && (rec[8 * n + 4] | rec[8 * n + 5] << 8) == n)
+        for (int i = 0; i < 4 * n; i++) my_tone[i / 4][i % 4] = (u16)(rec[2 * i] | rec[2 * i + 1] << 8);
+#endif
+    p_fclose();
+    if (n_my) n_my_groups = ng;
+}
+static int my_table(int m, u8 *dst)
+{
+    u32 t = my_lut[m].tab + ((my_lut[m].flags & MY_VLOG) && g100d_native_vlog() ? 1u : 0u);
+    if (p_fopen(MY_PATH)) return 0;
+    int ok = !p_fseek(my_tab0 + t * MY_TAB) && p_fread(dst, LUT9_BYTES) == LUT9_BYTES;
+    p_fclose();
+    for (int i = 0; ok && i < LUT9_BYTES; i++) ok = dst[i] < 64;
+    return ok;
+}
+int g100d_my_has_hi17(void)
+{
+    if (cfg.lut <= 0 || cfg.lut > n_luts) return 0;
+    int m = my_index(cfg.lut - 1);
+    return m >= 0 && (my_lut[m].flags & MY_HI17) && my_lut[m].hi_off != 0u;
+}
+int g100d_my_hi17_load(u8 *dst14739)
+{
+    if (!dst14739 || cfg.lut <= 0 || cfg.lut > n_luts) return 0;
+    int m = my_index(cfg.lut - 1);
+    if (m < 0 || !(my_lut[m].flags & MY_HI17) || !my_lut[m].hi_off) return 0;
+    u32 v = ((my_lut[m].flags & MY_VLOG) && g100d_native_vlog()) ? 1u : 0u;
+    u32 off = my_lut[m].hi_off + v * MY_HI17_REC;
+    if (p_fopen(MY_PATH)) return 0;
+    int ok = !p_fseek(off) && p_fread(dst14739, MY_HI17_BYTES) == (int)MY_HI17_BYTES;
+    p_fclose();
+    return ok;
+}
+int g100d_my_groups(void) { return n_my_groups; }
+const char *g100d_lut_group_name(int g)
+{
+    if (g >= N_LUT_GROUPS) return g - N_LUT_GROUPS < n_my_groups ? my_group[g - N_LUT_GROUPS] : "";
+    return g == LUT_GROUP_CARD ? "On the card" : LUT_GROUP[g];
+}
+/* which of its tables a LUT needs for the selected Photo Style */
+static int my_variant(int idx) { int m = my_index(idx); return !cube_preview_only && m >= 0 && (my_lut[m].flags & MY_VLOG) && g100d_native_vlog(); }
+/* 1 = needs the native V-Log L style or Standard: the picture is wrong in any other one */
+int g100d_lut_is_solo(int idx) { int m = my_index(idx); return feat_lut_base(idx) || (m >= 0 && (my_lut[m].flags & MY_SOLO)); }
+static int lut_solo(void) { return cfg.lut > 0 && cfg.lut <= n_luts && g100d_lut_is_solo(cfg.lut - 1); }
