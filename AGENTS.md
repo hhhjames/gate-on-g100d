@@ -68,7 +68,7 @@ python -B toolbox/gate_toolbox.py
 
 ### Route B — CLI Persistent Flash Mode (`1.51 → 1.52`, Reversible via `1.53`)
 
-**Prerequisites:** Confirm Route A worked first (recommended), **full 4-bar battery**, explicit user risk consent, and `flash-assets-v1.5.zip` downloaded from GitHub Releases and extracted so `port/installer/flash_assets/{key,loader,restore}/G100DV15.bin` exist.
+**Prerequisites:** Confirm Route A worked first (recommended), **full 4-bar battery**, explicit user risk consent, and all three `flash-assets-v1.5-{key,loader,restore}.zip` files downloaded from GitHub Releases (or upstream `flash-assets-v1.5.zip`) and extracted so `port/installer/flash_assets/{key,loader,restore}/G100DV15.bin` exist.
 
 1. **Stage `1.51` Key SD Card (CRITICAL: Clean Card!):**
    - Ask user to **format the SD card in the camera** first (or ensure zero other `.bin` files exist in root).

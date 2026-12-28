@@ -99,7 +99,7 @@ This project is built by the same author behind the companion Android photograph
 Download from **[GitHub Releases (`v0.6.0`)](https://github.com/hhhjames/gate-on-g100d/releases)**:
 - **`Gate-Toolbox-0.6-win64.zip`** — Recommended for Windows 10/11 x64 users (portable, no Python needed; contains Gate 0.6, `NOVALUTS.BIN`, 29 GATE films, and 10 shutter recordings).
 - **`G100DLDR.BIN` / `NOVALUTS.BIN` / `SHUTTER.SND`** — Standalone SD card files for manual copy or Linux/macOS CLI users.
-- **`flash-assets-v1.5.zip`** — Only needed for **Route B (Persistent Flash)** and `1.53` restoration (3 upstream project-signed containers from `SodaPromise/nova-on-g100d`, ~300 MB; SHA-256 verified against `port/installer/flash_manifest.json`).
+- **`flash-assets-v1.5-{key,loader,restore}.zip`** — Only needed for **Route B (Persistent Flash)** and `1.53` restoration (3 split 105 MB standard ZIPs containing upstream project-signed containers from `SodaPromise/nova-on-g100d`; SHA-256 verified against `port/installer/flash_manifest.json`).
 
 #### Camera Pre-Flight Setup (Do This First)
 1. Confirm camera menu **Version Disp.** shows **Body V1.5** (`DC-G100D`).
@@ -139,9 +139,9 @@ Installs a 92-byte Stage-1 SD loader and the project public key (~192 bytes diff
 > **⚠️ Flash Risk Warning:** The camera writes Flash twice during installation (`1.51` and `1.52`) and once during `1.53` restoration. Power loss or card removal during the update progress bar can permanently brick the camera with no independent unbrick tool. Use a **fully charged (4-bar) battery** and never touch switches, battery, or SD card while updating.
 
 - **Via Gate Toolbox (GUI):**
-  1. Download `flash-assets-v1.5.zip` from Releases and extract `key/`, `loader/`, `restore/` into `data/flash_assets/` (or click **Open the folder** in **First setup → Install**).
+  1. Download all three `flash-assets-v1.5-{key,loader,restore}.zip` files from Releases and extract their `key/`, `loader/`, `restore/` folders into `data/flash_assets/` (or click **Open the folder** in **First setup → Install**).
   2. Open **First setup** → choose **Install** and follow the 9 guided steps.
-- **Via CLI (from repo root, after extracting `flash-assets-v1.5.zip` into `port/installer/`):**
+- **Via CLI (from repo root, after extracting `flash-assets-v1.5-{key,loader,restore}.zip` into `port/installer/`):**
   ```powershell
   # Step 1 (1.51 Key): Format SD card IN THE CAMERA first, then stage ONLY 1.51 G100DV15.bin in SD root
   python -B port/installer/g100d_installer.py flash-card --step key --sd E:\
@@ -310,7 +310,7 @@ Gate 0.6 的每一项改动，都来自作者在真实 DC-G100D 上一轮轮外�
 前往 **[GitHub Releases (`v0.6.0`)](https://github.com/hhhjames/gate-on-g100d/releases)** 下载：
 - **`Gate-Toolbox-0.6-win64.zip`** — Windows 10/11 64 位首选（解压双击 `Gate Toolbox.exe`，免装 Python，内置 Gate 0.6、326 卷 `NOVALUTS.BIN`、29 款片门胶片与 10 款真机快门声）。
 - **`G100DLDR.BIN` / `NOVALUTS.BIN` / `SHUTTER.SND`** — 单独的 SD 卡文件（给手动拷卡或 macOS/Linux 用户）。
-- **`flash-assets-v1.5.zip`** — 仅 **路线 B（Flash 固化）** 与 **1.53 恢复原厂** 需要（约 300 MB，含上游 `SodaPromise/nova-on-g100d` 签名的 `key / loader / restore` 三个容器及完整声明，工具会自动核对 SHA-256）。
+- **`flash-assets-v1.5-{key,loader,restore}.zip`** — 仅 **路线 B（Flash 固化）** 与 **1.53 恢复原厂** 需要（为方便稳定下载已拆分为 3 个约 105 MB 的标准 ZIP，内含上游 `SodaPromise/nova-on-g100d` 签名的 `key / loader / restore` 三个容器及完整声明，工具会自动核对 SHA-256）。
 
 #### 开始前的机身准备（必做）
 1. 在相机菜单「版本显示」确认机身固件为 **V1.5**。
@@ -350,9 +350,9 @@ Gate 0.6 的每一项改动，都来自作者在真实 DC-G100D 上一轮轮外�
 > **⚠️ 刷写 Flash 风险提示：** 安装会改写两次机身 Flash（`1.51` 与 `1.52`），恢复原厂会改写一次（`1.53`）。**升级进度条期间断电或拔卡可能导致相机永久变砖且目前没有独立救砖手段。** 务必使用 **满电四格电池**，进度条走完自动重启前绝不碰任何开关、电池和 SD 卡。
 
 - **推荐方式（Gate 工具箱图形引导）**：
-  1. 下载 `flash-assets-v1.5.zip`，将其中的 `key`、`loader`、`restore` 三个文件夹放进工具箱的 `data/flash_assets/`（可在 **首次安装 → 装进相机** 里点「打开文件夹」）。
+  1. 从 Release 下载全部三个 `flash-assets-v1.5-{key,loader,restore}.zip`，将其中的 `key`、`loader`、`restore` 三个文件夹解压放进工具箱的 `data/flash_assets/`（可在 **首次安装 → 装进相机** 里点「打开文件夹」）。
   2. 按页面 9 步引导逐步完成，工具箱会自动校验 SHA-256、清理根目录多余 `.bin` 并倒计时等待。
-- **命令行方式（将 `flash-assets-v1.5.zip` 解压至 `port/installer/` 后）**：
+- **命令行方式（将三个 `flash-assets-v1.5-{key,loader,restore}.zip` 解压至 `port/installer/` 后）**：
   ```powershell
   # 第 1 步（1.51 写入项目公钥）：先在相机内格式化 SD 卡！再仅写入 1.51 升级包：
   python -B port/installer/g100d_installer.py flash-card --step key --sd E:\
