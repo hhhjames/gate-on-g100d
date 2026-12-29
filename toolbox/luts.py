@@ -4,8 +4,11 @@ A film pack is a ZIP with LUT files and, at its top, gate-pack.json: the form of
 Any other ZIP goes by its folders. Everything that comes from a ZIP is treated as if a stranger had sent it.
 """
 import base64
+import calendar
+from datetime import datetime
 import hashlib
 import json
+import os
 import re
 import shutil
 import struct
@@ -421,6 +424,92 @@ def packed(path):
 
 DIRECT_EXT = {'.cub', '.vlt', '.gx3'}
 
+BUILTIN_SHELVES = [
+    {'bit': 0, 'mask': 1,  'zh': '彩色负片',    'en': 'Color Negative',     'count': 12},
+    {'bit': 1, 'mask': 2,  'zh': '反转片',      'en': 'Slide / Positive',   'count': 8},
+    {'bit': 2, 'mask': 4,  'zh': '电影卷',      'en': 'Cinema Film',        'count': 8},
+    {'bit': 3, 'mask': 8,  'zh': '黑白',        'en': 'Black & White',      'count': 5},
+    {'bit': 4, 'mask': 16, 'zh': 'LUMIX 格调',  'en': 'LUMIX Styles',       'count': 6},
+    {'bit': 5, 'mask': 32, 'zh': '创意',        'en': 'Creative',           'count': 4},
+    {'bit': 6, 'mask': 64, 'zh': '内置经典 LUT', 'en': 'Built-in Pack LUTs', 'count': 7},
+]
+CFG_HEAD = '# NOVA settings v2: written by NOVA automatically. One key per line; unknown keys are ignored; reset from the NOVA menu.\n'
+
+
+def _cfg_fnv(data):
+    h = 0x811c9dc5
+    for b in data:
+        h = ((h ^ b) * 0x01000193) & 0xffffffff
+    return h
+
+
+def _cfg_valid_bytes(raw):
+    if not raw.startswith(b'# NOVA settings v2:') or b'\0' in raw or len(raw) < 38:
+        return False
+    if not raw.endswith(b'\nend\n') or raw[-19:-13] != b'\n#fnv=':
+        return False
+    try:
+        want = int(raw[-13:-5].decode('ascii'), 16)
+    except ValueError:
+        return False
+    return _cfg_fnv(raw[:-18]) == want
+
+
+def read_card_builtin_mask(root):
+    """Read `builtin=<0..127>` from SD:\\NOVA.CFG (defaults to 127 = all built-in shelves shown)."""
+    root = Path(root)
+    for fn in ('NOVA.CFG', 'NOVA.NEW'):
+        p = root / fn
+        if not p.is_file():
+            continue
+        try:
+            raw = p.read_bytes()
+        except OSError:
+            continue
+        if not _cfg_valid_bytes(raw):
+            continue
+        m = re.search(rb'^builtin=(\d+)\r?$', raw, re.M)
+        if m:
+            v = int(m[1])
+            if 0 <= v <= 127:
+                return v
+        return 127
+    return 127
+
+
+def write_card_builtin_mask(root, mask):
+    """Update `builtin=<mask>` in SD:\\NOVA.CFG & NOVA.NEW with a valid FNV-1a checksum, keeping all other settings."""
+    root = Path(root)
+    mask = int(mask) & 127
+    body = None
+    for fn in ('NOVA.CFG', 'NOVA.NEW'):
+        p = root / fn
+        if p.is_file():
+            try:
+                raw = p.read_bytes()
+                if _cfg_valid_bytes(raw):
+                    body = raw[:-18].decode('utf8', 'surrogateescape')
+                    break
+            except OSError:
+                pass
+    if body is None:
+        body = CFG_HEAD + f'lang=0\nopen_combo=1\nbuiltin={mask}\n'
+    elif re.search(r'^builtin=\d+\r?$', body, re.M):
+        body = re.sub(r'^builtin=\d+(\r?)$', f'builtin={mask}\\1', body, count=1, flags=re.M)
+    else:
+        if not body.endswith('\n'):
+            body += '\n'
+        body += f'builtin={mask}\n'
+    prefix = body.encode('utf8', 'surrogateescape')
+    h = _cfg_fnv(prefix)
+    full = prefix + f'#fnv={h:08X}\nend\n'.encode('ascii')
+    assert _cfg_valid_bytes(full), 'NOVA.CFG checksum self-check failed'
+    for fn in ('NOVA.NEW', 'NOVA.CFG'):
+        tmp = root / f'{fn}.gatetmp'
+        tmp.write_bytes(full)
+        tmp.replace(root / fn)
+    return mask
+
 
 def _direct_title(path):
     try:
@@ -451,7 +540,7 @@ def card_direct_luts(root):
 
 
 def card_inventory(root):
-    """Everything LUT- and film-related currently on a camera SD card: MYLUTS.BIN + standalone direct-read LUTs + NOVALUTS.BIN."""
+    """Everything LUT- and film-related currently on a camera SD card: MYLUTS.BIN + standalone direct-read LUTs + NOVALUTS.BIN + built-in shelf mask."""
     root = Path(root)
     pack_path = root / 'MYLUTS.BIN'
     groups, ordered, count, pack_err = {}, [], 0, False
@@ -467,17 +556,335 @@ def card_inventory(root):
                 groups[g].append({**it, 'index': idx})
         except (OSError, ValueError):
             pack_err = True
+    bmask = read_card_builtin_mask(root)
+    enabled_rolls = sum(s['count'] for s in BUILTIN_SHELVES if bmask & s['mask'])
     return {
         'root': str(root),
         'hasPack': pack_path.is_file(),
         'packSize': pack_path.stat().st_size if pack_path.is_file() else 0,
         'packError': pack_err,
         'hasNovaluts': (root / 'NOVALUTS.BIN').is_file(),
-        'builtInCount': 43,
+        'builtInCount': enabled_rolls,
+        'builtinMask': bmask,
+        'builtinShelves': BUILTIN_SHELVES,
         'groups': [{'name': g, 'luts': groups[g]} for g in ordered],
         'count': count,
         'groupCount': len(ordered),
         'direct': card_direct_luts(root),
+        'shots': card_shots_summary(root),
         'most': MOST,
         'mostGroups': GROUPS,
     }
+
+
+# ---- Scheme A: read camera SD:\GATE_LOG.TXT, match DCIM photos by EXIF DateTimeOriginal, export tagged copies ----
+
+def _naive_ts_sec(text):
+    """Parse 'YYYY-MM-DD HH:MM:SS' or EXIF 'YYYY:MM:DD HH:MM:SS' into naive wall-clock epoch seconds."""
+    m = re.match(r'^(\d{4})[-:](\d{2})[-:](\d{2})[ T](\d{2}):(\d{2}):(\d{2})', str(text or '').strip())
+    if not m:
+        return None
+    y, mo, d, h, mi, s = (int(x) for x in m.groups())
+    if not (1970 <= y <= 2099 and 1 <= mo <= 12 and 1 <= d <= 31 and h < 24 and mi < 60 and s < 60):
+        return None
+    return int(calendar.timegm((y, mo, d, h, mi, s, 0, 0, 0)))
+
+
+def parse_gate_log(root):
+    """Parse SD:\\GATE_LOG.TXT lines: YYYY-MM-DD HH:MM:SS,shutter_count,group,name,strength."""
+    p = Path(root) / 'GATE_LOG.TXT'
+    if not p.is_file():
+        return []
+    out = []
+    try:
+        text = p.read_text('utf8', errors='replace')
+    except OSError:
+        return []
+    for raw_line in text.splitlines():
+        s = raw_line.strip()
+        if not s or s.startswith('#'):
+            continue
+        parts = s.split(',')
+        if len(parts) < 5:
+            continue
+        ts_str = parts[0].strip()
+        sec = _naive_ts_sec(ts_str)
+        if sec is None:
+            continue
+        try:
+            shot = int(parts[1].strip())
+        except ValueError:
+            shot = 0
+        try:
+            strength = max(0, min(100, int(parts[-1].strip())))
+        except ValueError:
+            strength = 100
+        grp = line(parts[2], 30)
+        name = line(','.join(parts[3:-1]), 40)
+        if not name:
+            continue
+        out.append({'ts': ts_str, 'sec': sec, 'shot': shot, 'group': grp, 'name': name, 'strength': strength})
+    return out
+
+
+def _read_exif_datetime_from_bytes(head):
+    """Pure-Python EXIF DateTimeOriginal (0x9003 / 0x9004 / 0x0132) parser from JPEG header bytes."""
+    if len(head) < 16 or head[:2] != b'\xff\xd8':
+        return None
+    pos = 2
+    n = len(head)
+    while pos + 4 <= n:
+        if head[pos] != 0xFF:
+            break
+        while pos < n and head[pos] == 0xFF:
+            pos += 1
+        if pos >= n:
+            break
+        marker = head[pos]
+        pos += 1
+        if marker in (0xD8, 0xD9) or (0xD0 <= marker <= 0xD7):
+            continue
+        if marker == 0xDA or pos + 2 > n:
+            break
+        seg_len = struct.unpack_from('>H', head, pos)[0]
+        if seg_len < 2 or pos + seg_len > n:
+            break
+        seg = head[pos + 2:pos + seg_len]
+        pos += seg_len
+        if marker != 0xE1 or not seg.startswith(b'Exif\x00\x00') or len(seg) < 14:
+            continue
+        tiff = seg[6:]
+        endian = '<' if tiff[:2] == b'II' else ('>' if tiff[:2] == b'MM' else '')
+        if not endian or struct.unpack_from(endian + 'H', tiff, 2)[0] != 42:
+            continue
+        ifd0 = struct.unpack_from(endian + 'I', tiff, 4)[0]
+
+        def read_ifd(off):
+            tags = {}
+            if off + 2 > len(tiff):
+                return tags
+            cnt = struct.unpack_from(endian + 'H', tiff, off)[0]
+            for i in range(cnt):
+                e = off + 2 + 12 * i
+                if e + 12 > len(tiff):
+                    break
+                tag, typ, num, val = struct.unpack_from(endian + 'HHII', tiff, e)
+                if typ == 2 and 1 <= num <= 64:      # ASCII string
+                    raw = tiff[e + 8:e + 8 + num] if num <= 4 else tiff[val:val + num]
+                    tags[tag] = raw.split(b'\x00', 1)[0].decode('ascii', 'ignore')
+                elif typ == 4 and num == 1:          # LONG pointer
+                    tags[tag] = val
+            return tags
+
+        t0 = read_ifd(ifd0)
+        exif_off = t0.get(0x8769)
+        te = read_ifd(exif_off) if isinstance(exif_off, int) else {}
+        for cand in (te.get(0x9003), te.get(0x9004), t0.get(0x0132)):
+            if isinstance(cand, str):
+                sec = _naive_ts_sec(cand)
+                if sec is not None:
+                    return sec
+    return None
+
+
+def _photo_taken_sec(path):
+    """Best camera local timestamp (seconds) for a DCIM photo: EXIF DateTimeOriginal first, then file mtime."""
+    if path.suffix.lower() in ('.jpg', '.jpeg'):
+        try:
+            with path.open('rb') as f:
+                sec = _read_exif_datetime_from_bytes(f.read(65536))
+            if sec is not None:
+                return sec
+        except OSError:
+            pass
+    try:
+        dt = datetime.fromtimestamp(path.stat().st_mtime)
+        return int(calendar.timegm(dt.timetuple()))
+    except OSError:
+        return None
+
+
+def inject_jpeg_gate_comment(data, tag_text):
+    """Losslessly insert a standard JPEG COM (0xFFFE) segment after leading APP segments without recompression."""
+    if len(data) < 4 or data[:2] != b'\xff\xd8':
+        return data
+    payload = tag_text.encode('utf8')
+    if len(payload) > 65000:
+        payload = payload[:65000]
+    com_seg = b'\xff\xfe' + struct.pack('>H', len(payload) + 2) + payload
+    out = bytearray(b'\xff\xd8')
+    pos, n = 2, len(data)
+    inserted = False
+    while pos < n:
+        if data[pos] != 0xFF:
+            if not inserted:
+                out += com_seg
+                inserted = True
+            out += data[pos:]
+            break
+        mpos = pos
+        while mpos < n and data[mpos] == 0xFF:
+            mpos += 1
+        if mpos >= n:
+            if not inserted:
+                out += com_seg
+                inserted = True
+            out += data[pos:]
+            break
+        marker = data[mpos]
+        if marker == 0xDA or marker == 0xD9:         # SOS or EOI: insert COM right before image scan data
+            if not inserted:
+                out += com_seg
+                inserted = True
+            out += data[pos:]
+            break
+        if marker in (0xD8, 0x01) or (0xD0 <= marker <= 0xD7):
+            out += data[pos:mpos + 1]
+            pos = mpos + 1
+            continue
+        if mpos + 3 > n:
+            if not inserted:
+                out += com_seg
+                inserted = True
+            out += data[pos:]
+            break
+        seg_len = struct.unpack_from('>H', data, mpos + 1)[0]
+        seg_end = mpos + 1 + seg_len
+        if seg_len < 2 or seg_end > n:
+            if not inserted:
+                out += com_seg
+                inserted = True
+            out += data[pos:]
+            break
+        # Strip any prior GATE_LUT= comment so re-exporting is idempotent
+        if marker == 0xFE and data[mpos + 3:seg_end].startswith(b'GATE_LUT='):
+            pos = seg_end
+            continue
+        # Keep leading APP0..APP15 (JFIF/EXIF/ICC) first; insert COM right before the first non-APP segment
+        if not inserted and not (0xE0 <= marker <= 0xEF):
+            out += com_seg
+            inserted = True
+        out += data[pos:seg_end]
+        pos = seg_end
+    if not inserted:
+        out += com_seg
+    return bytes(out)
+
+
+def _safe_photo_tag(name):
+    s = re.sub(r'[<>:"/\\|?*\[\]\x00-\x1f]', '', line(name, 36)).strip(' .')
+    return s or 'LUT'
+
+
+def _match_card_shot_records(root, tolerance=4):
+    """Match SD:\\DCIM photos (.JPG + paired .RW2) against SD:\\GATE_LOG.TXT within +-tolerance seconds."""
+    root = Path(root)
+    entries = parse_gate_log(root)
+    if not entries:
+        return entries, []
+    dcim = root / 'DCIM'
+    if not dcim.is_dir():
+        return entries, []
+    groups = {}
+    for p in dcim.rglob('*'):
+        if not p.is_file():
+            continue
+        ext = p.suffix.lower()
+        if ext not in ('.jpg', '.jpeg', '.rw2'):
+            continue
+        key = (p.parent, p.stem.upper())
+        slot = groups.setdefault(key, {'jpg': None, 'rw2': None})
+        if ext in ('.jpg', '.jpeg') and slot['jpg'] is None:
+            slot['jpg'] = p
+        elif ext == '.rw2' and slot['rw2'] is None:
+            slot['rw2'] = p
+    photos = []
+    for slot in groups.values():
+        primary = slot['jpg'] or slot['rw2']
+        sec = _photo_taken_sec(primary)
+        if sec is not None:
+            photos.append({'sec': sec, 'jpg': slot['jpg'], 'rw2': slot['rw2'], 'key': primary.name.upper()})
+    photos.sort(key=lambda x: (x['sec'], x['key']))
+    used = set()
+    matched = []
+    for ph in photos:
+        best_i, best_dt = None, tolerance + 1
+        for i, e in enumerate(entries):
+            if i in used:
+                continue
+            dt = abs(ph['sec'] - e['sec'])
+            if dt <= tolerance and dt < best_dt:
+                best_dt, best_i = dt, i
+        if best_i is None:                           # allow burst frames sharing the same second to reuse closest entry
+            for i, e in enumerate(entries):
+                dt = abs(ph['sec'] - e['sec'])
+                if dt <= tolerance and dt < best_dt:
+                    best_dt, best_i = dt, i
+        if best_i is not None:
+            used.add(best_i)
+            e = entries[best_i]
+            tag = _safe_photo_tag(e['name'])
+            exp_jpg = f"{ph['jpg'].stem} [{tag}]{ph['jpg'].suffix}" if ph['jpg'] else ''
+            exp_rw2 = f"{ph['rw2'].stem} [{tag}]{ph['rw2'].suffix}" if ph['rw2'] else ''
+            matched.append({**ph, 'entry': e, 'export_jpg': exp_jpg, 'export_rw2': exp_rw2})
+    return entries, matched
+
+
+def card_shots_summary(root):
+    """Lightweight summary of GATE_LOG.TXT & matched DCIM photos for the Toolbox UI."""
+    root = Path(root)
+    has_log = (root / 'GATE_LOG.TXT').is_file()
+    entries, matched = _match_card_shot_records(root)
+    recent = []
+    for m in reversed(matched[-5:]):
+        e = m['entry']
+        recent.append({
+            'file': m['jpg'].name if m['jpg'] else m['rw2'].name,
+            'exportName': m['export_jpg'] or m['export_rw2'],
+            'hasRaw': bool(m['rw2']),
+            'ts': e['ts'],
+            'group': e['group'],
+            'name': e['name'],
+            'strength': e['strength'],
+        })
+    return {'hasLog': has_log, 'logCount': len(entries), 'matchedCount': len(matched), 'recent': recent}
+
+
+def export_tagged_photos(root, dest_base):
+    """Copy matched DCIM photos to PC folder with `[LUT name]` filenames & lossless JPEG COM tag. Never modifies SD:\\DCIM."""
+    root, dest_base = Path(root), Path(dest_base)
+    _, matched = _match_card_shot_records(root)
+    if not matched:
+        raise Stop('SD 卡的 DCIM 里没有匹配到带 LUT 记录的照片。用 Gate 胶片拍几张后再试。',
+                   'No photos in DCIM matched GATE_LOG.TXT yet. Shoot with a Gate film/LUT first.')
+    dest_base.mkdir(parents=True, exist_ok=True)
+    stamp = time.strftime('%Y-%m-%d_%H%M%S')
+    dest, k = dest_base / stamp, 2
+    while dest.exists():
+        dest, k = dest_base / f'{stamp}_{k}', k + 1
+    dest.mkdir(parents=True, exist_ok=True)
+
+    def unique_target(name):
+        p, n = dest / name, 2
+        while p.exists():
+            p, n = dest / f'{Path(name).stem} ({n}){Path(name).suffix}', n + 1
+        return p
+
+    n_jpg, n_raw = 0, 0
+    for m in matched:
+        e = m['entry']
+        comment = f"GATE_LUT={e['name']}|{e['strength']}|{e['group']}"
+        if m['jpg']:
+            out_p = unique_target(m['export_jpg'])
+            st = m['jpg'].stat()
+            out_p.write_bytes(inject_jpeg_gate_comment(m['jpg'].read_bytes(), comment))
+            os.utime(out_p, (st.st_atime, st.st_mtime))
+            n_jpg += 1
+        if m['rw2']:
+            out_r = unique_target(m['export_rw2'])
+            shutil.copy2(m['rw2'], out_r)
+            n_raw += 1
+    log_src = root / 'GATE_LOG.TXT'
+    if log_src.is_file():
+        shutil.copy2(log_src, dest / 'GATE_LOG.TXT')
+    return {'dest': str(dest), 'photos': n_jpg, 'raws': n_raw, 'total': n_jpg + n_raw}

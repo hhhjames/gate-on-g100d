@@ -61,7 +61,22 @@ static int film_cmp(int a, int b)                    /* by brand, then stock, th
     return *p != *q ? (u8)*p - (u8)*q : a - b;
 }
 static int shelf_of(int f) { return f > n_looks ? SH_CARD : f ? can_spec(f)->shelf : SH_LUMIX; }
-static int shelf_visible(int g) { return g == SH_CARD ? look_count() > n_looks : g != SH_RECENT; }
+static int shelf_bit(int g)
+{
+    if (g == SH_COLOUR)   return 1 << 0;
+    if (g == SH_SLIDE)    return 1 << 1;
+    if (g == SH_CINE)     return 1 << 2;
+    if (g == SH_BW)       return 1 << 3;
+    if (g == SH_LUMIX)    return 1 << 4;
+    if (g == SH_CREATIVE) return 1 << 5;
+    return 0;
+}
+static int shelf_visible(int g)
+{
+    if (g == SH_CARD) return look_count() > n_looks;
+    int b = shelf_bit(g);
+    return b ? ((gate_builtin_mask & b) != 0) : 0;
+}
 /* Curated zero-filler built-in selection: every kept roll is an undisputed classic (43 icons from 96).
  * Any older film ID stored in NOVA.CFG still loads seamlessly via `f == want`! */
 static int film_curated(int f)
@@ -226,7 +241,7 @@ static void evf_trim_seg(u32 *base, const bag_sprite *sp, int x0, int y0, int w,
 }
 static void evf_paint_outer(u32 *base, int is_menu, int is_list, int is_peek)
 {
-    if (!g_evf_mode) {
+    if (!evf_ox) {
         if (g_fb_h >= 768u) {
             evf_fill_rect(base, 960, 0, 64, 640, 0u);
             evf_fill_rect(base, 0, 640, 1024, 128, 0u);
@@ -311,7 +326,8 @@ static void evf_paint_outer(u32 *base, int is_menu, int is_list, int is_peek)
 void gate_paint(u32 *front, int fresh)
 {
     skin_sync();
-    int ox = g_evf_mode ? 32 : 0, oy = g_evf_mode ? 64 : 0;
+    int eff_evf = gate_evf_ui == 1 ? 0 : gate_evf_ui == 2 ? (g_fb_h >= 768u) : (g_evf_mode != 0u);
+    int ox = eff_evf ? 32 : 0, oy = eff_evf ? 64 : 0;
     if (ox != evf_ox || oy != evf_oy) { evf_ox = ox; evf_oy = oy; fresh = 1; }
     osd = front + oy * 1024 + ox; gstride = 1024; ink = INK; more = 0; spent = 0;
     fresh |= stale; stale = 0;
@@ -341,4 +357,22 @@ void gate_line(u32 *sprite, int w, int h, const char *s, int centre)      /* lay
     text_begin(tw, h); text_add(s, px, FACE_TEXT, 6, h * 23 / 32); text_put(centre ? (w - cov_w) / 2 : 0, 0, 255);
     for (int i = 0; i < w * h; i++) if (!(sprite[i] >> 8)) sprite[i] = (u32)clampi((int)sprite[i] * 2, 0, 170);     /* it may stand on a white sky */
     g_ground = saved_g; halo = 118; osd = 0; gstride = 1024;
+}
+
+/* Active film/LUT metadata for silent GATE_LOG.TXT shot logger (0 = Original / off -> skip) */
+int gate_shot_info(const char **grp, const char **name, int *strength)
+{
+    int id = now_id();
+    if (!id) return 0;
+    if (id >= CAN_LUT) {
+        int idx = id - CAN_LUT;
+        *grp = tr(g100d_lut_group_name(lut_group[idx]));
+        *name = lut_name[idx];
+        *strength = ui_lut_strength;
+    } else {
+        *grp = tr(shelf_names[shelf_of(id)]);
+        *name = film_name(id);
+        *strength = cfg.look_strength;
+    }
+    return (*strength > 0 && *name && (*name)[0]) ? 1 : 0;
 }

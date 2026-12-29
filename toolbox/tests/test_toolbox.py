@@ -361,15 +361,17 @@ class Luts(Base):
     def test_world_curated_luts_and_custom_box_covers(self):
         self.assertTrue(call('luts', 'GET')['world'])
         r = call('luts/world')
-        self.assertEqual((r['added'], r['there'], r['count'], r['world']), (73, 0, 73, False))
+        self.assertEqual((r['added'], r['there'], r['count'], r['world']), (96, 0, 96, False))
         all_ = [l for g in r['groups'] for l in g['luts']]
-        self.assertEqual(len(r['groups']), 10)
+        self.assertEqual(len(r['groups']), 12)
+        names = {l['name'] for l in all_}
+        self.assertTrue({'富士 Velvia 50', '富士 Provia 100F', '安大略湖', '大地青绿'}.issubset(names))
         self.assertTrue(all(len(l['bands']) == 3 and not l['private'] and l.get('box', '').startswith('data:image/png;base64,') for l in all_))
         t = time.time()
         self.assertEqual(job('luts/pack')['state'], 'done')
-        self.assertLess(time.time() - t, 10)
+        self.assertLess(time.time() - t, 12)
         parsed = luts.parse((TMP / 'data' / 'MYLUTS.BIN').read_bytes())
-        self.assertEqual(len(parsed), 73)
+        self.assertEqual(len(parsed), 96)
         self.assertTrue(all(p.get('box', '').startswith('data:image/png;base64,') for p in parsed))
         # Custom upload & clear on one LUT
         target = all_[0]['file']
@@ -715,6 +717,75 @@ class CardLutManager(Base):
         inv6 = call('card/luts/remove', root=CARD, body=json.dumps({'index': 0}).encode())
         self.assertEqual((inv6['count'], inv6['hasPack']), (0, False))
         self.assertFalse((CARD / 'MYLUTS.BIN').exists())
+
+    def test_builtin_film_shelf_mask_and_fnv_checksum(self):
+        # Default when NOVA.CFG has no builtin= key is 127 (all 7 built-in groups shown)
+        inv = call('card/luts', 'GET', root=CARD)
+        self.assertEqual(inv['builtinMask'], 127)
+        self.assertEqual(len(inv['builtinShelves']), 7)
+        # Hide all built-in NOVA shelves (mask=0) -> writes valid FNV-1a v2 NOVA.CFG + NOVA.NEW
+        inv0 = call('card/builtin', root=CARD, body=json.dumps({'mask': 0}).encode())
+        self.assertEqual((inv0['builtinMask'], inv0['builtInCount']), (0, 0))
+        raw = (CARD / 'NOVA.CFG').read_bytes()
+        self.assertTrue(luts._cfg_valid_bytes(raw) and b'\nbuiltin=0\n' in raw)
+        self.assertEqual((CARD / 'NOVA.NEW').read_bytes(), raw)
+        # Switch to LUMIX-only (mask=16) while preserving other settings in NOVA.CFG
+        inv16 = call('card/builtin', root=CARD, body=json.dumps({'mask': 16}).encode())
+        self.assertEqual((inv16['builtinMask'], inv16['builtInCount']), (16, 6))
+        raw2 = (CARD / 'NOVA.CFG').read_bytes()
+        self.assertTrue(luts._cfg_valid_bytes(raw2) and b'\nbuiltin=16\n' in raw2 and b'\nopen_combo=1\n' in raw2)
+        # Out-of-range mask rejected cleanly
+        self.assertFalse(call('card/builtin', root=CARD, body=json.dumps({'mask': 999}).encode())['ok'])
+
+    def test_gate_shot_log_match_and_lossless_export(self):
+        """Scheme A: match SD:\\DCIM photos against SD:\\GATE_LOG.TXT by EXIF DateTimeOriginal, export `[LUT]` copies + lossless JPEG COM marker, leave SD:\\DCIM untouched."""
+        def make_exif_jpg(dt_str):
+            # Minimal valid JPEG with APP1 Exif (DateTimeOriginal 0x9003 in ExifIFD) + SOS + EOI
+            dt_b = dt_str.encode('ascii') + b'\x00'
+            # TIFF little-endian: header(8) + IFD0(2+12+4=18) -> ExifIFD at 26 (2+12+4=18) -> dt string at 44
+            tiff = (b'II' + struct.pack('<HI', 42, 8) +
+                    struct.pack('<H', 1) + struct.pack('<HHII', 0x8769, 4, 1, 26) + struct.pack('<I', 0) +
+                    struct.pack('<H', 1) + struct.pack('<HHII', 0x9003, 2, len(dt_b), 44) + struct.pack('<I', 0) +
+                    dt_b)
+            app1 = b'Exif\x00\x00' + tiff
+            return b'\xff\xd8\xff\xe1' + struct.pack('>H', len(app1) + 2) + app1 + b'\xff\xda\x00\x08\x01\x01\x00\x00\x3f\x00ABCD\xff\xd9'
+
+        dcim = CARD / 'DCIM' / '100_PANA'
+        dcim.mkdir(parents=True, exist_ok=True)
+        jpg1 = make_exif_jpg('2026:12:29 21:45:13')   # 1s after log entry -> matches within +-4s
+        jpg2 = make_exif_jpg('2026:12:29 22:10:00')   # unrelated photo (Original) -> must NOT match
+        (dcim / 'P1000123.JPG').write_bytes(jpg1)
+        (dcim / 'P1000123.RW2').write_bytes(b'FAKE_RW2_BYTES')
+        (dcim / 'P1000124.JPG').write_bytes(jpg2)
+        (CARD / 'GATE_LOG.TXT').write_text(
+            '# GATE_LOG v1\n2026-12-29 21:45:12,4822,富士胶片,富士 Velvia 50,85\n', 'utf8'
+        )
+        try:
+            inv = call('card/luts', 'GET', root=CARD)
+            self.assertEqual((inv['shots']['logCount'], inv['shots']['matchedCount']), (1, 1))
+            self.assertEqual(inv['shots']['recent'][0]['exportName'], 'P1000123 [富士 Velvia 50].JPG')
+            self.assertTrue(inv['shots']['recent'][0]['hasRaw'])
+
+            exp = call('card/shots/export', root=CARD)
+            self.assertTrue(exp['ok'], exp)
+            self.assertEqual((exp['photos'], exp['raws'], exp['total']), (1, 1, 2))
+            dest = Path(exp['dest'])
+            out_jpg = dest / 'P1000123 [富士 Velvia 50].JPG'
+            out_rw2 = dest / 'P1000123 [富士 Velvia 50].RW2'
+            self.assertTrue(out_jpg.is_file() and out_rw2.is_file() and (dest / 'GATE_LOG.TXT').is_file())
+            self.assertEqual(out_rw2.read_bytes(), b'FAKE_RW2_BYTES')
+            # Verify lossless JPEG COM (0xFFFE) segment carries GATE_LUT metadata AND EXIF + scan bytes stay 100% intact!
+            exported_bytes = out_jpg.read_bytes()
+            self.assertIn(b'\xff\xfe', exported_bytes)
+            self.assertIn('GATE_LUT=富士 Velvia 50|85|富士胶片'.encode('utf8'), exported_bytes)
+            self.assertEqual(luts._read_exif_datetime_from_bytes(exported_bytes), luts._naive_ts_sec('2026-12-29 21:45:13'))
+            self.assertTrue(exported_bytes.endswith(b'\xff\xda\x00\x08\x01\x01\x00\x00\x3f\x00ABCD\xff\xd9'))
+            # Original SD:\DCIM untouched!
+            self.assertEqual((dcim / 'P1000123.JPG').read_bytes(), jpg1)
+            self.assertTrue((dcim / 'P1000124.JPG').is_file() and not (dest / 'P1000124.JPG').exists())
+        finally:
+            shutil.rmtree(CARD / 'DCIM', ignore_errors=True)
+            (CARD / 'GATE_LOG.TXT').unlink(missing_ok=True)
 
 
 if __name__ == '__main__':

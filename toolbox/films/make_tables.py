@@ -1,4 +1,4 @@
-"""Works out the tables of gate-films.zip (29) and world-luts.zip (73) beforehand (tables/*.tab), so that packing takes no time.
+"""Works out the tables of gate-films.zip (29) and world-luts.zip (96) beforehand (tables/*.tab), so that packing takes no time.
 Run it again when tools/lut_fit.py or either archive has changed; tests/test_toolbox.py notices when it was forgotten."""
 import shutil
 import subprocess

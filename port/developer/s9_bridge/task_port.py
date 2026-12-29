@@ -29,6 +29,7 @@ static volatile u32 g_last_shutter, g_last_rec;
 volatile u32 g_lut_unit_cnt[4];
 volatile u32 g_lut_sec_snap[2][4];
 volatile u32 g_jpeg_select_calls;
+volatile u32 g_shutter_full_edges;
 volatile u32 g_render_last_ticks, g_render_max_ticks;
 volatile u32 g_lcd_swap_calls, g_evf_swap_calls, g_last_lcd_ms, g_last_evf_ms;
 #ifdef NOVA_PROBE_EXT

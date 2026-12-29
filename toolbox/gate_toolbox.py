@@ -40,7 +40,7 @@ WEB = {'/': ('index.html', 'text/html; charset=utf-8'), '/app.js': ('app.js', 't
        '/gate_ui.otf': ('gate_ui.otf', 'font/otf'), '/gate_ui_medium.otf': ('gate_ui_medium.otf', 'font/otf'), '/screen.jpg': ('screen.jpg', 'image/jpeg'), '/screen_en.jpg': ('screen_en.jpg', 'image/jpeg'),
        '/icon.png': ('icon.png', 'image/png'), '/poster.jpg': ('poster.jpg', 'image/jpeg')}
 FILMS = HERE / 'films' / 'gate-films.zip'            # the 29 films of the app
-WORLD = HERE / 'films' / 'world-luts.zip'            # the 73 G100D-calibrated global master LUTs with retro box covers
+WORLD = HERE / 'films' / 'world-luts.zip'            # the 96 G100D-calibrated global master LUTs with retro box covers
 
 
 def data_folder():
@@ -82,6 +82,14 @@ def novaluts():
     for d in (HERE / 'firmware', TOP / 'port' / 'dist' / 'firmware-v0.913'):
         if (d / 'NOVALUTS.BIN').is_file():
             return d / 'NOVALUTS.BIN'
+    return None
+
+
+def default_myluts():
+    """Bundled 96-LUT master MYLUTS.BIN used when the user hasn't packed a custom one yet."""
+    for d in (HERE / 'firmware', TOP / 'dist' / 'gate-1.0'):
+        if (d / 'MYLUTS.BIN').is_file():
+            return d / 'MYLUTS.BIN'
     return None
 
 
@@ -162,8 +170,10 @@ def write_card(job, root, files, probe=False, pack=None):
             if name in pack.data:
                 (DATA / 'packing' / name).write_bytes(pack.data[name])
                 todo.append((DATA / 'packing' / name, name, ''))
-    if 'luts' in files and (DATA / 'MYLUTS.BIN').is_file():
-        todo.append((DATA / 'MYLUTS.BIN', 'MYLUTS.BIN', ''))
+    if 'luts' in files:
+        src_luts = DATA / 'MYLUTS.BIN' if (DATA / 'MYLUTS.BIN').is_file() else default_myluts()
+        if src_luts:
+            todo.append((src_luts, 'MYLUTS.BIN', '' if src_luts == DATA / 'MYLUTS.BIN' else '内置 96 款 LUT'))
     if 'sounds' in files:
         make_sounds()
         todo.append((DATA / 'SHUTTER.SND', 'SHUTTER.SND', ''))
@@ -298,6 +308,27 @@ def pack_luts(job, root):
 
 def card_luts_get(q, _):
     return luts.card_inventory(ROOT(q))
+
+
+def card_shots_export(q, _):
+    res = luts.export_tagged_photos(ROOT(q), DATA / 'exports')
+    if not os.environ.get('GATE_CARDS'):
+        d = Path(res['dest'])
+        os.startfile(d) if sys.platform == 'win32' else subprocess.Popen(['open' if sys.platform == 'darwin' else 'xdg-open', str(d)])
+    return res
+
+
+def card_builtin_set(q, body):
+    root = ROOT(q)
+    d = json.loads(body) if body else {}
+    raw_mask = d.get('mask', q.get('mask'))
+    if raw_mask is None:
+        raise Stop('请指定要显示的内置胶卷掩码。', 'Missing built-in film mask.')
+    mask = int(raw_mask)
+    if not 0 <= mask <= 127:
+        raise Stop('内置胶卷选项超出范围。', 'Built-in film mask out of range.')
+    luts.write_card_builtin_mask(root, mask)
+    return luts.card_inventory(root)
 
 
 def card_luts_remove(q, body):
@@ -556,8 +587,9 @@ def probe(root):
 
 def state(_, __):
     fw = firmware() / card.LOADER
+    own_luts, def_luts = (DATA / 'MYLUTS.BIN').is_file(), bool(default_myluts())
     return {'version': VERSION, 'firmware': card.version_of(fw), 'cards': card.cards(), 'job': Job.view(), 'assets': bool(assets()), 'assetsFolder': str(DATA / 'flash_assets'),
-            'luts': (DATA / 'MYLUTS.BIN').is_file(), 'lang': config().get('lang'), 'pack': config().get('pack') or '', 'author': config().get('author') or '', 'appLink': bool(APP_LINK)}
+            'luts': own_luts or def_luts, 'ownLuts': own_luts, 'defaultLuts': def_luts, 'lang': config().get('lang'), 'pack': config().get('pack') or '', 'author': config().get('author') or '', 'appLink': bool(APP_LINK)}
 
 
 def sound_list(_=None, __=None):
@@ -649,7 +681,7 @@ def app_page(_, __):
 
 
 def show_folder(q, _):
-    d = {'luts': lut_folder(), 'data': DATA, 'assets': DATA / 'flash_assets', 'packs': DATA / 'packages'}.get(q.get('which'))
+    d = {'luts': lut_folder(), 'data': DATA, 'assets': DATA / 'flash_assets', 'packs': DATA / 'packages', 'exports': DATA / 'exports'}.get(q.get('which'))
     if d is None:
         raise Stop('没有这个文件夹。', 'There is no such folder.')
     d.mkdir(parents=True, exist_ok=True)
@@ -683,6 +715,8 @@ API = {
     ('POST', 'luts/world'): lut_world, ('POST', 'luts/box'): lut_box_set,
     ('POST', 'luts/pack'): lambda q, b: Job.start('luts', pack_luts, ROOT(q) if q.get('root') else None),
     ('GET', 'card/luts'): card_luts_get,
+    ('POST', 'card/builtin'): card_builtin_set,
+    ('POST', 'card/shots/export'): card_shots_export,
     ('POST', 'card/luts/remove'): card_luts_remove,
     ('POST', 'card/luts/add'): lambda q, b: Job.start('cardluts', card_luts_add, ROOT(q), (json.loads(b).get('files') if b else None)),
     ('GET', 'packs'): lambda q, b: {'items': packs().list(firmware() / card.LOADER)}, ('GET', 'packs/view'): lambda q, b: pack_view(q.get('file')),

@@ -84,7 +84,7 @@ const VIEW = {
       ${c?.camera && !on && !done ? `<div class="note">${t('相机第一次用 Gate 时，只写卡还不够。', 'The first time, writing the card is not enough.')} <button class="act" data-page="install">${t('看首次安装', 'See first setup')}</button></div>` : ''}
       ${st.pack && c?.camera && !done ? `<p>${t(`上次写的是固件包“${esc(st.pack)}”。勾上下面两项，会换成你自己的。`, `The package “${esc(st.pack)}” was written last. Tick the first two to use your own instead.`)}</p>` : ''}
       <ul class="with">
-        <li>${tick('w-luts', want.luts && st.luts, t('我的 LUT', 'My LUTs'), st.luts ? '' : t('还没有打包过，在 LUT 页添加并打包', 'Not packed yet: add and pack them on the LUTs page'), !st.luts)}</li>
+        <li>${tick('w-luts', want.luts && st.luts, st.ownLuts ? t('我的 LUT', 'My LUTs') : t('Gate 1.0 内置 96 款全球精选 LUT', 'Built-in 96 Global Master LUTs'), st.ownLuts ? '' : st.defaultLuts ? t('含富士 Velvia 50 / Provia 100F / LUMIX 精选 / 柯达 / 哈苏 / 徕卡与复古盒面', 'Includes Fuji Velvia 50, Provia 100F, LUMIX Lab, Kodak, Hasselblad, Leica & retro covers') : t('还没有打包过，在 LUT 页添加并打包', 'Not packed yet: add and pack them on the LUTs page'), !st.luts)}</li>
         <li>${tick('w-sounds', want.sounds, t('我的快门声', 'My shutter sounds'))}</li>
         <li>${tick('w-probe', want.probe, t('下次开机写一份诊断', 'Write a report at the next start'), t('开机会多等几秒，写进 PROBE.TXT', 'The start takes a few seconds longer; it goes to PROBE.TXT'))}</li>
       </ul>
@@ -217,7 +217,7 @@ function makeView() {
   return `${back()}<h1>${t('做一个固件包', 'Make a package')}</h1>
     <div class="form"><label>${t('名字', 'Name')}<input class="field" id="pk-name" maxlength="30" value="${esc(pk.name)}"></label><label>${t('作者', 'Author')}<input class="field" id="pk-author" maxlength="30" value="${esc(pk.author ?? st.author)}"></label>
     <label class="wide">${t('一句话说明', 'One line about it')}<input class="field" id="pk-note" maxlength="80" value="${esc(pk.note)}"></label></div>
-    <h2>LUT<small>${t(`选了 ${n.length} 个`, `${n.length} chosen`)}</small>${luts.world ? `<button class="quiet" data-do="world">${t('加入大师精选 73 款 LUT', 'Add 73 master LUTs')}</button>` : ''}${luts.films ? `<button class="quiet" data-do="films">${t('加入片门的 29 款胶片', 'Add the 29 films of GATE')}</button>` : ''}</h2>
+    <h2>LUT<small>${t(`选了 ${n.length} 个`, `${n.length} chosen`)}</small>${luts.world ? `<button class="quiet" data-do="world">${t('加入全球好评 96 款 LUT', 'Add 96 global top LUTs')}</button>` : ''}${luts.films ? `<button class="quiet" data-do="films">${t('加入片门的 29 款胶片', 'Add the 29 films of GATE')}</button>` : ''}</h2>
     ${many ? `<div class="note">${t(`相机里最多放 ${luts.most} 个 LUT、${luts.mostGroups} 个系列，请去掉一些。`, `The camera has room for ${luts.most} LUTs in ${luts.mostGroups} series. Please leave some out.`)}</div>` : ''}
     ${usable.map(g => { const on = g.luts.filter(l => !pk.off.has(l.file)).length; return `<div class="series"><button data-group="${esc(g.name)}" title="${on === g.luts.length ? t('全不选', 'Choose none') : t('全选', 'Choose all')}">${esc(g.name || t('没有分组', 'No series'))}<small>${on}/${g.luts.length}</small></button><div>${g.luts.map(l => `<button class="pick" data-pick="${esc(l.file)}" aria-pressed="${!pk.off.has(l.file)}">${boxThumb(l.box, measured(g.name, l)?.bands)}<span>${esc(l.name)}</span></button>`).join('')}</div></div>` }).join('')}
     <button class="drop slim" id="drop">${luts.count ? t('还想加别的？把 LUT 文件、文件夹或胶片包拖到这里', 'Something else? Drop LUT files, folders or film packs here') : t('还没有 LUT。把 LUT 文件、文件夹或胶片包拖到这里', 'There are no LUTs yet. Drop LUT files, folders or film packs here')}</button><input type="file" id="file" accept=".cube,.cub,.vlt,.3dl,.zip" multiple hidden>
@@ -435,14 +435,40 @@ function drawCardLuts() {
   }
   const cl = cardLuts
   const pills = `<div class="pills">
-    <span class="pill${cl.hasNovaluts ? ' good' : ' warn'}"><b>${t('内置经典胶片', 'Built-in films')}</b>${cl.hasNovaluts ? t(`${cl.builtInCount} 款（NOVALUTS.BIN 已就绪）`, `${cl.builtInCount} icons (NOVALUTS.BIN ready)`) : t('缺少 NOVALUTS.BIN（去「更新」页一键补齐）', 'NOVALUTS.BIN missing (use Update tab)')}</span>
+    <span class="pill${cl.hasNovaluts ? (cl.builtinMask ? ' good' : '') : ' warn'}"><b>${t('固件内置胶卷', 'Built-in films')}</b>${!cl.hasNovaluts ? t('缺少 NOVALUTS.BIN（去「更新」页一键补齐）', 'NOVALUTS.BIN missing (use Update tab)') : cl.builtinMask ? t(`已启用 ${cl.builtInCount} 款`, `${cl.builtInCount} shown`) : t('已全部隐藏（仅看我的 LUT）', 'All hidden (your LUTs only)')}</span>
     <span class="pill${cl.count ? ' good' : ''}"><b>MYLUTS.BIN</b>${cl.count ? t(`${cl.count} / ${cl.most} 款 · ${cl.groupCount} / ${cl.mostGroups} 系列`, `${cl.count}/${cl.most} LUTs · ${cl.groupCount}/${cl.mostGroups} series`) : cl.packError ? t('文件损坏', 'Damaged') : t('未安装', 'None yet')}</span>
     ${cl.direct.length ? `<span class="pill good"><b>${t('卡上直读', 'Direct read')}</b>${t(`${cl.direct.length} 个 .CUB/.VLT`, `${cl.direct.length} .CUB/.VLT`)}</span>` : ''}
+    ${cl.shots?.logCount ? `<span class="pill${cl.shots.matchedCount ? ' good' : ''}"><b>${t('拍摄日志', 'Shot log')}</b>${t(`${cl.shots.logCount} 条 · 匹配 ${cl.shots.matchedCount} 张`, `${cl.shots.logCount} logged · ${cl.shots.matchedCount} matched`)}</span>` : ''}
   </div>`
+  const shotsHtml = cl.shots ? `<div class="card-grp shot-log">
+    <div class="card-grp-head">
+      <span>${t('套 LUT 照片记录 & 导出给片门 App 识别', 'LUT Shot Log & Export for GATE App')}</span>
+      <span class="builtin-presets">
+        <button type="button" class="act" data-do="exportshots" ${cl.shots.matchedCount ? '' : 'disabled'}>${t(cl.shots.matchedCount ? `一键导出带 LUT 名照片（${cl.shots.matchedCount} 张）` : '暂无可导出照片', cl.shots.matchedCount ? `Export LUT-Tagged Photos (${cl.shots.matchedCount})` : 'No matched photos yet')}</button>
+        <button type="button" class="quiet" data-folder="exports">${t('打开导出目录', 'Open exports')}</button>
+      </span>
+    </div>
+    <p class="builtin-hint">${cl.shots.matchedCount
+      ? t('相机已在卡内静默记录每张照片所用的 LUT（GATE_LOG.TXT）。点击导出会复制到电脑并命名为「原名 [LUT名].JPG」且写入无损 GATE_LUT 标签，片门 App 打开即自动识别，绝不改动 SD 卡 DCIM 原片。', 'Gate silently recorded the active LUT for each shot in GATE_LOG.TXT. Exporting copies matched photos to your PC named "Original [LUT].JPG" with a lossless GATE_LUT marker so the GATE app recognizes them automatically — SD DCIM is never modified.')
+      : t('用新版 Gate 固件套 LUT 拍照后，相机会在静止 3 秒后自动写入 SD:\\GATE_LOG.TXT（连拍零影响，原图不记录）。拍完插卡点「刷新读取」即可一键导出带 LUT 名的照片。', 'Shoot with any Gate film/LUT and the camera silently logs it to SD:\\GATE_LOG.TXT once idle (zero burst overhead). Insert the card afterwards to export LUT-tagged copies for the GATE app.')}</p>
+    ${cl.shots.recent?.length ? `<ul class="shot-list" role="list">${cl.shots.recent.map(s => `<li><code>${esc(s.exportName)}</code><span>${esc(s.group)} · ${s.strength}%${s.hasRaw ? ' · +RW2' : ''}</span><small>${esc(s.ts)}</small></li>`).join('')}</ul>` : ''}
+  </div>` : ''
+  const builtinHtml = cl.builtinShelves?.length ? `<div class="card-grp builtin-ctl">
+    <div class="card-grp-head">
+      <span>${t('固件自带胶卷显示控制（彩色负片 / 反转片 / 电影卷 / 黑白等）', 'Built-in Firmware Film Shelves (Toggle Any Group)')}</span>
+      <span class="builtin-presets">
+        <button type="button" class="quiet" data-builtin-mask="127">${t('全选', 'All')}</button>
+        <button type="button" class="quiet" data-builtin-mask="16">${t('仅留 LUMIX', 'LUMIX only')}</button>
+        <button type="button" class="quiet" data-builtin-mask="0">${t('全部隐藏', 'Hide all')}</button>
+      </span>
+    </div>
+    <p class="builtin-hint">${t('这些胶卷来自固件自带的 NOVALUTS.BIN，所以移出 MYLUTS.BIN 后仍会留在相机里。点下方标签即可按组开关（实时写入卡内 NOVA.CFG，也可在相机「菜单 → 显示 → 内置胶卷」随时改回）：', 'These rolls come from built-in NOVALUTS.BIN. Toggle any group below to show or hide it in camera (writes NOVA.CFG immediately; also adjustable in Camera Menu → Display → Built-in films):')}</p>
+    <div class="chips" style="margin-top:8px">${cl.builtinShelves.map(s => `<button type="button" data-builtin-bit="${s.mask}" aria-pressed="${Boolean(cl.builtinMask & s.mask)}">${esc(t(s.zh, s.en))} <small>(${s.count})</small></button>`).join('')}</div>
+  </div>` : ''
   const groupsHtml = cl.groups.map(g => `<div class="card-grp"><div class="card-grp-head"><span>${esc(g.name)}</span><small>${g.luts.length}</small><button class="quiet" data-card-rm-grp="${esc(g.name)}">${t('移出整组', 'Remove series')}</button></div><div class="luts">${g.luts.map(l => `<article class="lut">${boxThumb(l.box, l.bands)}<span>${esc(l.name)}<small>${words(l.code) || t('SD 卡已有', 'On SD card')}</small></span><span class="lut-ops"><button data-card-rm-idx="${l.index}" aria-label="${esc(t(`从 SD 卡移出 ${l.name}`, `Remove ${l.name} from SD card`))}">×</button></span></article>`).join('')}</div></div>`).join('')
   const directHtml = cl.direct.length ? `<div class="card-grp"><div class="card-grp-head"><span>${t('根目录 / \\LUTS\\ 免打包直读文件', 'Direct-read files (root / \\LUTS\\)')}</span><small>${cl.direct.length}</small></div><div class="luts">${cl.direct.map(f => `<article class="lut">${can(['#5c8d89', '#d7ff3e', '#d6b87a'])}<span>${esc(f.name)}<small>${esc(f.rel)} · ${Math.max(1, Math.round(f.size / 1024))} KB</small></span><span class="lut-ops"><button data-card-rm-direct="${esc(f.rel)}" aria-label="${esc(t(`删除 ${f.rel}`, `Delete ${f.rel}`))}">×</button></span></article>`).join('')}</div></div>` : ''
-  const emptyNote = !cl.count && !cl.direct.length ? `<p style="margin:6px 0 0">${t('SD 卡里目前只有内置经典胶片，还没有安装自定义 LUT。可以在下方一键加入「大师精选 73 款 LUT」或拖入自己的 .cube 文件后写入。', 'Only built-in films are on the card right now. Add the 73 Master LUTs or drop your own .cube files below to install.')}</p>` : ''
-  e.innerHTML = `<div class="card-box"><div class="card-box-head"><h2>${t(`SD 卡中已有的胶片与 LUT（${esc(cl.root)}）`, `Installed on SD Card (${esc(cl.root)})`)}</h2><button class="quiet" data-do="cardrefresh">${t('刷新读取', 'Refresh')}</button></div>${pills}${emptyNote}${groupsHtml}${directHtml}</div>`
+  const emptyNote = !cl.count && !cl.direct.length ? `<p style="margin:6px 0 0">${t('SD 卡里目前没有自定义 MYLUTS.BIN。可以在下方一键加入「全球好评 96 款 LUT（含 Velvia 50 / Provia 100F）」或拖入自己的 .cube 文件后写入。', 'No custom MYLUTS.BIN on the card yet. Add the 96 Global Top LUTs (incl. Velvia 50 & Provia 100F) or drop your own .cube files below.')}</p>` : ''
+  e.innerHTML = `<div class="card-box"><div class="card-box-head"><h2>${t(`SD 卡中已有的胶片与 LUT（${esc(cl.root)}）`, `Installed on SD Card (${esc(cl.root)})`)}</h2><button class="quiet" data-do="cardrefresh">${t('刷新读取', 'Refresh')}</button></div>${pills}${shotsHtml}${builtinHtml}${emptyNote}${groupsHtml}${directHtml}</div>`
 }
 function drawLuts() {
   drawCardLuts()
@@ -456,7 +482,7 @@ function drawLuts() {
   const go = $('[data-do=pack]'), addBtn = $('[data-do=cardadd]'), many = luts.count > luts.most || luts.groups.length > luts.mostGroups
   if (go) go.disabled = !luts.count || many || working()
   if (addBtn) addBtn.disabled = !luts.count || !ready() || working()
-  $('#gift').innerHTML = (luts.world ? `<div class="gift"><span class="strip">${WORLD_FILM.map(c => can(c)).join('')}</span><span><b>${t('Gate 1.0 大师精选 73 款 LUT（G100D 防断层校对版）', '73 Master LUTs (G100D Anti-Banding Calibrated)')}</b>${t('10 大系列：哈苏影调（HNCS/人像/XPan/飞思）、徕卡色彩（M9/经典/永恒/当代/黄铜/硒调）、富士胶片（NC/NN/CC/Reala Ace/Eterna/Acros红/雷吉人像/古巴负片）、理光 GR（含跨冲）、森山大道、机型色彩（索尼电影感/FL/IN、尼康RED、佳能人像、松下S9、适马粉蓝）、电影色调（2383/ARRI/16mm/德州巴黎/王家卫）、摄影大师（含韦伯/何藩）、日系清透与经典胶卷（含柯达金200）', '10 curated series: Hasselblad, Leica, Fujifilm (incl. Eterna/Acros/Reggie Portra), Ricoh GR (incl. Cross Process), Moriyama, Camera Makers (Sony/Nikon RED/Canon/Lumix/Sigma), Cinema (2383/ARRI/Paris Texas/WKW), Master Photographers, Japanese Airy & Classic Films (incl. Kodak Gold 200)')}</span><button class="act" data-do="world">${t('加入', 'Add')}</button></div>` : '')
+  $('#gift').innerHTML = (luts.world ? `<div class="gift"><span class="strip">${WORLD_FILM.map(c => can(c)).join('')}</span><span><b>${t('全球好评 96 款满载 LUT 库（含富士 Velvia 50 / Provia 100F / LUMIX 精选 · 全套复古盒面）', '96 Global Top LUTs (incl. Fuji Velvia 50, Provia 100F & LUMIX Lab · Bespoke Covers)')}</b>${t('12 大系列精准填满 96/96 槽位：LUMIX 精选（Ontario/Earth/Sunset Hour/Hibiscus/Ash/Umbrella/Street Fair/青绿苔痕/晴天薄荷/夏日糖果）、富士胶片（Velvia 50/Provia 100F/NC/NN/CC/Reala Ace/苏格兰/Eterna/漂白电影/Acros红/银盐黄滤/雷吉人像/古巴负片）、柯达胶卷（Portra 400/金 200/Ultramax 400/Kodachrome 64/CineStill 400D & 800T）、哈苏影调、徕卡色彩、理光 GR、森山大道、机型色彩、电影色调（2383/Vision3 5219/Fuji 3513/Phantom 幽灵白/ARRI/王家卫）、摄影大师、日系清透与经典胶卷（含爱克发一次性/伊尔福 HP5）', '12 curated series filling 96/96 slots: LUMIX Lab Top Picks (10), Fujifilm (15 incl. Velvia 50, Provia 100F, NC/NN/CC, Reala Ace Scotland, Bleach Bypass, Acros), Kodak Film (7 incl. Portra 400, Gold 200, Ultramax, Kodachrome 64, CineStill 400D/800T), Hasselblad, Leica, Ricoh GR, Moriyama, Camera Makers, Cinema (2383/Vision3 5219/Fuji 3513/Phantom/ARRI), Masters, Japanese Airy & Classic Film (Agfa LeBox/Ilford HP5)')}</span><button class="act" data-do="world">${t('加入', 'Add')}</button></div>` : '')
     + (luts.films ? `<div class="gift"><span class="strip">${FILM.map(c => can(c)).join('')}</span><span><b>${t('片门的 29 款胶片', 'The 29 films of GATE')}</b>${t('手机 app“片门 GATE”自带的那一套，相机里也能用', 'The set that comes with the phone app, for the camera too')}</span><button class="act" data-do="films">${t('加入', 'Add')}</button></div>` : '')
     + (many ? `<div class="note">${t(`相机里最多放 ${luts.most} 个 LUT、${luts.mostGroups} 个系列，现在有 ${luts.count} 个、${luts.groups.length} 个系列。移走一些，或者到“固件包”里挑着装。`, `The camera has room for ${luts.most} LUTs in ${luts.mostGroups} series; there are ${luts.count} in ${luts.groups.length}. Take some out, or choose some for a package.`)}</div>` : '')
 }
@@ -660,6 +686,10 @@ const DO = {
   pack: () => start('luts/pack', { root: ready() ? root : '' }),
   cardadd: () => start('card/luts/add', { root }, { body: JSON.stringify({}) }),
   cardrefresh: async () => { cardLuts = ready() ? await ask('card/luts', { root }) : null; show(true); toast(t('已重新读取 SD 卡', 'SD card refreshed')) },
+  exportshots: async () => {
+    const r = await call('card/shots/export', { root })
+    toast(t(`已无损导出 ${r.photos} 张 JPG${r.raws ? ` + ${r.raws} 张 RW2` : ''} 到导出目录（原 SD 卡未改动）`, `Exported ${r.photos} JPG${r.raws ? ` + ${r.raws} RW2` : ''} with LUT names (SD card untouched)`))
+  },
   swap: async () => { const v = await call('swap', { root }); toast(t(`换回了 ${v.name}`, `${v.name} is back`)) },
   looks: async () => { await call('swap', { root, looks: 1 }); toast(t('换回来了', 'They are back')) },
   pause: async () => { await call('pause', { root, on: 1 }); toast(t('已停用，插回相机就是原厂系统', 'Switched off')) },
@@ -712,6 +742,8 @@ document.addEventListener('click', run(async ev => {
   else if (d.cardRmGrp) twice(b, async () => { cardLuts = await call('card/luts/remove', { root }, { body: JSON.stringify({ group: d.cardRmGrp }) }); show(true); toast(t('已从 SD 卡移出该系列（旧版已备份在 BACKUP_LDR）', 'Removed series from SD card (previous pack backed up in BACKUP_LDR)')) })
   else if (d.cardRmIdx !== undefined) { cardLuts = await call('card/luts/remove', { root }, { body: JSON.stringify({ index: +d.cardRmIdx }) }); show(true); toast(t('已从 SD 卡移出（旧版已备份在 BACKUP_LDR）', 'Removed from SD card (previous pack backed up in BACKUP_LDR)')) }
   else if (d.cardRmDirect) { cardLuts = await call('card/luts/remove', { root }, { body: JSON.stringify({ direct: d.cardRmDirect }) }); show(true); toast(t('已删除该直读 LUT 文件', 'Direct-read LUT removed')) }
+  else if (d.builtinMask !== undefined) { cardLuts = await call('card/builtin', { root }, { body: JSON.stringify({ mask: +d.builtinMask }) }); drawCardLuts(); toast(t('已更新 SD 卡内置胶卷显示设置（写入 NOVA.CFG）', 'Built-in film shelves updated in SD NOVA.CFG')) }
+  else if (d.builtinBit !== undefined) { const nextMask = (cardLuts?.builtinMask ?? 127) ^ (+d.builtinBit); cardLuts = await call('card/builtin', { root }, { body: JSON.stringify({ mask: nextMask }) }); drawCardLuts(); toast(t('已更新 SD 卡内置胶卷显示设置（写入 NOVA.CFG）', 'Built-in film shelves updated in SD NOVA.CFG')) }
   else if (d.cardAddOne) await start('card/luts/add', { root }, { body: JSON.stringify({ files: [d.cardAddOne] }) })
   else if (d.series) twice(b, async () => { luts = await call('luts/remove', { file: d.series }); drawLuts(); toast(t('移走了，文件还在工具箱的 data/removed 里', 'Taken out; the files are in data/removed of the toolbox')) })
   else if (d.pk) { pk.view = d.pk; pk.list = null; show() }

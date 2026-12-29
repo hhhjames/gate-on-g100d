@@ -756,7 +756,7 @@ def menu(cam, page=0, row=0):
 def test_every_row_of_the_menu_can_be_read_and_changed(target):
     cam = opened(target)
     all_rows = pages(cam)
-    assert [len(p) for p in all_rows] == [7, 6, 4, 5, 8] and all_rows[0][6][0] == '全局颗粒' and all_rows[3][0][0] == '胶片名' and all_rows[3][4][0] == '主题皮肤'
+    assert [len(p) for p in all_rows] == [7, 6, 4, 7, 8] and all_rows[0][6][0] == '全局颗粒' and all_rows[3][0][0] == '胶片名' and all_rows[3][4][0] == '主题皮肤' and all_rows[3][5][0] == '内置胶卷' and all_rows[3][6][0] == 'EVF 居中'
     for t, rows in enumerate(all_rows):
         for r, (label, addr, lo, hi, step, act) in enumerate(rows):
             if not addr or label in ('语言', '框外压暗', '快门声'):
@@ -1089,8 +1089,8 @@ def test_hero_tap_ab_and_pin_badge_touch(target):
     assert is_open(cam) and loaded(cam) == lut
 
 
-def test_gate10_xpan_guide_and_73_world_luts(target):
-    """Gate 1.0: 65:24 Hasselblad XPan frame guide + full 73-LUT curated master pack loads with zero missing CJK glyphs."""
+def test_gate10_xpan_guide_and_96_world_luts(target):
+    """Gate 1.0: 65:24 Hasselblad XPan frame guide + full 96-LUT global master pack loads with zero missing CJK glyphs."""
     import subprocess
     import sys
     import tempfile
@@ -1104,15 +1104,15 @@ def test_gate10_xpan_guide_and_73_world_luts(target):
         out_bin = Path(td) / 'MYLUTS.BIN'
         subprocess.run([sys.executable, '-B', str(root / 'tools' / 'make_luts.py'), str(zdir), '-o', str(out_bin),
                         '--no-hi17', '--cache', str(root / 'toolbox' / 'films' / 'tables')], check=True, stdout=subprocess.DEVNULL)
-        pack73 = out_bin.read_bytes()
-    cam = opened(target, **{'A:\\MYLUTS.BIN': pack73})
-    assert cam.num('n_my') == 73 and cam.num('n_my_groups') == 10, (cam.num('n_my'), cam.num('n_my_groups'))
-    # Walk all 10 world series tabs & check every series title and selected LUT uses Gate's vector font (zero missing CJK!)
+        pack96 = out_bin.read_bytes()
+    cam = opened(target, **{'A:\\MYLUTS.BIN': pack96})
+    assert cam.num('n_my') == 96 and cam.num('n_my_groups') == 12, (cam.num('n_my'), cam.num('n_my_groups'))
+    # Walk all 12 world series tabs & check every series title and selected LUT uses Gate's vector font (zero missing CJK!)
     texts(cam)
-    for _ in range(10):
+    for _ in range(12):
         step(cam, RIGHT)
         cam.run(250)
-    assert not cam.asked, f'missing CJK glyphs in 73-LUT world pack: {cam.asked}'
+    assert not cam.asked, f'missing CJK glyphs in 96-LUT world pack: {cam.asked}'
     # Select 65:24 XPan frame guide (index 9) -> auto-enables 80% outer dim and computes exact letterbox lines!
     menu(cam, 1, 3)                                  # Shoot -> Frame guide
     cam.cfg('guide_dim', 0)
@@ -1194,3 +1194,116 @@ def test_evf_1024x768_fullscreen_and_restore(target):
     restored = np.frombuffer(cam.raw(FB, 768 * 4096), np.uint32).reshape(768, 1024)
     assert restored[680, 200] == 0xFFFFFFE0 and restored[200, 980] == 0xFFFFFFE0, 'stock EVF outer pixels restored'
     assert restored[10, 10] == 0, 'Gate EVF outer chrome cleaned completely on close'
+
+
+def test_evf_to_lcd_switch_never_loses_bottom_dock(target):
+    """Regression: stale EVF pixels left in y=644..764 after switching EVF -> LCD must NEVER hijack LCD and push the bottom dock off-screen."""
+    import struct
+    from camera import FB, MGR
+    cam = Camera(target, DISK).boot(1500)
+    cam.u.mem_write(MGR + 8, struct.pack('<3H', 1024, 768, 4096))
+    # 1. Start in EVF: stock EVF HUD in y=680..720, empty y=596..636 -> EVF mode activates
+    stock_evf = struct.pack('<I', 0xFFFFFFE0)
+    for buf in (FB, FB + 0x400000):
+        for y in range(680, 720, 4):
+            cam.u.mem_write(buf + y * 4096 + 200 * 4, stock_evf * 32)
+    cam.run(400)
+    assert cam.num('g_evf_mode') == 1
+    # 2. Switch back to LCD: Panasonic draws stock LCD bottom exposure bar in y=600..632,
+    #    leaving stale EVF pixels untouched in off-screen y=680..720!
+    stock_lcd_a, stock_lcd_b = struct.pack('<I', 0xF0F0F0FF), struct.pack('<I', 0x202020FF)
+    for buf in (FB, FB + 0x400000):
+        for y in range(600, 632, 4):
+            for x in range(80, 800, 64):
+                cam.u.mem_write(buf + y * 4096 + x * 4, stock_lcd_a * 8 + stock_lcd_b * 8)
+    cam.run(400)
+    assert cam.num('g_evf_mode') == 0, 'LCD bottom exposure bar must immediately clear stale EVF lock'
+    # 3. Open Gate -> panel sits at (0,0), bottom dock words (y=574..612) stay 100% inside 960x640 LCD!
+    reopen(cam)
+    assert cam.num('evf_ox') == 0 and cam.num('evf_oy') == 0
+    fb = np.frombuffer(cam.raw(FB, 640 * 4096), np.uint32).reshape(640, 1024)
+    dock_band = fb[574:612, 36:800] & 255
+    assert int((dock_band > 210).sum()) > 1500, 'all 8 bottom dock words must be rendered inside LCD y=574..612'
+    # 4. Also verify manual EVF layout override in Display menu (Off = always LCD even with EVF pixels)
+    menu(cam, 3, 6)                                  # Display -> Row 6 (EVF layout)
+    cam.tap(RIGHT)                                   # 0 (Auto) -> 1 (Off / LCD-only)
+    assert cam.num('gate_evf_ui') == 1 and cam.num('g_evf_mode') == 0
+    cam.tap(PLAY)
+    cam.run(6000)
+    assert cam.config()['evf_ui'] == '1'
+
+
+def test_builtin_film_shelves_toggle_and_toolbox_cfg_roundtrip(target):
+    """Built-in NOVA shelves (Colour/Slide/Cine/BW/LUMIX/Creative/Pack LUTs) obey `builtin=<mask>` in NOVA.CFG and in-camera Display menu."""
+    import sys
+    from pathlib import Path
+    root = Path(__file__).resolve().parents[3]
+    sys.path.insert(0, str(root / 'toolbox'))
+    import luts as tb_luts
+    import tempfile
+    # 1. Verify Toolbox-written NOVA.CFG (builtin=0 = hide all built-in shelves) passes firmware strict FNV-1a check!
+    with tempfile.TemporaryDirectory() as td:
+        tb_luts.write_card_builtin_mask(Path(td), 0)
+        cfg_bytes = (Path(td) / 'NOVA.CFG').read_bytes()
+    cam = opened(target, **{'A:\\NOVA.CFG': cfg_bytes})
+    assert cam.num('gate_builtin_mask') == 0, 'Toolbox NOVA.CFG builtin=0 must load via FNV-1a check'
+    # With builtin=0, only My Case (1) + user MYLUTS groups exist — ZERO built-in NOVA film shelves!
+    my_g = cam.num('n_my_groups')
+    assert cam.num('gal_ng') == 1 + my_g, f'expected only My Case + {my_g} user LUT groups when builtin=0, got gal_ng={cam.num("gal_ng")}'
+    # 2. Switch Display -> Built-in films via camera menu -> built-in shelves appear immediately!
+    menu(cam, 3, 5)                                  # Display -> Row 5 (Built-in films)
+    cam.tap(LEFT)                                    # 2 (Hide all) -> 1 (LUMIX only = 16)
+    assert cam.num('gate_builtin_mask') == 16 and cam.num('gal_ng') == 2 + my_g, (cam.num('gate_builtin_mask'), cam.num('gal_ng'))
+    cam.tap(LEFT)                                    # 1 (LUMIX only) -> 0 (Show all = 127)
+    assert cam.num('gate_builtin_mask') == 127 and cam.num('gal_ng') >= 8 + my_g, (cam.num('gate_builtin_mask'), cam.num('gal_ng'))
+    cam.tap(PLAY)
+    cam.run(6000)
+    assert cam.config()['builtin'] == '127'
+
+
+def test_gate_shot_log_records_lut_without_touching_dcim(target):
+    """Scheme A: shooting with an active LUT/film buffers shots in RAM (zero I/O during burst), flushes A:\\GATE_LOG.TXT once idle, deduplicates shutter+jpeg, skips Original, and never touches DCIM."""
+    FULL_SHUTTER = 0x200
+    cam = Camera(target, DISK).boot(1500)
+    # 1. Original (no film/LUT): shooting produces ZERO GATE_LOG.TXT writes
+    cam.set('g_jpeg_select_calls', cam.num('g_jpeg_select_calls') + 1)
+    cam.run(4000)
+    assert 'A:\\GATE_LOG.TXT' not in cam.files, 'Original shots must not create GATE_LOG.TXT'
+
+    # 2. Select first user LUT at 80% strength & simulate 3-frame rapid burst
+    cam.choose_lut(1)
+    cam.set('ui_lut_strength', 80)
+    cam.put(0x04ABF004, 1024)
+    for sec in (12, 13, 14):
+        cam.u.mem_write(0x6A537E7, bytes([26, 12, 29, 21, 45, sec]))
+        cam.set('g_jpeg_select_calls', cam.num('g_jpeg_select_calls') + 1)
+        cam.run(150)
+    # Still within 3s burst quiet window -> MUST stay buffered in RAM, ZERO SD writes yet!
+    cam.run(400)
+    assert 'A:\\GATE_LOG.TXT' not in cam.files, 'burst shooting must never perform SD writes before 3s idle'
+    assert cam.num('g_shot_head') != cam.num('g_shot_tail')
+
+    # Wait past 3s idle -> flushes all 3 burst shots in one write
+    cam.run(3500)
+    assert 'A:\\GATE_LOG.TXT' in cam.files
+    lines = cam.files['A:\\GATE_LOG.TXT'].decode('utf8').splitlines()
+    assert lines[0] == '# GATE_LOG v1' and len(lines) == 4, lines
+    assert lines[1].startswith('2026-12-29 21:45:12,1024,') and lines[1].endswith(',80'), lines[1]
+    assert lines[2].startswith('2026-12-29 21:45:13,1024,') and lines[2].endswith(',80'), lines[2]
+    assert lines[3].startswith('2026-12-29 21:45:14,1024,') and lines[3].endswith(',80'), lines[3]
+    assert cam.num('g_shot_head') == cam.num('g_shot_tail')
+
+    # 3. Built-in film (Portra 400): shutter full press + jpeg_select 100ms later deduplicates to 1 appended line!
+    cam.choose_lut(0)
+    cam.cfg('look', PORTRA)
+    cam.cfg('look_strength', 100)
+    cam.put(0x04ABF004, 1025)
+    cam.u.mem_write(0x6A537E7, bytes([26, 12, 29, 21, 46, 5]))
+    cam.tap(FULL_SHUTTER)
+    cam.run(100)
+    cam.set('g_jpeg_select_calls', cam.num('g_jpeg_select_calls') + 1)
+    cam.run(4000)
+    lines2 = cam.files['A:\\GATE_LOG.TXT'].decode('utf8').splitlines()
+    assert len(lines2) == 5, lines2
+    assert lines2[4] == '2026-12-29 21:46:05,1025,彩色负片,Portra 400,100', lines2[4]
+    assert not any('DCIM' in p.upper() for p in cam.writes), 'firmware must never touch DCIM'

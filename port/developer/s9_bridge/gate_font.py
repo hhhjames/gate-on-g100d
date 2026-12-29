@@ -24,7 +24,7 @@ LABEL = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789-.+/'
 
 
 def outline(font, cp, tabular):
-    error = 2.4 if cp > 0x3000 else 1.2                # thousandths of an em
+    error = 3.0 if cp > 0x3000 else 1.2                # thousandths of an em
     glyphs, name = font.getGlyphSet(), font.getBestCmap()[cp]
     name = tabular.get(name, name)
     pen = DecomposingRecordingPen(glyphs)

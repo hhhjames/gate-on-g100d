@@ -94,6 +94,8 @@ def main():
     fw.mkdir()
     shutil.copyfile(toolbox.firmware() / 'G100DLDR.BIN', fw / 'G100DLDR.BIN')
     shutil.copyfile(toolbox.novaluts(), fw / 'NOVALUTS.BIN')
+    if toolbox.default_myluts():
+        shutil.copyfile(toolbox.default_myluts(), fw / 'MYLUTS.BIN')
     runtime(out / 'runtime')
     licences(out / 'licenses')
     shutil.copyfile(HERE / 'README.md', out / 'README.md')

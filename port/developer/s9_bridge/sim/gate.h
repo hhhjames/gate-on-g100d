@@ -23,3 +23,5 @@ enum { VIEW_FULL, VIEW_ROW, VIEW_PICTURE };          /* how much of the camera's
 extern int gate_view, gate_view_key;                 /* the setting; 1 = a short DISP switches it */
 extern int gate_hint;                                /* the line that tells what the keys do */
 extern int gate_grain_all;                           /* global grain master switch: 0 per-film, 1 all off, 2..4 all low..high */
+extern int gate_evf_ui;                              /* EVF 1024x768 layout: 0 auto, 1 off (always LCD 960x640), 2 on (always EVF) */
+extern int gate_builtin_mask;                        /* 7-bit mask of built-in NOVA shelves (b0..b5 films, b6 pack LUTs; 127=all) */

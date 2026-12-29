@@ -32,6 +32,7 @@ void key_scan_pre(u32 *kbuf)
     }
     u32 prev = g_prev_held;
     g_prev_held = held & ~DIAL_BITS;
+    if (((held & ~prev) & GKEY_SHUTTER_FULL) && !p_recording()) g_shutter_full_edges++;
     g_raw_keys = map_gkey_to_nova(held & ~DIAL_BITS);      /* a click has no release packet: it must not count as a key held down */
 
     if (g_state.menu_open) {

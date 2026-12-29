@@ -2,7 +2,8 @@
 #include "gate.h"
 #include "sound_g100d.h"
 
-int gate_view, gate_view_key, gate_hint, gate_grain_all;
+int gate_view, gate_view_key, gate_hint, gate_grain_all, gate_evf_ui, gate_builtin_mask = 127;
+static int gate_builtin_preset;
 
 #define ON_OFF { OFF_ON_ZH, OFF_ON_EN }
 static const char *const OFF_ON_ZH[] = { "关", "开" }, *const OFF_ON_EN[] = { "Off", "On" };
@@ -18,9 +19,33 @@ static const char *const THEME_ZH[] = { "经典青柠", "皮口袋", "摄影包"
 static const char *const THEME_EN[] = { "Gate Lime", "Leather", "Camera Bag", "Dot Matrix", "Jewelry", "Straw Bag", "Cake Box" };
 static const char *const GRAIN_ALL_ZH[] = { "按胶片", "全部关闭", "全部弱", "全部中", "全部强" };
 static const char *const GRAIN_ALL_EN[] = { "Per film", "All off", "All low", "All mid", "All high" };
+static const char *const EVF_UI_ZH[] = { "自动", "关 (仅屏幕)", "开 (EVF 居中)" };
+static const char *const EVF_UI_EN[] = { "Auto", "Off (LCD)", "On (EVF)" };
+static const char *const BUILTIN_ZH[] = { "全部显示", "仅 LUMIX", "全部隐藏" };
+static const char *const BUILTIN_EN[] = { "Show all", "LUMIX only", "Hide all" };
 static const char *const LANG[] = { "中文", "English" };
 extern void gate_theme_changed(void);
+extern void gate_shelves_changed(void);
+extern void g100d_evf_sync_now(void);
 static void gate_skin_changed(item *it) { (void)it; gate_theme_changed(); }
+static void evf_ui_changed(item *it) { (void)it; g100d_evf_sync_now(); gate_theme_changed(); }
+static void builtin_changed(item *it)
+{
+    static const u8 MASKS[3] = { 127, 16, 0 };
+    (void)it;
+    int p = gate_builtin_preset; if (p < 0) p = 0; if (p > 2) p = 2;
+    gate_builtin_mask = MASKS[p];
+    gate_shelves_changed();
+}
+static const char *txt_builtin(item *it)
+{
+    (void)it;
+    if (gate_builtin_mask == 127) { gate_builtin_preset = 0; return i18n_lang() ? BUILTIN_EN[0] : BUILTIN_ZH[0]; }
+    if (gate_builtin_mask == 16)  { gate_builtin_preset = 1; return i18n_lang() ? BUILTIN_EN[1] : BUILTIN_ZH[1]; }
+    if (gate_builtin_mask == 0)   { gate_builtin_preset = 2; return i18n_lang() ? BUILTIN_EN[2] : BUILTIN_ZH[2]; }
+    gate_builtin_preset = 1;
+    return i18n_lang() ? "Custom" : "自定义";
+}
 static void grain_all_changed(item *it) { (void)it; feat_grain_changed(); }
 static void guide_changed(item *it) { (void)it; if (cfg.guides > 0 && cfg.guide_dim == 0) cfg.guide_dim = 4; }
 static const char *txt_mixer(item *it)
@@ -66,6 +91,8 @@ static const gate_row ROW_DISPLAY[] = {
  { {"打开 Gate", "Open Gate"}, {"短按还是相机原来的功能，原厂 DISP 正常切屏。", "A short press keeps the camera's own function."}, {OPEN_ZH, OPEN_EN}, {&cfg.open_combo, 0, 2, 0, 0, 0} },
  { {"语言", "Language"}, {"只改 Gate 的文字，相机菜单不变。", "For Gate only, not for the camera's menu."}, {LANG, LANG}, {&cfg.lang, 0, 1, 0, 0, lang_changed} },
  { {"主题皮肤", "Theme skin"}, {"片门六大相机包主题：皮口袋、摄影包、点阵、首饰盒、草编篮、小蛋糕。", "Six tactile GATE camera-bag themes: Leather, Camera Bag, Dot, Jewelry, Straw, Cake."}, {THEME_ZH, THEME_EN}, {&cfg.theme, 0, 6, 0, 0, gate_skin_changed} },
+ { {"内置胶卷", "Built-in films"}, {"控制固件自带的负片/反转片/电影卷/黑白是否显示，工具箱也可分组开关。", "Show or hide built-in NOVA film shelves; per-group toggles are also in Toolbox."}, {BUILTIN_ZH, BUILTIN_EN}, {&gate_builtin_preset, 0, 2, 0, 0, builtin_changed}, txt_builtin },
+ { {"EVF 居中", "EVF layout"}, {"取景器 1024×768 居中；只用屏幕拍可设关，防止底部选条偏移。", "Center UI on 1024x768 EVF; set Off for LCD-only lock so the bottom dock never shifts."}, {EVF_UI_ZH, EVF_UI_EN}, {&gate_evf_ui, 0, 2, 0, 0, evf_ui_changed} },
 };
 static const gate_row ROW_ABOUT[] = {
  { {"版本", "Version"}, {"从卡里读进内存运行。拿掉卡再开机，就是原厂界面。", "Loaded from the card into memory. Without the card the camera is as built."}, {0, 0}, {0}, inf_ver },

@@ -1191,8 +1191,8 @@ extern int og_uv; void og_uv_changed(void);
 /* settings that are not fields of cfg: {key, variable, min, max, default} */
 #ifdef GATE_UI
 #include "sound_g100d.h"
-extern int gate_view, gate_view_key, gate_hint, gate_grain_all;
-#define GATE_ITEMS(X) X(view, gate_view, 0, 2, 0) X(view_key, gate_view_key, 0, 1, 1) X(hint, gate_hint, 0, 1, 1) X(shutter, gate_shutter, 0, 8, 0) X(grain_all, gate_grain_all, 0, 4, 0)
+extern int gate_view, gate_view_key, gate_hint, gate_grain_all, gate_evf_ui, gate_builtin_mask;
+#define GATE_ITEMS(X) X(view, gate_view, 0, 2, 0) X(view_key, gate_view_key, 0, 1, 1) X(hint, gate_hint, 0, 1, 1) X(shutter, gate_shutter, 0, 8, 0) X(grain_all, gate_grain_all, 0, 4, 0) X(evf_ui, gate_evf_ui, 0, 2, 0) X(builtin, gate_builtin_mask, 0, 127, 127)
 #define GATE_CFG 3200                                     /* bytes of NOVA.CFG kept free for the case and the values of the films */
 #else
 #define GATE_ITEMS(X)

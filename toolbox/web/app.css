@@ -199,8 +199,16 @@ pre { background: var(--rail); border-radius: 10px; padding: 16px; font: 12px/1.
 .pill.good { border: 1px solid rgba(215, 255, 62, .35); color: var(--ink) }
 .pill.warn { border: 1px solid rgba(255, 181, 71, .45); color: var(--warn) }
 .card-grp { margin-top: 14px; padding-top: 12px; border-top: 1px solid var(--line) }
-.card-grp-head { display: flex; align-items: center; gap: 12px; margin-bottom: 8px; font-weight: 500; color: var(--ink) }
+.card-grp-head { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; margin-bottom: 8px; font-weight: 500; color: var(--ink) }
 .card-grp-head small { color: var(--low); font-weight: 400 }
+.builtin-presets { display: inline-flex; gap: 10px; margin-left: auto; align-items: center }
+.builtin-hint { margin: 0 0 6px; font-size: 13px; color: var(--mid) }
+.builtin-ctl .chips button small { opacity: .65; font-size: 12px }
+.shot-list { list-style: none; margin: 8px 0 0; padding: 0; display: flex; flex-direction: column; gap: 5px }
+.shot-list li { display: flex; flex-wrap: wrap; align-items: baseline; gap: 8px 14px; padding: 6px 10px; border-radius: 7px; background: var(--lift2); font-size: 13px }
+.shot-list code { color: var(--lime); font-family: ui-monospace, Consolas, monospace; font-size: 12.5px }
+.shot-list span { color: var(--ink) }
+.shot-list small { color: var(--low); margin-left: auto }
 .card-box .lut-ops { opacity: .88 }
 .lut-ops .add-btn { font-size: 12px; border: 1px solid rgba(215, 255, 62, .42); color: var(--lime) }
 .lut-ops .add-btn:hover { background: rgba(215, 255, 62, .12); color: var(--lime) }

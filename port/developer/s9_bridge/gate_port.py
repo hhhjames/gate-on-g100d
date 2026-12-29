@@ -31,6 +31,7 @@ def gate_port(s):
     if (!dst_fb || !src_fb || dst_fb == src_fb || y1 <= y0) return;
     if (y1 > G100D_SCR_H) y1 = G100D_SCR_H;''', '''u32 g_fb_w = G100D_SCR_W, g_fb_h = G100D_SCR_H;
 volatile u32 g_evf_mode, g_evf_outer_hits;
+extern int gate_evf_ui;
 static void sync_fb_dims(void)
 {
     u32 mgr = *(volatile u32 *)(G100D_UI_LCD_MGR_RAM + 0x2Cu);
@@ -42,33 +43,56 @@ static void sync_fb_dims(void)
     else { g_fb_w = G100D_SCR_W; g_fb_h = G100D_SCR_H; }
 }
 /* Detect EVF (1024x768) vs LCD (960x640) strictly from the verified shared OSD surface:
- * Panasonic draws stock LCD UI inside 0..959 x 0..639 only; stock EVF UI occupies y=640..767 & x=960..1023. */
+ * - Never allow stale EVF leftovers in y=644..764 (after switching EVF -> LCD) to hijack LCD and push the bottom dock off-screen!
+ * - LCD draws its stock bottom exposure bar inside y=596..636 (where EVF is transparent live view); seeing stock HUD there snaps
+ *   g_evf_mode back to 0 immediately. Outer EVF detection also requires horizontal transitions (rejects flat bezels/guide dimming). */
 static void detect_evf_from_fb(u32 fb)
 {
     sync_fb_dims();
     if (!fb || g_fb_w < 1024u || g_fb_h < 768u) { g_evf_mode = 0u; g_evf_outer_hits = 0u; return; }
+    if (gate_evf_ui == 1) { g_evf_mode = 0u; g_evf_outer_hits = 0u; return; }
+    if (gate_evf_ui == 2) { g_evf_mode = 1u; return; }
     u32 dim  = cfg.guides ? s43_to_osd((u32)cfg.guide_dim * 51u << 24) : 0u;
     u32 line = cfg.guides ? s43_to_osd(feat_guide_colour()) : 0u;
     u32 safe = cfg.safe   ? s43_to_osd(RGBA(255, 255, 255, 140)) : 0u;
-    u32 outer = 0u, inner = 0u;
+    u32 lcd_bot = 0u, lcd_var = 0u;
+    for (u32 y = 596u; y < 636u; y += 4u) {
+        const volatile u32 *row = (const volatile u32 *)fb + y * G100D_OSD_STRIDE;
+        dcache_clean_inv((void *)row, 960u * 4u);
+        u32 prev = 0u;
+        for (u32 x = 24u; x < 936u; x += 8u) {
+            u32 v = row[x];
+            int hit = (v & 0xFFu) > 24u && v != dim && v != line && v != safe;
+            if (hit) lcd_bot++;
+            if ((hit ? v : 0u) != prev) { lcd_var++; prev = hit ? v : 0u; }
+        }
+    }
+    if (lcd_bot >= 20u && lcd_var >= 6u) { g_evf_mode = 0u; g_evf_outer_hits = 0u; return; }
+    u32 outer = 0u, outer_var = 0u, inner = 0u;
     for (u32 y = 644u; y < 764u; y += 4u) {
         const volatile u32 *row = (const volatile u32 *)fb + y * G100D_OSD_STRIDE;
         dcache_clean_inv((void *)row, 1024u * 4u);
+        u32 prev = 0u;
         for (u32 x = 8u; x < 1016u; x += 8u) {
             u32 v = row[x];
-            if ((v & 0xFFu) > 24u && v != dim && v != line && v != safe) outer++;
+            int hit = (v & 0xFFu) > 24u && v != dim && v != line && v != safe;
+            if (hit) outer++;
+            if ((hit ? v : 0u) != prev) { outer_var++; prev = hit ? v : 0u; }
         }
     }
     for (u32 y = 8u; y < 636u; y += 8u) {
         const volatile u32 *row = (const volatile u32 *)fb + y * G100D_OSD_STRIDE;
         dcache_clean_inv((void *)(row + 960u), 64u * 4u);
+        u32 prev = 0u;
         for (u32 x = 964u; x < 1020u; x += 4u) {
             u32 v = row[x];
-            if ((v & 0xFFu) > 24u && v != dim && v != line && v != safe) outer++;
+            int hit = (v & 0xFFu) > 24u && v != dim && v != line && v != safe;
+            if (hit) outer++;
+            if ((hit ? v : 0u) != prev) { outer_var++; prev = hit ? v : 0u; }
         }
     }
     g_evf_outer_hits = outer;
-    if (outer >= 12u) { g_evf_mode = 1u; return; }
+    if (outer >= 12u && outer_var >= 6u) { g_evf_mode = 1u; return; }
     for (u32 y = 16u; y < 628u; y += 16u) {
         const volatile u32 *row = (const volatile u32 *)fb + y * G100D_OSD_STRIDE;
         dcache_clean_inv((void *)row, 960u * 4u);
@@ -79,6 +103,11 @@ static void detect_evf_from_fb(u32 fb)
             }
         }
     }
+}
+void g100d_evf_sync_now(void)
+{
+    u32 f0 = 0u;
+    if (get_lcd_fbs(&f0, 0, 0) && f0) detect_evf_from_fb(f0);
 }
 static void osd_copy_rows_clean(u32 dst_fb, u32 src_fb, u32 y0, u32 y1)
 {
@@ -106,7 +135,158 @@ static void osd_copy_rows_clean(u32 dst_fb, u32 src_fb, u32 y0, u32 y1)
 ''' + s[b:]
 
     # Clean read-only OSD.BIN dump helper placed after get_lcd_fbs & g_band_buf declarations
-    edit('''/* ---- Trampoline 3: disp_swap_should_freeze (0x054BEB94) ----''', '''static u32 g_osd_dump;
+    edit('''/* ---- Trampoline 3: disp_swap_should_freeze (0x054BEB94) ----''', '''/* ---- Silent LUT shot logger (A:\GATE_LOG.TXT): RAM-buffered during burst, flushed only when nova_fs_ok() ---- */
+extern int gate_shot_info(const char **grp, const char **name, int *strength);
+typedef struct {
+    u8  yr, mon, day, hr, min, sec, str, pad;
+    u32 shot;
+    char grp[20];
+    char name[20];
+} gate_shot_t;
+#define SHOT_Q_SZ 16u
+static gate_shot_t g_shot_q[SHOT_Q_SZ];
+static u32 g_shot_head, g_shot_tail;
+static u32 g_shot_last_jc, g_shot_last_sc, g_shot_last_sf;
+static u32 g_shot_last_ms, g_shot_last_src, g_shot_retry;
+static u8  g_shot_init, g_shot_fail;
+
+static void shot_copy_clean(char *dst, const char *src, int max)
+{
+    int i = 0;
+    if (src) for (; i < max - 1 && src[i]; i++) {
+        char c = src[i];
+        dst[i] = (c == ',' || c == '\\r' || c == '\\n') ? ' ' : c;
+    }
+    dst[i] = 0;
+}
+
+static void shot_log_push(u32 sc, u32 now, u32 src)
+{
+    const char *grp = 0, *name = 0;
+    int st = 0;
+    if (!gate_shot_info(&grp, &name, &st)) return;
+    u32 h = g_shot_head;
+    u32 nxt = (h + 1u) & (SHOT_Q_SZ - 1u);
+    if (nxt == g_shot_tail) g_shot_tail = (g_shot_tail + 1u) & (SHOT_Q_SZ - 1u);
+    gate_shot_t *e = &g_shot_q[h];
+    volatile const u8 *rb = (volatile const u8 *)G100D_RTC_BUF_RAM;
+    volatile const u8 *rh = (volatile const u8 *)G100D_RTC_HMS_RAM;
+    u8 yr = rb[0], mo = rb[1], dy = rb[2], hr = rb[3], mi = rb[4], se = rb[5];
+    if (yr > 99u || mo < 1u || mo > 12u || dy < 1u || dy > 31u || hr >= 24u || mi >= 60u || se >= 60u) {
+        yr = 0u; mo = 1u; dy = 1u;
+        hr = rh[0] < 24u ? rh[0] : 0u;
+        mi = rh[1] < 60u ? rh[1] : 0u;
+        se = rh[2] < 60u ? rh[2] : 0u;
+    }
+    e->yr = yr; e->mon = mo; e->day = dy; e->hr = hr; e->min = mi; e->sec = se;
+    e->str = (u8)(st > 100 ? 100 : st);
+    e->shot = sc;
+    shot_copy_clean(e->grp, grp, 20);
+    shot_copy_clean(e->name, name, 20);
+    g_shot_head = nxt;
+    g_shot_last_ms = now ? now : 1u;
+    g_shot_last_src = src;
+}
+
+static void shot_log_poll(void)
+{
+    if (p_recording() || !gd_card_ok()) return;
+    u32 jc = g_jpeg_select_calls;
+    u32 sc = g100d_shutter_count();
+    u32 sf = g_shutter_full_edges;
+    if (!g_shot_init) {
+        g_shot_init = 1u;
+        g_shot_last_jc = jc;
+        g_shot_last_sc = sc;
+        g_shot_last_sf = sf;
+        return;
+    }
+    u32 now = g_ticks_ms ? g_ticks_ms : 1u;
+    if (jc != g_shot_last_jc) {
+        g_shot_last_jc = jc;
+        g_shot_last_sc = sc;
+        g_shot_last_sf = sf;
+        if (g_shot_last_src >= 2u && g_shot_last_ms && (now - g_shot_last_ms) < 700u) {
+            g_shot_last_src = 1u;
+        } else {
+            shot_log_push(sc, now, 1u);
+        }
+    } else if (sc != g_shot_last_sc) {
+        g_shot_last_sc = sc;
+        g_shot_last_sf = sf;
+        if (!g_shot_last_ms || (now - g_shot_last_ms) >= 700u) shot_log_push(sc, now, 2u);
+    } else if (sf != g_shot_last_sf) {
+        g_shot_last_sf = sf;
+        if (!g_shot_last_ms || (now - g_shot_last_ms) >= 700u) shot_log_push(sc, now, 3u);
+    }
+}
+
+static char *shot_put2(char *p, u32 v) { *p++ = (char)('0' + (v / 10u) % 10u); *p++ = (char)('0' + (v % 10u)); return p; }
+static char *shot_putu(char *p, u32 v)
+{
+    char t[12]; int n = 0;
+    do { t[n++] = (char)('0' + (v % 10u)); v /= 10u; } while (v);
+    while (n) *p++ = t[--n];
+    return p;
+}
+static char *shot_puts(char *p, const char *s) { while (*s) *p++ = *s++; return p; }
+
+static void shot_log_flush(void)
+{
+    if (g_shot_head == g_shot_tail) return;
+    u32 now = g_ticks_ms ? g_ticks_ms : 1u;
+    if (g_shot_last_ms && (now - g_shot_last_ms) < 3000u) return;
+    if (g_shot_retry && (int)(now - g_shot_retry) < 0) return;
+    if (!nova_fs_ok()) return;
+    static const char HDR[] = "# GATE_LOG v1\\n";
+    static const char PATH[] = "a:\\\\GATE_LOG.TXT";
+    char *buf = (char *)g_band_buf;
+    const u32 cap = 32768u;
+    int n = p_file_read(PATH, buf, cap - 1024u);
+    if (n < 14 || buf[0] != '#' || buf[1] != ' ') {
+        for (int i = 0; i < 14; i++) buf[i] = HDR[i];
+        n = 14;
+    } else {
+        if (n > 0 && buf[n - 1] != '\\n') buf[n++] = '\\n';
+        if ((u32)n > 28672u) {
+            int cut = n - 24576;
+            while (cut < n && buf[cut] != '\\n') cut++;
+            if (cut < n) cut++;
+            int keep = n - cut;
+            for (int i = 0; i < keep; i++) buf[14 + i] = buf[cut + i];
+            n = 14 + keep;
+        }
+    }
+    char *p = buf + n;
+    char *end = buf + cap - 96u;
+    u32 tail = g_shot_tail, head = g_shot_head;
+    while (tail != head && p < end) {
+        const gate_shot_t *e = &g_shot_q[tail];
+        *p++ = '2'; *p++ = '0';
+        p = shot_put2(p, e->yr); *p++ = '-';
+        p = shot_put2(p, e->mon); *p++ = '-';
+        p = shot_put2(p, e->day); *p++ = ' ';
+        p = shot_put2(p, e->hr); *p++ = ':';
+        p = shot_put2(p, e->min); *p++ = ':';
+        p = shot_put2(p, e->sec); *p++ = ',';
+        p = shot_putu(p, e->shot); *p++ = ',';
+        p = shot_puts(p, e->grp); *p++ = ',';
+        p = shot_puts(p, e->name); *p++ = ',';
+        p = shot_putu(p, e->str); *p++ = '\\n';
+        tail = (tail + 1u) & (SHOT_Q_SZ - 1u);
+    }
+    int total = (int)(p - buf);
+    if (p_file_write(PATH, buf, (u32)total) == total) {
+        g_shot_tail = tail;
+        g_shot_fail = 0u;
+        g_shot_retry = 0u;
+    } else {
+        g_shot_retry = now + 2000u;
+        if (++g_shot_fail >= 3u) { g_shot_tail = tail; g_shot_fail = 0u; }
+    }
+}
+
+static u32 g_osd_dump;
 static void osd_probe_dump(void)
 {
     u32 front, back;
@@ -123,14 +303,17 @@ static void osd_probe_dump(void)
 
 /* ---- Trampoline 3: disp_swap_should_freeze (0x054BEB94) ----''')
 
-    # Run optional read-only OSD.BIN dump & periodic idle EVF check (~200ms) while menu closed
+    # Run optional read-only OSD.BIN dump, silent shot log poll/flush, & periodic idle EVF check (~200ms) while menu closed
     edit('''                /* Update double-buffered boot/status chip sprite */
                 update_boot_chip_sprite();
             }''', '''                /* Update double-buffered boot/status chip sprite */
+                shot_log_poll();
                 if ((hud_div & 7u) == 0u) { u32 f0 = 0u; if (get_lcd_fbs(&f0, 0, 0) && f0) detect_evf_from_fb(f0); }
                 update_boot_chip_sprite();
                 osd_probe_dump();
             }''')
+    edit('                        g100d_probe_poll(g_ticks_ms, hm, 0);',
+         '                        g100d_probe_poll(g_ticks_ms, hm, 0);\n                        shot_log_flush();')
 
     # Fast 0.3s boot restore without progress animation
     a = s.index('    /* 5. Exact GX80 boot progress sequence')

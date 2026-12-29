@@ -79,6 +79,11 @@ static void mine_first(void)
 {
     static const u8 FIRST[] = { 4, 36, 67, 45, 26 };     /* Portra 400, Kodachrome 64, 800T, Tri-X 400, Classic Neg */
     if (mine_n >= 0) return;
+    if (gate_builtin_mask == 0 && n_luts > 0) {
+        int n = n_luts < 5 ? n_luts : 5;
+        for (mine_n = 0; mine_n < n; mine_n++) ref_set(&mine[mine_n], CAN_LUT + mine_n);
+        return;
+    }
     for (mine_n = 0; mine_n < 5; mine_n++) ref_set(&mine[mine_n], FIRST[mine_n]);
 }
 static int mine_find(int id) { film_ref f; mine_first(); ref_set(&f, id); for (int i = 0; id && i < mine_n; i++) if (ref_is(&mine[i], &f)) return i; return -1; }
@@ -208,7 +213,7 @@ static void gal_build(void)
     gal_group(G_MINE, 0, 0, n);
     gal_add_lut_groups(1);
     for (unsigned i = 0; i < sizeof SHELF_ORD; i++) if (shelf_visible(SHELF_ORD[i])) { gal_fill_shelf(SHELF_ORD[i]); gal_group(G_FILMS, SHELF_ORD[i], 0, sh_n); }
-    gal_add_lut_groups(0);
+    if (gate_builtin_mask & (1 << 6)) gal_add_lut_groups(0);
 }
 static int gal_item(int gi, int idx)
 {
@@ -303,6 +308,7 @@ enum { Z_WORDS, Z_MENU = Z_WORDS + W_N, Z_HINT, Z_BODY, Z_GROUP = Z_BODY, Z_NAME
        Z_TABS = Z_BODY, Z_ROWS = Z_TABS + TABS, Z_CANS = Z_ROWS + ROWS, Z_HERO = Z_CANS + ROWS, Z_NOTE, Z_BAR, Z_COUNT, Z_FAV, Z_N };
 static int drawn_page;
 void gate_theme_changed(void) { stale = 1; }
+void gate_shelves_changed(void) { gal_locate(now_id()); stale = 1; }
 static void put_box(const char *s, int px, int least, int x, int y, int w, int h, int base, u32 al, u32 colour)      /* one line in a box of its own: it covers what was there */
 {
     px = text_fit(s, px, least, w - 12, FACE_TEXT); text_begin(w, h); text_add(s, px, FACE_TEXT, 4, base);
@@ -634,9 +640,11 @@ static void panel_paint(int fresh)
         drawn_page = page; more = 1; return;
     }
     halo = g_light ? 0 : 150;
-    for (int i = 0; i < W_N; i++) { draw_word(i); if (spent >= ENOUGH / 2) { more = 1; halo = 118; return; } }
+    for (int i = 0; i < W_N; i++) draw_word(i);
+    draw_menu_word();
+    if (spent >= ENOUGH) { more = 1; halo = 118; return; }
     if (page) draw_adjust(); else draw_list();
-    if (!more) { draw_menu_word(); draw_hint(); }
+    if (!more) draw_hint();
     halo = 118;
 }
 
