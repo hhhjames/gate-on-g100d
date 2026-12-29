@@ -12,12 +12,16 @@
 #define MY_TAB 2188
 #define MY_HI17_BYTES 14739u
 #define MY_HI17_REC   14740u
+#define MY_BOX_W      48
+#define MY_BOX_H      64
+#define MY_BOX_REC    1572u                        /* 4B hdr + 32B RGB565 pal[16] + 1536B 4-bit pix */
 enum { MY_VLOG = 1, MY_SOLO = 2, MY_HI17 = 4 };   /* SOLO: replaces film; HI17: v2 17x17x17 RGB8 still table present */
 static const char MY_PATH[] = "a:\\MYLUTS.BIN";
 static char my_group[MAXMYGRP][20] FAR;
 static struct { u32 hi_off; u16 tab; u8 flags, rsv; } my_lut[MAXMY] FAR;
 #ifdef GATE_UI
 static u16 my_tone[MAXMY][4] FAR;                 /* three colours and a few words, see tools/lut_tone.py */
+static u32 my_box_off[MAXMY] FAR;                 /* absolute offset of optional 1572 B GBOX cover, or 0 */
 #endif
 static int first_my, n_my, n_my_groups; static u32 my_tab0;
 static int my_index(int idx) { return idx >= first_my && idx < first_my + n_my ? idx - first_my : -1; }
@@ -64,10 +68,28 @@ static void luts_scan_my(void)
         }
     }
 #ifdef GATE_UI
-    for (int i = 0; i < MAXMY; i++) my_tone[i][3] = 0;
-    u32 tail = (u32)(8 * n + 8); int ok = (u32)size > my_tab0 + tail && !p_fseek((u32)size - tail) && p_fread(rec, tail) == (int)tail;
-    if (ok && rec[8 * n] == 'G' && rec[8 * n + 1] == 'T' && rec[8 * n + 2] == 'O' && rec[8 * n + 3] == 'N' && (rec[8 * n + 4] | rec[8 * n + 5] << 8) == n)
+    for (int i = 0; i < MAXMY; i++) { my_tone[i][3] = 0; my_box_off[i] = 0; }
+    u32 tail = (u32)(8 * n + 8), end_pos = (u32)size;
+    int ok = (u32)size > my_tab0 + tail && !p_fseek((u32)size - tail) && p_fread(rec, tail) == (int)tail;
+    if (ok && rec[8 * n] == 'G' && rec[8 * n + 1] == 'T' && rec[8 * n + 2] == 'O' && rec[8 * n + 3] == 'N' && (rec[8 * n + 4] | rec[8 * n + 5] << 8) == n) {
         for (int i = 0; i < 4 * n; i++) my_tone[i / 4][i % 4] = (u16)(rec[2 * i] | rec[2 * i + 1] << 8);
+        end_pos = (u32)size - tail;
+    }
+    /* Optional GBOX retro film-box cover block right before GTON */
+    if (end_pos > my_tab0 + 12u && !p_fseek(end_pos - 12u) && p_fread(hd, 12) == 12 &&
+        hd[0] == 'G' && hd[1] == 'B' && hd[2] == 'O' && hd[3] == 'X') {
+        u32 blen = (u32)hd[4] | ((u32)hd[5] << 8) | ((u32)hd[6] << 16) | ((u32)hd[7] << 24);
+        int cnt = hd[8] | (hd[9] << 8), fl = hd[10] | (hd[11] << 8);
+        if (cnt == n && fl == 0 && blen >= (u32)(4 * n) && end_pos - 12u >= my_tab0 + blen) {
+            u32 bstart = end_pos - 12u - blen;
+            if (!p_fseek(bstart) && p_fread(rec, (u32)(4 * n)) == 4 * n) {
+                for (int i = 0; i < n; i++) {
+                    u32 o = (u32)rec[4 * i] | ((u32)rec[4 * i + 1] << 8) | ((u32)rec[4 * i + 2] << 16) | ((u32)rec[4 * i + 3] << 24);
+                    if (o >= (u32)(4 * n) && o + MY_BOX_REC <= blen) my_box_off[i] = bstart + o;
+                }
+            }
+        }
+    }
 #endif
     p_fclose();
     if (n_my) n_my_groups = ng;
@@ -100,6 +122,17 @@ int g100d_my_hi17_load(u8 *dst14739)
     return ok;
 }
 int g100d_my_groups(void) { return n_my_groups; }
+#ifdef GATE_UI
+int g100d_my_box_load(int lut_idx, u8 *dst1572)
+{
+    int m = my_index(lut_idx);
+    if (!dst1572 || m < 0 || !my_box_off[m]) return 0;
+    if (p_fopen(MY_PATH)) return 0;
+    int ok = !p_fseek(my_box_off[m]) && p_fread(dst1572, MY_BOX_REC) == (int)MY_BOX_REC;
+    p_fclose();
+    return ok && dst1572[0] == MY_BOX_W && dst1572[1] == MY_BOX_H && dst1572[2] == 1;
+}
+#endif
 const char *g100d_lut_group_name(int g)
 {
     if (g >= N_LUT_GROUPS) return g - N_LUT_GROUPS < n_my_groups ? my_group[g - N_LUT_GROUPS] : "";

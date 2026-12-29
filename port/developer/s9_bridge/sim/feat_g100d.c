@@ -684,7 +684,12 @@ static void cube_cache_step(void)                 /* converts at most one pendin
         if (!nova_fs_ok()) return;
         char path[24], title[64]; u32 wl; void *w = p_scratch(&wl); cube_path(path, cube_names[c]); title[0] = 0;
         u8 *tab = (u8 *)w + (wl - 2560u); int rc = cube_convert(path, tab, 0, w, wl - 2560u, title);   /* table in the band buffer's tail (no BSS) */ cube_rc[c] = rc; if (rc == CUBE_OK) pk6(cube_cache[c], tab);
-        cube_cache_ok[c] = rc == CUBE_OK ? 1 : -1; title[63] = 0; if (rc == CUBE_OK && has_vlog(title)) cube_title_vlog[c] = 1;
+        cube_cache_ok[c] = rc == CUBE_OK ? 1 : -1; title[63] = 0;
+        if (rc == CUBE_OK && has_vlog(title)) cube_title_vlog[c] = 1;
+        if (rc == CUBE_OK && title[0] && first_cube + c < n_luts) {
+            int ok_t = 0; for (int k = 0; title[k] && k < 19; k++) if ((u8)title[k] >= 0x20u && (u8)title[k] < 0x7fu) ok_t = 1;
+            if (ok_t) { int k = 0; for (; k < 19 && title[k]; k++) lut_name[first_cube + c][k] = title[k]; lut_name[first_cube + c][k] = 0; }
+        }
         return;
     }
 }
@@ -1139,13 +1144,13 @@ void feat_draw_chip(int w, int h, const char *b, int kind)
 #endif
 /* frame guides: aspect ratio as w:h (index cfg.guides) */
 static const u32 GUIDE_COL[] = { RGB(255,255,255), RGB(255,196,0), RGB(255,60,60), RGB(60,220,120), RGB(60,200,255) };
-static const struct { int w, h; } GUIDE[] = { {0,0}, {2390,1000}, {2000,1000}, {1850,1000}, {16,9}, {4,3}, {1,1}, {4,5}, {9,16} };
+static const struct { int w, h; } GUIDE[] = { {0,0}, {2390,1000}, {2000,1000}, {1850,1000}, {16,9}, {4,3}, {1,1}, {4,5}, {9,16}, {65,24} };
 u32 feat_guide_colour(void) { return GUIDE_COL[cfg.guide_color < 0 || cfg.guide_color > 4 ? 0 : cfg.guide_color]; }
 /* guide lines inside the picture rect (x0,y0)-(x1,y1): returns 1 = two horizontal lines at *a, *b (letterbox),
  * 2 = two vertical lines at x *a, *b (pillarbox), 0 = none */
 int feat_guide_lines(int x0, int y0, int x1, int y1, int *a, int *b)
 {
-    if (cfg.guides <= 0 || cfg.guides > 8) return 0;
+    if (cfg.guides <= 0 || cfg.guides > 9) return 0;
     int gw = GUIDE[cfg.guides].w, gh = GUIDE[cfg.guides].h, lw = x1 - x0, lh = y1 - y0, h = lw * gh / gw;
     if (h < lh - 2) { int y = y0 + (lh - h) / 2; *a = y; *b = y + h - 2; return 1; }
     int w = lh * gw / gh; if (w >= lw - 2) return 0;
@@ -1165,8 +1170,8 @@ void feat_screenshot(void)
 
 /* G100D settings. Keep the last verified NOVA.NEW as fallback.
  * Menu callbacks never write files. Only the background task commits changes. */
-#define CFG_ITEMS(X) X(look,0,400) X(look_strength,0,100) X(look_sat,-100,60) X(look_colour,0,1) X(rec_limit_off,0,1) X(guides,0,8) X(guide_color,0,4) X(guide_dim,0,5) \
-    X(safe,0,2) X(theme,0,3) X(opacity,60,100) X(open_combo,0,2) \
+#define CFG_ITEMS(X) X(look,0,400) X(look_strength,0,100) X(look_sat,-100,60) X(look_colour,0,1) X(rec_limit_off,0,1) X(guides,0,9) X(guide_color,0,4) X(guide_dim,0,5) \
+    X(safe,0,2) X(theme,0,6) X(opacity,60,100) X(open_combo,0,2) \
     X(t_contrast,-50,50) X(t_shadows,-50,50) X(t_highlights,-50,50) X(t_black,0,30) X(t_white,0,30) X(t_mid,-50,50) X(hud,0,1) X(splash,0,3) X(rec_frame2,0,1) \
     X(cm_s0,-100,100) X(cm_s1,-100,100) X(cm_s2,-100,100) X(cm_s3,-100,100) X(cm_s4,-100,100) X(cm_s5,-100,100) X(cm_s6,-100,100) X(cm_s7,-100,100) \
     X(film_var,0,4) X(grain,0,4) X(grain_type,0,1) X(lmonod,0,1) X(sscan_hz,2400,100000) X(cm_h0,-24,24) X(cm_h1,-24,24) X(cm_h2,-24,24) X(cm_h3,-24,24) X(cm_h4,-24,24) X(cm_h5,-24,24) X(cm_h6,-24,24) X(cm_h7,-24,24) \

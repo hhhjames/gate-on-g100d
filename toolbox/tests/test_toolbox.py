@@ -301,6 +301,7 @@ def unzipped(data):
 
 def empty_shelf():
     shutil.rmtree(TMP / 'data' / 'LUT', ignore_errors=True)
+    shutil.rmtree(TMP / 'data' / 'boxes', ignore_errors=True)
     (TMP / 'data' / 'films.json').unlink(missing_ok=True)
     (TMP / 'data' / 'MYLUTS.BIN').unlink(missing_ok=True)
     tb._shelf = None
@@ -356,6 +357,32 @@ class Luts(Base):
         self.assertEqual(len(luts.parse((TMP / 'data' / 'MYLUTS.BIN').read_bytes())), 29)
         r = call('luts/remove', file=r['groups'][0]['name'])
         self.assertTrue(r['films'] and r['count'] < 29)
+
+    def test_world_curated_luts_and_custom_box_covers(self):
+        self.assertTrue(call('luts', 'GET')['world'])
+        r = call('luts/world')
+        self.assertEqual((r['added'], r['there'], r['count'], r['world']), (65, 0, 65, False))
+        all_ = [l for g in r['groups'] for l in g['luts']]
+        self.assertEqual(len(r['groups']), 10)
+        self.assertTrue(all(len(l['bands']) == 3 and not l['private'] and l.get('box', '').startswith('data:image/png;base64,') for l in all_))
+        t = time.time()
+        self.assertEqual(job('luts/pack')['state'], 'done')
+        self.assertLess(time.time() - t, 10)
+        parsed = luts.parse((TMP / 'data' / 'MYLUTS.BIN').read_bytes())
+        self.assertEqual(len(parsed), 65)
+        self.assertTrue(all(p.get('box', '').startswith('data:image/png;base64,') for p in parsed))
+        # Custom upload & clear on one LUT
+        target = all_[0]['file']
+        old_uri = all_[0]['box']
+        self.assertFalse(call('luts/box', body=b'short', file=target)['ok'])
+        rgb = np.full((64, 48, 3), (220, 40, 160), np.uint8).tobytes()
+        u = call('luts/box', body=rgb, file=target)
+        self.assertTrue(u['ok'] and u['hasBox'] and u['stale'])
+        new_uri = next(l['box'] for g in u['groups'] for l in g['luts'] if l['file'] == target)
+        self.assertNotEqual(new_uri, old_uri)
+        c = call('luts/box', body=b'', file=target)
+        self.assertTrue(c['ok'] and not c['hasBox'])
+        self.assertNotIn('box', next(l for g in c['groups'] for l in g['luts'] if l['file'] == target))
 
     def test_a_film_pack(self):
         sheet = {'form': 1, 'id': 'x', 'name': '某包', 'shareable': False, 'credits': [{'key': 'a', 'who': 'Someone', 'licence': 'CC0', 'link': ''}], 'films': [
@@ -440,9 +467,12 @@ class Packages(Base):
         return d
 
     def test_made_and_opened(self):
+        gate_ver = card.version_of(tb.firmware() / card.LOADER)['name']
+        rgb = np.full((64, 48, 3), (40, 180, 120), np.uint8).tobytes()
+        self.assertTrue(call('luts/box', body=rgb, file='晴天/Azure 100.cube')['ok'])
         j = self.make()
         data = self.made(j)
-        self.assertEqual(j['result']['file'], '周末散步 Gate 0.6.zip')
+        self.assertEqual(j['result']['file'], f'周末散步 {gate_ver}.zip')
         z = unzipped(data)
         self.assertEqual({n for n in z if n.startswith('SD/')}, {'SD/G100DLDR.BIN', 'SD/NOVALUTS.BIN', 'SD/MYLUTS.BIN', 'SD/SHUTTER.SND'})
         self.assertEqual(z['SD/G100DLDR.BIN'], (tb.firmware() / card.LOADER).read_bytes())
@@ -466,6 +496,7 @@ class Packages(Base):
         p = call('packs/open', body=data)
         self.assertEqual((p['ok'], p['name'], p['author'], p['nLuts'], p['nSounds'], p['same'], p['files'], p['shareable']), (True, '周末散步', '小林', 3, 2, True, 3, True))
         self.assertEqual(sorted(l['name'] for l in p['luts']), ['Azure 100', '我的暖', '白夜'])
+        self.assertTrue(next(l for l in p['luts'] if l['name'] == 'Azure 100').get('box', '').startswith('data:image/png;base64,'))
         self.assertTrue(all(len(l['bands']) == 3 for l in p['luts']) and all(len(s['peaks']) == 160 for s in p['sounds']))
         self.assertEqual(call('packs/open', body=data)['file'], p['file'])                    # the same file is not kept twice
         self.assertEqual([i['name'] for i in call('packs', 'GET')['items']], ['周末散步'])
@@ -476,7 +507,9 @@ class Packages(Base):
             call('sounds/change', id=i['id'], remove=1)
         r = call('packs/take', file=p['file'])
         self.assertEqual((r['luts'], r['sounds'], r['left']), (3, 1, 0))
-        self.assertEqual({g['name'] for g in call('luts', 'GET')['groups']}, {'晴天', '北方', '我自己的一个很长很长的系列名字'})        # the series are as the maker had them
+        taken_luts = call('luts', 'GET')
+        self.assertEqual({g['name'] for g in taken_luts['groups']}, {'晴天', '北方', '我自己的一个很长很长的系列名字'})        # the series are as the maker had them
+        self.assertTrue(next(l for g in taken_luts['groups'] for l in g['luts'] if l['name'] == 'Azure 100').get('box', '').startswith('data:image/png;base64,'))
         r = call('packs/take', file=p['file'])
         self.assertEqual((r['luts'], r['sounds']), (0, 0))
         call('packs/remove', file=p['file'])
@@ -538,6 +571,8 @@ class Packages(Base):
             'cut off': signed('MYLUTS.BIN', t[:3000]), 'colour outside': signed('MYLUTS.BIN', at(t, struct.unpack_from('<I', t, 12)[0] + 5, 'B', 64)), 'name without end': signed('MYLUTS.BIN', at(t, entry, '20s', b'x' * 20)),
             'too many sounds': signed('SHUTTER.SND', at(s, 6, '<H', 9)), 'sound outside': signed('SHUTTER.SND', at(s, snd + 20, '<I', 1 << 30)), 'sound too long': signed('SHUTTER.SND', at(s, snd + 24, '<I', 0x7802)),
             'part outside': signed('SHUTTER.SND', at(s, snd + 32, '<I', 0x7802)), 'empty': signed('SHUTTER.SND', b''),
+            'bad box footer': signed('MYLUTS.BIN', t[:-32] + b'GBOX' + struct.pack('<I2H', 999999, 3, 0) + t[-32:]),
+            'bad box offset': signed('MYLUTS.BIN', t[:-32] + struct.pack('<3I', 9999, 0, 0) + b'GBOX' + struct.pack('<I2H', 12, 3, 0) + t[-32:]),
         }
         have = files(TMP)
         for what, body in cases.items():
@@ -578,8 +613,9 @@ class Packages(Base):
         self.assertFalse([n for n in z if n.startswith('LUT/') or n in ('gate-pack.json', 'SD/SHUTTER.SND')])
         for bad in ({'name': ' '}, {'luts': [], 'sounds': []}, {'luts': ['../config.json']}, {'luts': ['nothing.cube']}):
             self.assertEqual(self.make(**bad)['state'], 'failed', bad)
-        self.assertEqual(self.make()['result']['file'], '周末散步 Gate 0.6.zip')
-        self.assertEqual(self.make()['result']['file'], '周末散步 Gate 0.6 2.zip')
+        gate_ver = card.version_of(tb.firmware() / card.LOADER)['name']
+        self.assertEqual(self.make()['result']['file'], f'周末散步 {gate_ver}.zip')
+        self.assertEqual(self.make()['result']['file'], f'周末散步 {gate_ver} 2.zip')
 
     def test_long_names(self):
         for i, n in enumerate(('Kodak Portra 400 VC warm', 'Kodak Portra 400 VC cold', 'a  b   c', '一二三四五六七八')):

@@ -5,8 +5,8 @@
 
 static const char *const ZH[][2] = {
     { "COLOUR", "彩色负片" }, { "SLIDE", "反转片" }, { "B&W", "黑白" }, { "CINE", "电影卷" }, { "LUMIX", "LUMIX 格调" }, { "CREATIVE", "创意" }, { "CARD", "我的风格" },
-    { "Exposure aids", "曝光辅助" }, { "Negative colour", "彩色负片" }, { "Negative new", "新款负片" }, { "Negative old", "经典负片" }, { "Colour slide", "彩色反转片" },
-    { "Print film", "印片" }, { "Instant", "即影胶片" }, { "Fuji X-Trans", "富士 X-Trans" }, { "Black & white", "黑白" }, { "NOVA recipes", "NOVA 配方" }, { "My LUTs", "我的 LUT" }, { "On the card", "卡上的 LUT" },
+    { "Exposure aids", "曝光辅助" }, { "Negative colour", "彩色负片" }, { "Negative new", "新款负片" }, { "Negative old", "经典负片" }, { "Colour slide", "撕拉片" },
+    { "Print film", "印片" }, { "Instant", "即影胶片" }, { "Fuji X-Trans", "富士直出" }, { "Black & white", "黑白" }, { "NOVA recipes", "经典增强" }, { "My LUTs", "我的 LUT" }, { "On the card", "卡上直读" },
     { "Could not read that LUT (file missing or not a 3D .cube)", "读不出这个 LUT" }, { "Could not load LUT", "读不出这个 LUT" },
     { "Film LUT not found: copy the build-2 NOVALUTS.BIN to the card", "卡里缺 NOVALUTS.BIN" },
     { "Stop recording first", "先停止录像再改" },

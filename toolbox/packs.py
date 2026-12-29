@@ -229,6 +229,9 @@ def make(to, m, top, firmware, novaluts, my_luts, snd, chosen, shelf, with_files
                 for i, (p, name, _) in enumerate(inside):
                     tick(i, len(inside))
                     z.write(p, name)
+                    bp = shelf.box_file(p)
+                    if bp.is_file() and bp.stat().st_size == luts.lut_box.REC:
+                        z.write(bp, str(PurePosixPath(name).with_suffix('.box')))
         if tmp.stat().st_size > MOST:
             raise Stop('这个包超过 128 MB 了。少选几个 LUT，或者不附上 LUT 原文件。', 'This package is larger than 128 MB. Choose fewer LUTs or leave the LUT files out.')
         Pack(tmp)                                    # what is given away has to pass the same check as what comes in

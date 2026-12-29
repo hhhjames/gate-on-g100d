@@ -13,7 +13,7 @@
  *   SET, PLAY, picture done          DISP  menu; held: the original picture          half press  done, and focuses
  *
  * Every film keeps the values that were set for it. Both are kept in NOVA.CFG (film=, tune=). */
-enum { SETTLE = 120, RISE = 150, FRAME = 14, LOW = 168, HIGH = 200, FLOOR = 552, TALL = 168, HERO_X = 880, HERO_W = 96, ROWS = 7, G_MAX = 32, TABS = 12 };
+enum { SETTLE = 120, RISE = 150, FRAME = 14, LOW = 156, HIGH = 188, FLOOR = 554, TALL = 160, HERO_X = 796, HERO_W = 152, HERO_CX = 46, ROWS = 7, G_MAX = 32, TABS = 12 };
 enum { LIST_Y = 80, ROW_H = 62, NAME_X = 80, NAME_W = 272, CAN_X = 50, TOP_Y = 376, DOCK_Y = 568, TEXT_X = 32, TEXT_W = 396, SIDE_X = 436, TAPE_X = 688, MENU_X = 880, ENOUGH = 30000 };
 enum { W_FILM, W_AMOUNT, W_WARM, W_CONTRAST, W_HIGH, W_SHADOW, W_SAT, W_GRAIN, W_N };
 static const char *const WORD_ZH[W_N] = { "胶片", "浓度", "冷暖", "对比", "高光", "阴影", "饱和", "颗粒" };
@@ -303,8 +303,9 @@ static void unpeek(void) { disp_at = 0; if (peek) { peek = 0; say_until = 0; if 
 
 /* ---- drawing ---- */
 enum { Z_WORDS, Z_MENU = Z_WORDS + W_N, Z_HINT, Z_BODY, Z_GROUP = Z_BODY, Z_NAME, Z_LINE, Z_TAPE, Z_ENDS,
-       Z_TABS = Z_BODY, Z_ROWS = Z_TABS + TABS, Z_CANS = Z_ROWS + ROWS, Z_HERO = Z_CANS + ROWS, Z_NOTE, Z_BAR, Z_N };
+       Z_TABS = Z_BODY, Z_ROWS = Z_TABS + TABS, Z_CANS = Z_ROWS + ROWS, Z_HERO = Z_CANS + ROWS, Z_NOTE, Z_BAR, Z_COUNT, Z_N };
 static int drawn_page;
+void gate_theme_changed(void) { stale = 1; }
 static void put_box(const char *s, int px, int least, int x, int y, int w, int h, int base, u32 al, u32 colour)      /* one line in a box of its own: it covers what was there */
 {
     px = text_fit(s, px, least, w - 12, FACE_TEXT); text_begin(w, h); text_add(s, px, FACE_TEXT, 4, base);
@@ -313,23 +314,32 @@ static void put_box(const char *s, int px, int least, int x, int y, int w, int h
 static void draw_word(int i)
 {
     int on = i == word, dim = !usable(i), mark = i && !dim && *value_of(i)->val != preset(value_of(i)), x = WORD_X(i), px = q_zh() ? 24 : 18;
-    if (!changed(Z_WORDS + i, 1u | (u32)on << 1 | (u32)dim << 2 | (u32)mark << 3 | (u32)q_zh() << 4)) return;
+    if (!changed(Z_WORDS + i, 1u | (u32)on << 1 | (u32)dim << 2 | (u32)mark << 3 | (u32)q_zh() << 4 | (u32)cfg.theme << 5)) return;
     const char *s = T(WORD_ZH[i], WORD_EN[i]);
     text_begin(84, 34); text_add(s, px, FACE_TEXT, (84 - text_w(s, px, FACE_TEXT)) / 2, 25); text_put(x - 42, 574, on ? 255 : dim ? 84 : 172);
-    bar(x + 28, 574, 6, 6, INK, mark ? 235 : 0);
-    bar(x - 14, 609, 28, 3, LIME, on ? 255 : 0);
+    bar(x + 28, 574, 6, 6, LIME, mark ? 235 : 0);
+    if (g_style == BAG_CLASSIC) {
+        bar(x - 14, 609, 28, 3, LIME, on ? 255 : 0);
+    } else if (g_style == BAG_DOT) {
+        wipe(x - 16, 607, 32, 6);
+        if (on) for (int k = 0; k < 5; k++) bar(x - 14 + k * 6, 608, 4, 4, k == 2 ? 0xFFF2D6u : LIME, 255);
+    } else {
+        wipe(x - 16, 607, 32, 6);
+        if (on) { bar(x - 16, 609, 32, 3, LIME, 255); bar(x - 2, 607, 4, 5, LIME, 255); }
+    }
 }
 static void draw_menu_word(void)
 {
-    if (!changed(Z_MENU, 1u | (u32)q_zh() << 1)) return;
+    if (!changed(Z_MENU, 1u | (u32)q_zh() << 1 | (u32)cfg.theme << 2)) return;
     const char *s = T("菜单", "Menu"); int px = q_zh() ? 24 : 18;
-    bar(808, 580, 1, 24, INK, 64);
-    text_begin(84, 34); text_add(s, px, FACE_TEXT, (84 - text_w(s, px, FACE_TEXT)) / 2, 25); text_put(MENU_X - 42, 574, 172);
+    if (g_style == BAG_CLASSIC) bar(32, 568, GW - 64, 1, BORDER, 130);
+    bar(808, 580, 1, 24, BORDER, 150);
+    text_begin(84, 34); text_add(s, px, FACE_TEXT, (84 - text_w(s, px, FACE_TEXT)) / 2, 25); text_put(MENU_X - 42, 574, 185);
 }
 static void draw_hint(void)
 {
     int own = word == W_FILM && mine_find(now_id()) >= 0, none = word == W_FILM && !now_id();
-    if (!changed(Z_HINT, 1u | (u32)(word == W_FILM) << 1 | (u32)own << 2 | (u32)none << 3 | (u32)q_zh() << 4 | (u32)gate_hint << 5)) return;
+    if (!changed(Z_HINT, 1u | (u32)(word == W_FILM) << 1 | (u32)own << 2 | (u32)none << 3 | (u32)q_zh() << 4 | (u32)gate_hint << 5 | (u32)cfg.theme << 6)) return;
     const char *s = !gate_hint ? "" : word != W_FILM
         ? T("左右 调整　　上下 换一项　　Fn1 归零　　Fn2 全部归零　　SET 完成", "Left/Right: adjust     Up/Down: next     Fn1: reset     Fn2: reset all     SET: done")
         : none ? T("上下 选片　　左右 换系列　　前拨轮 调校　　DISP 菜单　　SET 完成", "Up/Down: film     Left/Right: series     Front dial: adjust     DISP: menu     SET: done")
@@ -384,7 +394,20 @@ void gate_label(int lut)
     static const u32 FIELD[8] = { 0x1D5B45, 0x8A2A27, 0x2B2D31, 0x2C4A69, 0xAF7427, 0x573F60, 0x28686E, 0x67553F };
     char line[3][20]; u8 cjk[3]; int size[3], n = 0, k = 0, all = 0, g = lut_group[lut]; u16 t[4]; u32 c = tone_of(lut, t), bw = c && !(c >> 5 & 3);
     g = g >= N_LUT_GROUPS ? g - N_LUT_GROUPS : g + 3;
-    int field = can_label_own(3, bw ? 0x1C1D20 : FIELD[g & 7]), paper = can_label_ink(R_GRAY, 232);
+    u32 base_rgb = bw ? 0x1C1D20 : FIELD[g & 7];
+    /* If this LUT carries a custom GBOX cover, harmonize the canister body colour directly from the box cover's top colour! */
+    u32 slen; u8 *sc = (u8 *)p_scratch(&slen);
+    if (g100d_my_box_load(lut, sc)) {
+        u8 b = sc[36 + (1 * 48 + 24) / 2]; u16 p565 = (u16)(sc[4 + 2 * (b & 15)] | (sc[5 + 2 * (b & 15)] << 8));
+        u32 r = (u32)(p565 >> 11), gr = (u32)((p565 >> 5) & 63), bl = (u32)(p565 & 31);
+        u32 cov_rgb = ((r << 3) | (r >> 2)) << 16 | ((gr << 2) | (gr >> 4)) << 8 | ((bl << 3) | (bl >> 2));
+        /* Keep canister label dark enough for bright cream lettering to stay razor-legible */
+        int lum = (int)((cov_rgb >> 16 & 255) * 3 + (cov_rgb >> 8 & 255) * 6 + (cov_rgb & 255)) / 10;
+        if (lum > 140) cov_rgb = (((cov_rgb >> 16 & 255) * 140 / lum) << 16) | (((cov_rgb >> 8 & 255) * 140 / lum) << 8) | ((cov_rgb & 255) * 140 / lum);
+        base_rgb = cov_rgb;
+    }
+    can_label_leader((int)bw);
+    int field = can_label_own(3, base_rgb), paper = can_label_ink(R_GRAY, 232);
     can_label_rect(0, 150, field); can_label_rect(0, 21, paper); can_label_small("GATE", 15, field, 72);
     for (const char *s = lut_name[lut]; *s; ) {      /* Chinese and Latin words on lines of their own */
         const char *q = s; unsigned u = next_char(&q); int zh = u >= 0x2e80, len = 0, alone;
@@ -404,54 +427,72 @@ void gate_label(int lut)
     can_label_small("LUT 135-36", 145, paper, 16);
 }
 static int enough(void) { if (spent < ENOUGH) return 0; more = 1; return 1; }
-static FAST u32 *can_canvas(int id, int w, int h, int scale, int light, u32 (*behind)(int, int), int x0, int y0, int k)      /* a canister on the shade of its place, k canvas pixels to one of the layer; 0: no label yet */
-{
-    int was = can_paints; u32 n;
-    can_frame(); if (!can_want(id)) return 0;
-    spent += (u32)(h * w) + (was != can_paints ? 40000u : 0u);
-    u32 *t = (u32 *)p_scratch(&n), *q = t;
-    for (int j = 0; j < h; j++) for (int i = 0; i < w; i++) *q++ = behind(x0 + i / k, y0 + j / k) << 24;
-    int rx = scale * 52 / 256, ry = 6;
-    if (k == 1) for (int j = -ry; j < ry; j++) for (int i = -rx; i < rx; i++) {
-        int d = i * i * 256 / (rx * rx) + j * j * 256 / (ry * ry); if (d < 256) { u32 *p = t + (h - 9 + j) * w + w / 2 + i; *p = g_mix(*p, 0xff000000u, (u32)((256 - d) * 150 >> 8)); } }
-    g_target(t, 0, 0, w, h, w); g_noclip();
-    can_pose p = { w / 2 * 256, h - (k == 1 ? 8 : 2), scale, 0, light, 0, 0, 0 }; can_draw(id, &p);
-    return t;
-}
 static u32 behind(int x, int y) { return at_x(x, shade[y]); }
-static void draw_hero(void)                          /* the film in the camera; it rises when it is loaded */
+#include "gate_box.inc"
+static FAST void draw_hero(void)                     /* solo authentic 35mm film canister + protruding leader tongue at bottom-right; rises when loaded */
 {
-    int id = now_id(), top = FLOOR - TALL, h = TALL + 8, x = HERO_X - HERO_W / 2;
-    if (!changed(Z_HERO, (u32)(id + 2) << 9 | (u32)lift)) return;
-    u32 *t = can_canvas(id, HERO_W, h, LOW + ((HIGH - LOW) * lift >> 8), 150 + (106 * lift >> 8), behind, x, top, 1); if (!t) { drawn[Z_HERO] = 0; return; }
-    for (int j = 0; j < h; j++) { u32 *d = osd + (top + j) * GSTRIDE + x; for (int i = 0; i < HERO_W; i++, t++) d[i] = *t << 8 | *t >> 24; }
-    p_osd_clean(osd + top * GSTRIDE + x, HERO_W, h);
-}
-static FAST void draw_mini(int i, int id, int on)         /* the canister of a line, drawn at twice its size and averaged */
-{
-    enum { W = 40, H = 58 }; int y = LIST_Y + i * ROW_H + 2, x = CAN_X - W / 2;
-    if (!changed(Z_CANS + i, id < 0 ? 1u : (u32)(id + 2) << 1 | (u32)on)) return;
-    if (id < 0) { wipe(x, y, W, H); return; }
-    u32 *t = can_canvas(id, 2 * W, 2 * H, on ? 132 : 122, on ? 256 : 176, behind, x, y, 2); if (!t) { drawn[Z_CANS + i] = 0; return; }
-    for (int j = 0; j < H; j++, t += 2 * W) {
-        u32 *d = osd + (y + j) * GSTRIDE + x;
-        for (int k = 0; k < W; k++, t += 2) {
-            u32 p = t[0], q = t[1], r = t[2 * W], s = t[2 * W + 1], rb = ((p & 0xff00ff) + (q & 0xff00ff) + (r & 0xff00ff) + (s & 0xff00ff) + 0x20002) >> 2 & 0xff00ff,
-                ag = ((p >> 8 & 0xff00ff) + (q >> 8 & 0xff00ff) + (r >> 8 & 0xff00ff) + (s >> 8 & 0xff00ff) + 0x20002) >> 2 & 0xff00ff;
-            d[k] = rb << 8 | (ag & 0xff) << 16 | ag >> 16;
+    int id = now_id(), top = FLOOR - TALL, h = g_style == BAG_CLASSIC ? TALL + 8 : TALL + 2, x = HERO_X;
+    if (!changed(Z_HERO, (u32)(id + 2) << 12 | (u32)lift << 3 | (u32)cfg.theme)) return;
+    int was = can_paints; u32 n;
+    can_frame(); if (!can_want(id)) { drawn[Z_HERO] = 0; return; }
+    int scale = LOW + ((HIGH - LOW) * lift >> 8), light = 156 + (100 * lift >> 8);
+    int leader = (id > 0 && !(id < CAN_LUT && shelf_of(id) == SH_LUMIX)) ? 256 : 0;
+    spent += (u32)(HERO_W * h) / 2u + (was != can_paints ? 30000u : 0u);
+    u32 *t = (u32 *)p_scratch(&n);
+    /* Render in 2 horizontal bands (each 152 x 84 x 4 = 51 KB, comfortably inside p_scratch!) */
+    int rx = scale * 54 / 256, ry = g_style == BAG_CLASSIC ? 6 : 4, cx = HERO_CX;
+    int base_y = g_style == BAG_CLASSIC ? h - 8 : h - 5;
+    can_pose p = { cx * 256, base_y, scale, 0, light, leader, 0, 0 };
+    for (int y0 = 0; y0 < h; y0 += 84) {
+        int bh = h - y0 < 84 ? h - y0 : 84;
+        u32 *q = t;
+        for (int j = 0; j < bh; j++) for (int i = 0; i < HERO_W; i++) {
+            u32 s = bg_osd(behind(x + i, top + y0 + j));
+            *q++ = (s & 255u) << 24 | s >> 8;
         }
+        /* Soft grounded shadow beneath canister cylinder */
+        for (int j = -ry; j < ry; j++) {
+            int rj = base_y - 1 + j - y0;
+            if (rj < 0 || rj >= bh) continue;
+            for (int i = -rx; i < rx; i++) {
+                if (cx + i < 0 || cx + i >= HERO_W) continue;
+                int d = i * i * 256 / (rx * rx) + j * j * 256 / (ry * ry);
+                if (d < 256) { u32 *px = t + rj * HERO_W + cx + i; *px = g_mix(*px, 0xff000000u, (u32)((256 - d) * 155 >> 8)); }
+            }
+        }
+        g_target(t, 0, y0, HERO_W, bh, HERO_W); g_noclip();
+        can_draw(id, &p);
+        u32 *s = t;
+        for (int j = 0; j < bh; j++) { u32 *d = osd + (top + y0 + j) * GSTRIDE + x; for (int i = 0; i < HERO_W; i++, s++) d[i] = *s << 8 | *s >> 24; }
     }
-    p_osd_clean(osd + y * GSTRIDE + x, W, H);
+    p_osd_clean(osd + top * GSTRIDE + x, HERO_W, h);
 }
 static void draw_row(int i, int id, int on)
 {
-    int y = LIST_Y + i * ROW_H, own = id > 0 && gal_grp[gal_g].kind != G_MINE && mine_find(id) >= 0; char b[96];
-    if (!changed(Z_ROWS + i, id < 0 ? 1u : key_of(HASH + (u32)(on | own << 1 | q_zh() << 2) + (u32)id * 8, name_of(id)))) return;
-    bar(22, y + 9, 4, ROW_H - 18, LIME, on ? 255 : 0);
-    if (id < 0) { wipe(NAME_X, y, NAME_W, ROW_H); return; }
-    if (!on) put_box(name_of(id), 24, 16, NAME_X, y, NAME_W, ROW_H, 39, 205, INK);
-    else { put_box(name_of(id), 28, 18, NAME_X, y, NAME_W, 36, 28, 255, INK); about(id, b); put_box(b, 17, 13, NAME_X, y + 36, NAME_W, ROW_H - 36, 18, 215, INK); }
-    if (own) bar(NAME_X + NAME_W - 10, y + ROW_H / 2 - 3, 6, 6, LIME, 235);
+    int y = LIST_Y + i * ROW_H, own = id > 0 && gal_grp[gal_g].kind != G_MINE && mine_find(id) >= 0;
+    int can_pin = id > 0 && gal_grp[gal_g].kind != G_MINE;
+    char b[96];
+    if (!changed(Z_ROWS + i, id < 0 ? 1u + (u32)cfg.theme : key_of(HASH + (u32)(on | own << 1 | q_zh() << 2 | cfg.theme << 3) + (u32)id * 8, name_of(id)))) return;
+    if (g_style == BAG_CLASSIC) {
+        bar(22, y + 7, 4, ROW_H - 14, LIME, on ? 255 : 0);
+    } else {
+        wipe(4, y + 18, 22, 26);
+        if (on && id >= 0) bag_draw_here(14, y + 31);     /* Brass Stud / Orange Pull / 3x3 Cells / Pearl / Daisy / Cherry! */
+    }
+    bar(30, y + 1, 326, 1, BORDER, on ? 175 : 0);
+    bar(30, y + ROW_H - 2, 326, 1, BORDER, on ? 175 : 0);
+    if (id < 0) { wipe(NAME_X, y + 2, NAME_W, ROW_H - 4); return; }
+    if (!on) put_box(name_of(id), 24, 16, NAME_X, y + 2, NAME_W - 18, ROW_H - 4, 37, 205, INK);
+    else { put_box(name_of(id), 28, 18, NAME_X, y + 2, NAME_W - 18, 34, 26, 255, INK); about(id, b); put_box(b, 17, 13, NAME_X, y + 36, NAME_W, ROW_H - 38, 18, 220, SUB); }
+    /* Right-edge pin indicator (solid LIME square = in My Case; subtle hollow frame on selected row = tap or Fn2 to pin) */
+    int px = NAME_X + NAME_W - 14, py = y + 15;
+    wipe(px - 4, y + 2, 20, ROW_H - 4);
+    if (own) {
+        bar(px, py, 8, 8, LIME, 245);
+    } else if (on && can_pin) {
+        bar(px, py, 8, 1, SUB, 135); bar(px, py + 7, 8, 1, SUB, 135);
+        bar(px, py + 1, 1, 6, SUB, 135); bar(px + 7, py + 1, 1, 6, SUB, 135);
+    }
 }
 enum { TAB_L = 32, TAB_R = 928, TAB_GAP = 30 };
 static int tab_px(void) { return q_zh() ? 21 : 19; }
@@ -471,7 +512,7 @@ static int draw_tabs(void)                           /* 1: more to do */
     static int shown; if (!drawn[Z_TABS] || shown != tab_from) { wipe(0, 8, GW, 48); for (int i = 0; i < TABS; i++) drawn[Z_TABS + i] = 0; shown = tab_from; }
     for (int i = 0; i < tab_to - tab_from; i++) {
         int g = tab_from + i, on = g == gal_g, x = tab_x[i], w = tab_x[i + 1] - TAB_GAP - x;
-        if (!changed(Z_TABS + i, 2u + (u32)on)) continue;
+        if (!changed(Z_TABS + i, 2u + (u32)on + (u32)cfg.theme * 4u)) continue;
         text_begin(w + 12, 34); text_add(gal_title(g), px, FACE_TEXT, 6, 24); text_put(x - 6, 12, on ? 255 : 165);
         bar(x, 48, w, 3, LIME, on ? 255 : 0);
         if (enough()) return 1;
@@ -487,31 +528,42 @@ static void draw_list(void)
     if (draw_tabs()) return;
     for (int i = 0; i < ROWS; i++) if (first + i != gal_sel) { draw_row(i, first + i < cnt ? gal_item(gal_g, first + i) : -1, 0); if (enough()) return; }
     draw_hero(); if (enough()) return;
-    if (say_until) { b[0] = 0; s_cat(b, say); } else about_values(id, b);
-    if (changed(Z_NOTE, key_of(HASH + (say_until != 0), b))) put_box(b, 18, 13, NAME_X, 520, NAME_W, 30, 21, say_until ? 255 : 225, say_until ? LIME : INK);
-    if (changed(Z_BAR, 1u | (u32)first << 1 | (u32)cnt << 16)) {
-        int h = ROWS * ROW_H, n = cnt - first < ROWS ? cnt - first : ROWS; wipe(366, LIST_Y, 3, h);
-        if (cnt > ROWS) { bar(367, LIST_Y, 1, h, INK, 60); bar(366, LIST_Y + h * first / cnt, 3, h * n / cnt, INK, 200); }
+    if (say_until) { b[0] = 0; s_cat(b, say); } else {
+        about_values(id, b);
+        const char *sn = g100d_sound_name();
+        if (sn && sn[0]) { if (b[0]) s_cat(b, " · "); s_cat(b, sn); }
     }
-    for (int i = 0; i < ROWS; i++) { draw_mini(i, first + i < cnt ? gal_item(gal_g, first + i) : -1, first + i == gal_sel); if (enough()) return; }
+    if (changed(Z_NOTE, key_of(HASH + (say_until != 0) + (u32)cfg.theme * 7u, b))) { put_box(b, 18, 13, NAME_X, 520, NAME_W, 30, 21, say_until ? 255 : 225, say_until ? LIME : SUB); if (enough()) return; }
+    if (changed(Z_COUNT, 1u | (u32)gal_sel << 1 | (u32)cnt << 12 | (u32)cfg.theme << 24)) {
+        char cb[16]; cb[0] = 0; fmt_int(cb, gal_sel + 1); s_cat(cb, "/"); fmt_int(cb + s_len(cb), cnt);
+        put_box(cb, 15, 13, 28, 522, 48, 26, 18, 175, SUB); if (enough()) return;
+    }
+    if (changed(Z_BAR, 1u | (u32)first << 1 | (u32)cnt << 16 | (u32)cfg.theme << 28)) {
+        int h = ROWS * ROW_H, n = cnt - first < ROWS ? cnt - first : ROWS; wipe(366, LIST_Y, 3, h);
+        if (cnt > ROWS) { bar(367, LIST_Y, 1, h, BORDER, 120); bar(366, LIST_Y + h * first / cnt, 3, h * n / cnt, LIME, 220); }
+    }
+    for (int i = 0; i < ROWS; i++) { draw_mini_box(i, first + i < cnt ? gal_item(gal_g, first + i) : -1, first + i == gal_sel); if (enough()) return; }
 }
 static FAST void draw_tape(int n, int gap, int zero, int half)
 {
     enum { TAPE_Y = 440 };
-    if (!changed(Z_TAPE, (u32)(tape * gap / 256 + 4096) << 12 | (u32)(n & 0xfff))) return;
+    if (!changed(Z_TAPE, (u32)(tape * gap / 256 + 4096) << 12 | (u32)(n & 0xff) | (u32)cfg.theme << 8)) return;
     int five = zero < 0 ? 0 : zero, x0 = TAPE_X - half, w = 2 * half, off = half - tape * gap / 256, end = off + (n - 1) * gap, k0 = off < 0 ? -off / gap : 0;
 #define FADE(i, v) ((i) < 90 ? (v) * (i) / 90 : (i) > w - 90 ? (v) * (w - (i)) / 90 : (v))
     for (int r = 0; r < 44; r++) {
-        int y = TAPE_Y + r; u32 *d = osd + y * GSTRIDE + x0, s = shade[y];
-        for (int i = 0; i < w; i++) d[i] = s;
+        int y = TAPE_Y + r; u32 *d = osd + y * GSTRIDE + x0, s = shade[y], bg = bg_osd(s);
+        for (int i = 0; i < w; i++) d[i] = bg;
+        if (r == 33) for (int i = 10; i < w - 10; i++) d[i] = over(BORDER, (u32)FADE(i, 120), s);
         if (r >= 12 && r < 34) for (int k = k0; k < n; k++) {
             int x = off + k * gap, big = gap > 60 || !((k - five) % 5); if (x >= w - 1) break;
             if (x > 0 && (big || r >= 21)) d[x - 1] = d[x] = over(INK, (u32)FADE(x, big ? 235 : 150), s);
         }
         if (r >= 21 && r < 34 && zero >= 0) for (int side = 0; side < 2; side++) for (int e = 14 + (y + side * 4) % 9; e < 76; e += 9) for (int j = 0; j < 3; j++) {
             int i = side ? end + 88 - e + j : off - e + j; if (i > 0 && i < w) d[i] = over(INK, (u32)FADE(i, 90), s); }
-        if (r >= 39 && r < 42 && zero >= 0) for (int i = off + zero * gap - 9; i < off + zero * gap + 9; i++) if (i > 0 && i < w) d[i] = over(INK, (u32)FADE(i, 200), s);
-        if (r < 34) for (int i = half - 3; i < half + 3; i++) d[i] = over(LIME, 255, 0);
+        if (r >= 39 && r < 42 && zero >= 0) for (int i = off + zero * gap - 9; i < off + zero * gap + 9; i++) if (i > 0 && i < w) d[i] = over(SUB, (u32)FADE(i, 210), s);
+        /* Machined theme-accent center needle with precision diamond pointer cap */
+        if (r >= 2 && r < 8) { int hw = 7 - r; for (int i = half - hw; i < half + hw; i++) d[i] = over(LIME, 255, 0); }
+        else if (r >= 8 && r < 35) for (int i = half - 2; i < half + 2; i++) d[i] = over(LIME, 255, 0);
     }
 #undef FADE
     p_osd_clean(osd + TAPE_Y * GSTRIDE + x0, w, 44);
@@ -534,8 +586,20 @@ static void draw_adjust(void)
 static void panel_paint(int fresh)
 {
     int page = word != W_FILM;
-    if (fresh || page != drawn_page) { shade_init(!page); wipe(0, 0, GW, GH); for (int i = 0; i < Z_N; i++) drawn[i] = 0; drawn_page = page; more = 1; return; }
-    halo = 150;
+    if (fresh || page != drawn_page) {
+        shade_init(!page); wipe(0, 0, GW, GH);
+        if (g_style != BAG_CLASSIC) {
+            if (!page) {
+                if (g_cur_skin->tile) bag_tile_rect(g_cur_skin->tile, 0, 0, GW, 8, 0, 0, 0, 0);
+                else if (g_style == BAG_DOT) for (int ix = 10; ix < GW - 10; ix += 8) bar(ix, 2, 4, 4, LIME, ((ix / 8) % 3 == 0) ? 235u : 85u);
+            }
+            if (g_cur_skin->trim) bag_trim_h(g_cur_skin->trim, 0, 572 - g_cur_skin->trim->h, GW);
+            else if (g_style == BAG_DOT) for (int ix = 10; ix < GW - 10; ix += 8) bar(ix, 564, 4, 4, LIME, ((ix / 8) % 3 == 0) ? 245u : 95u);
+        }
+        for (int i = 0; i < Z_N; i++) drawn[i] = 0;
+        drawn_page = page; more = 1; return;
+    }
+    halo = g_light ? 0 : 150;
     for (int i = 0; i < W_N; i++) { draw_word(i); if (spent >= ENOUGH / 2) { more = 1; halo = 118; return; } }
     if (page) draw_adjust(); else draw_list();
     if (!more) { draw_menu_word(); draw_hint(); }
@@ -564,9 +628,15 @@ static void list_finger(int x, int y, int state)
         return;
     }
     if (y < LIST_Y - 16) { for (int i = 0; i < tab_to - tab_from; i++) if (x < tab_x[i + 1] - TAB_GAP / 2) { gal_show(tab_from + i); return; } if (tab_to < gal_ng) gal_show(tab_to); return; }
-    if (!left) { menu_close(); return; }
+    if (!left) {
+        if (x >= HERO_X - 8 && y >= FLOOR - TALL && y < DOCK_Y) { original(); return; } /* tap bottom-right canister: instant A/B original toggle! */
+        menu_close(); return;
+    }
     int at = gal_sel / ROWS * ROWS + clampi((y - LIST_Y) / ROW_H, 0, ROWS - 1); if (at >= gal_grp[gal_g].count) return;
-    if (at == gal_sel && gal_item(gal_g, at) == now_id()) { menu_close(); return; }
+    if (at == gal_sel && gal_item(gal_g, at) == now_id()) {
+        if (x >= 316 && x < 368 && gal_grp[gal_g].kind != G_MINE && now_id() > 0) { in_or_out(); return; } /* tap pin badge: favorite/unfavorite! */
+        menu_close(); return;
+    }
     gal_sel = at; later(); q_due = p_ticks() | 1u; apply();
 }
 static void finger(int x, int y, int state)

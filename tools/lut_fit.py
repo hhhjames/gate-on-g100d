@@ -394,8 +394,98 @@ def _lab_weights(ycc):
     return w
 
 
+_D2_3D_CACHE = None
+_D2_1D_CACHE = None
+
+
+def _smooth_matrices():
+    """构建仅作用于 sRGB 真实色域（含 1 格缓冲）内的三维二阶曲率矩阵与 9 节点灰轴一维曲率矩阵。
+    不跨出有效色域连接被硬截断的虚色角点，既能消除天空/肤色/灰阶的 6-bit 断层，又不引入丝毫色偏。"""
+    global _D2_3D_CACHE, _D2_1D_CACHE
+    if _D2_3D_CACHE is None:
+        d1 = np.zeros((7, 9), float)
+        for m in range(7):
+            d1[m, m] = 1.0
+            d1[m, m + 1] = -2.0
+            d1[m, m + 2] = 1.0
+        _D2_1D_CACHE = d1.T @ d1
+
+        rgb_g = ycc2rgb(GRID)
+        valid = ((rgb_g >= -0.18) & (rgb_g <= 1.18)).all(axis=1).reshape(9, 9, 9)
+        L = np.zeros((729, 729), float)
+        idx = np.arange(729).reshape(9, 9, 9)
+        for axis in range(3):
+            for m in range(1, 8):
+                s0 = [slice(None)] * 3; s0[axis] = m - 1
+                s1 = [slice(None)] * 3; s1[axis] = m
+                s2 = [slice(None)] * 3; s2[axis] = m + 1
+                mask = (valid[tuple(s0)] & valid[tuple(s1)] & valid[tuple(s2)]).ravel()
+                if not mask.any():
+                    continue
+                i0 = idx[tuple(s0)].ravel()[mask]
+                i1 = idx[tuple(s1)].ravel()[mask]
+                i2 = idx[tuple(s2)].ravel()[mask]
+                L[i0, i0] += 1.0; L[i1, i1] += 4.0; L[i2, i2] += 1.0
+                L[i0, i1] -= 2.0; L[i1, i0] -= 2.0
+                L[i1, i2] -= 2.0; L[i2, i1] -= 2.0
+                L[i0, i2] += 1.0; L[i2, i0] += 1.0
+        _D2_3D_CACHE = L
+    return _D2_3D_CACHE, _D2_1D_CACHE
+
+
+def _fit_grey_axis(G, gt, D2_1d):
+    """灰轴抗偏色、防断层求解：单调亮度 + 中性死区抑制假偏色 + 二阶曲率约束消除高光色度反弹。"""
+    GtG = G.T @ G
+    out6 = np.zeros((9, 3), float)
+    for k in range(3):
+        lam_g = 1.5 if k == 0 else 18.0
+        A = GtG + lam_g * D2_1d
+        b = G.T @ gt[:, k]
+        sol = np.linalg.solve(A, b)
+        if k > 0:
+            # 整条灰轴目标色度偏移 < 1.85 code（不到半格 6-bit）时锁定纯中性 32，杜绝白墙/云层发粉发绿
+            if float(np.abs(gt[:, k] - 128.0).max()) < 1.85:
+                out6[:, k] = 32.0
+                continue
+            near = np.abs(sol - 128.0) < 1.15
+            sol = np.where(near, 128.0 + (sol - 128.0) * 0.5, sol)
+        g6 = to6(sol)
+        if k == 0:
+            g6 = np.maximum.accumulate(g6)
+        c_vec = code(g6)
+        for _ in range(6):
+            old = g6.copy()
+            for m in range(9):
+                best_v, best_cost = g6[m], float('inf')
+                lo_v = int(g6[m - 1]) if (k == 0 and m > 0) else 0
+                hi_v = int(g6[m + 1]) if (k == 0 and m < 8) else 63
+                cand_lo = max(lo_v, int(g6[m]) - 2)
+                cand_hi = min(hi_v, int(g6[m]) + 2)
+                for v in range(cand_lo, cand_hi + 1):
+                    c_vec[m] = code(float(v))
+                    err = G @ c_vec - gt[:, k]
+                    d2 = c_vec[:-2] - 2.0 * c_vec[1:-1] + c_vec[2:]
+                    w_d2 = 1.8 if k == 0 else 28.0
+                    cost = float(err @ err) + w_d2 * float(d2 @ d2)
+                    if cost < best_cost:
+                        best_cost, best_v = cost, float(v)
+                g6[m] = best_v
+                c_vec[m] = code(best_v)
+            if (g6 == old).all():
+                break
+        out6[:, k] = g6
+    return out6
+
+
 def fit(f, pts, wt):
-    """CIELAB 感知加权整数最小二乘：纯黑白锁死 Cb=Cr=32，灰轴独立定死，其余格点逐通道坐标下降。返回 729x3 的 0..63 表。"""
+    """G100D 抗断层/抗偏色 CIELAB 加权三维曲率正则整数最小二乘。
+
+    - 纯黑白 LUT 强制锁定全部 729 格点 Cb=Cr=32（0.00 色偏）；
+    - 灰轴独立单调/中性死区/二阶平滑求解，彻底消除高光与白墙色度反弹；
+    - 有效色域内加入三维二阶差分平滑并在整数坐标下降中联立优化，消除邻点 ±1 棋盘断层且不损色准。
+    返回 729x3 的 0..63 表。
+    """
+    L_smooth, D2_1d = _smooth_matrices()
     T = f(pts)
     lw = _lab_weights(T)
     p = lattice(np.clip(pts, 0, 255))
@@ -420,7 +510,7 @@ def fit(f, pts, wt):
     G[r, gi] = 1 - (q - gi)
     G[r, gi + 1] += q - gi
     gt = f(gp)
-    grey = to6(np.linalg.lstsq(G, gt, rcond=None)[0])
+    grey = _fit_grey_axis(G, gt, D2_1d)
 
     # 检测纯中性黑白 LUT：若全色域目标色度偏差均 < 0.35 code，则直接锁定全部 729 格点 Cb=Cr=32，实现 0.00 色偏
     is_mono = float(np.abs(T[:, 1:] - 128.0).max()) < 0.35 and float(np.abs(gt[:, 1:] - 128.0).max()) < 0.35
@@ -439,15 +529,18 @@ def fit(f, pts, wt):
             B += np.bincount(I[m], wk * W[m] * T[:, k], 729)
             for n in range(8):
                 A += np.bincount(I[m] * 729 + I[n], wk * W[m] * W[n], 729 * 729).reshape(729, 729)
-        lam = 2.0 * float(np.median(lw[:, k]))
-        A += lam * np.eye(729)
+        med_lw = float(np.median(lw[:, k]))
+        lam = 2.0 * med_lw
+        # 仅在有效 sRGB 色域内施加轻柔二阶曲率平滑（绝不拉扯虚色角点），抑制天空/肤色 6-bit 断层并保持高色准
+        lam_smooth = (0.35 if k == 0 else 0.90) * med_lw
+        A += lam * np.eye(729) + lam_smooth * L_smooth
         B += lam * grid_t[:, k]
         x[free, k] = np.linalg.solve(A[np.ix_(free, free)], B[free] - A[np.ix_(free, GREY)] @ x[GREY, k])
         x[free, k] = code(to6(x[free, k]))
         for _ in range(8):
             old = x[:, k].copy()
-            for idx in free:
-                x[idx, k] = code(to6((B[idx] - A[idx] @ x[:, k] + A[idx, idx] * x[idx, k]) / A[idx, idx]))
+            for idx_node in free:
+                x[idx_node, k] = code(to6((B[idx_node] - A[idx_node] @ x[:, k] + A[idx_node, idx_node] * x[idx_node, k]) / A[idx_node, idx_node]))
             if (old == x[:, k]).all():
                 break
     return to6(x).astype(np.uint8)

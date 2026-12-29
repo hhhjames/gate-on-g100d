@@ -34,12 +34,13 @@ import card  # noqa: E402
 import luts  # noqa: E402
 from card import Stop  # noqa: E402
 
-VERSION = '1.1'
+VERSION = '1.4'
 APP_LINK = ''                                        # where the app GATE can be had; without an address the window shows no button for it
 WEB = {'/': ('index.html', 'text/html; charset=utf-8'), '/app.js': ('app.js', 'text/javascript; charset=utf-8'), '/app.css': ('app.css', 'text/css; charset=utf-8'),
        '/gate_ui.otf': ('gate_ui.otf', 'font/otf'), '/gate_ui_medium.otf': ('gate_ui_medium.otf', 'font/otf'), '/screen.jpg': ('screen.jpg', 'image/jpeg'), '/screen_en.jpg': ('screen_en.jpg', 'image/jpeg'),
        '/icon.png': ('icon.png', 'image/png'), '/poster.jpg': ('poster.jpg', 'image/jpeg')}
 FILMS = HERE / 'films' / 'gate-films.zip'            # the 29 films of the app
+WORLD = HERE / 'films' / 'world-luts.zip'            # the 65 G100D-calibrated global master LUTs with retro box covers
 
 
 def data_folder():
@@ -70,8 +71,8 @@ def remember(**new):
 
 
 def firmware():
-    """The folder with G100DLDR.BIN and NOVALUTS.BIN: in a release firmware/, in the source tree what was built last, or dist/gate-0.6."""
-    for d in (HERE / 'firmware', TOP / 'port' / 'developer' / 's9_bridge' / 'arm' / 'standard', TOP / 'dist' / 'gate-0.6'):
+    """The folder with G100DLDR.BIN and NOVALUTS.BIN: in a release firmware/, in the source tree what was built last, or dist/gate-0.9."""
+    for d in (HERE / 'firmware', TOP / 'port' / 'developer' / 's9_bridge' / 'arm' / 'standard', TOP / 'dist' / 'gate-0.9', TOP / 'dist' / 'gate-0.8', TOP / 'dist' / 'gate-0.7', TOP / 'dist' / 'gate-0.6'):
         if card.version_of(d / card.LOADER):
             return d
     raise Stop('工具箱里没有固件。请重新下载完整的发布包。', 'The toolbox has no firmware in it. Please download the whole release again.')
@@ -215,25 +216,39 @@ def shelf():
 
 
 _films = None
+_world = None
+
+
+def _zip_shas(path):
+    import hashlib
+    if not path.is_file():
+        return set()
+    with luts.Archive(path) as z:
+        return {hashlib.sha256(z.read(n, luts.ONE)).hexdigest() for n in z.luts()}
 
 
 def films_left():
     """Is there a film of the app that is not among the LUTs yet?"""
     global _films
     if _films is None:
-        import hashlib
-        _films = set()
-        if FILMS.is_file():
-            with luts.Archive(FILMS) as z:
-                _films = {hashlib.sha256(z.read(n, luts.ONE)).hexdigest() for n in z.luts()}
+        _films = _zip_shas(FILMS)
     return bool(_films - {shelf().sha(p) for p in shelf().paths()})
+
+
+def world_left():
+    """Is there a LUT from the 42 curated global collection not among the LUTs yet?"""
+    global _world
+    if _world is None:
+        _world = _zip_shas(WORLD)
+    return bool(_world - {shelf().sha(p) for p in shelf().paths()})
 
 
 def lut_list():
     made = DATA / 'MYLUTS.BIN'
-    newest = max((p.stat().st_mtime for p in shelf().paths()), default=0)
+    newest = max(max((p.stat().st_mtime for p in shelf().paths()), default=0), shelf().newest_box())
     r = shelf().list()
-    return {**r, 'packed': luts.packed(made), 'stale': r['count'] > 0 and (not made.is_file() or made.stat().st_mtime < newest), 'most': luts.MOST, 'mostGroups': luts.GROUPS, 'films': films_left()}
+    return {**r, 'packed': luts.packed(made), 'stale': r['count'] > 0 and (not made.is_file() or made.stat().st_mtime < newest),
+            'most': luts.MOST, 'mostGroups': luts.GROUPS, 'films': films_left(), 'world': world_left()}
 
 
 def make_luts(job, out, only=None):
@@ -250,7 +265,7 @@ def make_luts(job, out, only=None):
     out.unlink(missing_ok=True)
     (out.parent / 'only.txt').write_text(''.join(f'{x}\t{kind}\n' for x, kind in todo), 'utf8')
     env = {**os.environ, 'PYTHONIOENCODING': 'utf8', 'PYTHONUTF8': '1'}
-    p = subprocess.Popen([console_python(), '-B', '-X', 'utf8', str(TOP / 'tools' / 'make_luts.py'), str(root), '-o', str(out), '--no-hi17', '--cache', str(DATA / 'cache'), '--only', str(out.parent / 'only.txt')],
+    p = subprocess.Popen([console_python(), '-B', '-X', 'utf8', str(TOP / 'tools' / 'make_luts.py'), str(root), '-o', str(out), '--no-hi17', '--cache', str(DATA / 'cache'), '--boxes', str(DATA / 'boxes'), '--only', str(out.parent / 'only.txt')],
                          stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, encoding='utf8', errors='replace', env=env, creationflags=getattr(subprocess, 'CREATE_NO_WINDOW', 0))
     done, last = 0, ''
     for line in p.stdout:
@@ -510,14 +525,28 @@ def lut_add(q, body):
     return {**lut_list(), 'added': 1, 'there': 0}
 
 
-def lut_films(_, __):
-    if not FILMS.is_file():
-        raise Stop('工具箱里没有片门胶片包。', 'The film pack of GATE is not in this toolbox.')
-    for p in (FILMS.parent / 'tables').glob('*.tab'):    # worked out beforehand: nobody has to wait for them
+def _install_bundled_pack(pack_zip, zh_missing, en_missing):
+    if not pack_zip.is_file():
+        raise Stop(zh_missing, en_missing)
+    (DATA / 'cache').mkdir(parents=True, exist_ok=True)
+    for p in (pack_zip.parent / 'tables').glob('*.tab'):    # worked out beforehand: nobody has to wait for them
         if not (DATA / 'cache' / p.name).is_file():
             shutil.copyfile(p, DATA / 'cache' / p.name)
-    added, there = shelf().add_zip(FILMS)
+    added, there = shelf().add_zip(pack_zip)
     return {**lut_list(), 'added': added, 'there': there}
+
+
+def lut_films(_, __):
+    return _install_bundled_pack(FILMS, '工具箱里没有片门胶片包。', 'The film pack of GATE is not in this toolbox.')
+
+
+def lut_world(_, __):
+    return _install_bundled_pack(WORLD, '工具箱里没有世界精选 LUT 包。', 'The curated global LUT pack is not in this toolbox.')
+
+
+def lut_box_set(q, body):
+    has = shelf().set_box(q.get('file', ''), body)
+    return {**lut_list(), 'hasBox': has}
 
 
 def lut_remove(q, _):
@@ -563,6 +592,7 @@ API = {
     ('GET', 'sounds'): sound_list, ('POST', 'sounds/add'): sound_add, ('POST', 'sounds/try'): sound_try, ('GET', 'sounds/wav'): sound_wav,
     ('POST', 'sounds/change'): sound_change, ('POST', 'sounds/back'): sound_back, ('POST', 'sounds/more'): sound_more,
     ('GET', 'luts'): lambda q, b: lut_list(), ('POST', 'luts/add'): lut_add, ('POST', 'luts/remove'): lut_remove, ('POST', 'luts/films'): lut_films,
+    ('POST', 'luts/world'): lut_world, ('POST', 'luts/box'): lut_box_set,
     ('POST', 'luts/pack'): lambda q, b: Job.start('luts', pack_luts, ROOT(q) if q.get('root') else None),
     ('GET', 'packs'): lambda q, b: {'items': packs().list(firmware() / card.LOADER)}, ('GET', 'packs/view'): lambda q, b: pack_view(q.get('file')),
     ('POST', 'packs/open'): lambda q, b: pack_view(packs().open(b)), ('GET', 'packs/sound'): pack_sound, ('POST', 'packs/take'): pack_take, ('POST', 'packs/remove'): pack_remove,
@@ -584,7 +614,7 @@ class Handler(BaseHTTPRequestHandler):
     def send(self, code, body, kind='application/json; charset=utf-8'):
         self.send_response(code)
         for k, v in (('Content-Type', kind), ('Content-Length', str(len(body))), ('Cache-Control', 'no-store'), ('X-Content-Type-Options', 'nosniff'), ('Referrer-Policy', 'no-referrer'),
-                     ('Content-Security-Policy', "default-src 'self'; style-src 'self' 'unsafe-inline'; media-src blob:; img-src 'self' data:; connect-src 'self'; frame-ancestors 'none'")):
+                     ('Content-Security-Policy', "default-src 'self'; style-src 'self' 'unsafe-inline'; media-src blob:; img-src 'self' data: blob:; connect-src 'self'; frame-ancestors 'none'")):
             self.send_header(k, v)
         self.end_headers()
         self.wfile.write(body)

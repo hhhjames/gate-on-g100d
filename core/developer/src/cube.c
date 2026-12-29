@@ -167,6 +167,11 @@ static void node_eval(const geo *g, int i, const i16 *lo, const i16 *hi, int cli
     int y  = (int)(((s64)o[0] * 19595 + (s64)o[1] * 38470 + (s64)o[2] * 7471) >> 16);
     int cb = (128 << 16) + (int)(((s64)(o[2] - y) * 36984) >> 16);       /* 1/1.772 */
     int cr = (128 << 16) + (int)(((s64)(o[0] - y) * 46745) >> 16);       /* 1/1.402 */
+    if ((i % 9) == 4 && ((i / 9) % 9) == 4) {                            /* neutral grey-axis anti-cast deadband (< 1.3 code -> pure neutral 32) */
+        int dcb = cb - (128 << 16), dcr = cr - (128 << 16);
+        if (dcb > -85197 && dcb < 85197) cb = 128 << 16;
+        if (dcr > -85197 && dcr < 85197) cr = 128 << 16;
+    }
     int t[3] = { y, cb, cr };
     for (int c = 0; c < 3; c++) {                                         /* 8-bit code -> 6 bits as in lutc.c: 4 v up to 224, then 31 codes over 7 steps */
         int q = t[c] >> 8, v = q <= 224 << 8 ? (q + 512) >> 10 : 56 + (((q - (224 << 8)) * 7 / 31 + 128) >> 8);
@@ -181,6 +186,8 @@ int cube_convert(const char *path, u8 *table, int clip, void *work, u32 work_len
     u8 *w = (u8 *)work; char *line = (char *)w; u8 *chunk = w + LINE_MAX; u8 *b0 = chunk + CHUNK;
     i16 *planes = (i16 *)(void *)(b0 + 732);       /* 256+2048+732 = 3036, 4-aligned */
     geo g; int ll = 0, rc = CUBE_OK, ri = 0, gi = 0, bi = 0, started = 0, ok;
+    int is_vlt = 0;
+    { int pl = 0; while (path[pl]) pl++; if (pl >= 4 && path[pl - 4] == '.' && upc((u8)path[pl - 3]) == 'V' && upc((u8)path[pl - 2]) == 'L' && upc((u8)path[pl - 1]) == 'T') is_vlt = 1; }
     u32 count = 0, total = 0, plane_vals = 0;
     if (title) title[0] = 0;
     if (work_len < CUBE_WORK_NEED(2)) return CUBE_E_WORK;
@@ -207,9 +214,18 @@ int cube_convert(const char *path, u8 *table, int clip, void *work, u32 work_len
             line[ll] = 0; ll = 0;
             const char *s = line; while (is_sp((u8)*s)) s++;
             if (!*s || *s == '#') continue;
-            if ((*s >= '0' && *s <= '9') || *s == '-' || *s == '+' || *s == '.') {          /* data line */
-                int v[3];
-                for (int c = 0; c < 3; c++) { v[c] = parse_num(&s, 14, &ok); if (!ok) break; }
+            if ((*s >= '0' && *s <= '9') || *s == '-' || *s == '+' || *s == '.') {          /* data line (.cube float OR Panasonic .vlt 12-bit 0..4095 int) */
+                int v[3], has_dot = 0;
+                for (const char *q = s; *q; q++) if (*q == '.' || *q == 'e' || *q == 'E') { has_dot = 1; break; }
+                int qbits = (is_vlt && !has_dot) ? 0 : 14;
+                for (int c = 0; c < 3; c++) {
+                    v[c] = parse_num(&s, qbits, &ok);
+                    if (!ok) break;
+                    if (qbits == 0) {
+                        int x = v[c] < 0 ? 0 : v[c] > 4095 ? 4095 : v[c];
+                        v[c] = (x * 4097 + 512) >> 10;                                     /* exact 0..4095 -> 0..16384 (Q14) */
+                    }
+                }
                 if (!ok) continue;                                     /* cube2gx3.py skips unparsable lines */
                 if (!started) {
                     if (!g.n) { rc = CUBE_E_NOSIZE; break; }
@@ -240,7 +256,7 @@ int cube_convert(const char *path, u8 *table, int clip, void *work, u32 work_len
                 continue;
             }
             if (started) continue;                                     /* keywords after the data: ignore */
-            if (kw_is(s, "LUT_3D_SIZE")) { s += 11; int n = parse_num(&s, 0, &ok); if (!ok || n < 2 || n > 65) rc = CUBE_E_SIZE; else g.n = n; }
+            if (kw_is(s, "LUT_3D_SIZE") || kw_is(s, "VLT_3D_SIZE")) { if (upc((u8)s[0]) == 'V') is_vlt = 1; s += 11; int n = parse_num(&s, 0, &ok); if (!ok || n < 2 || n > 65) rc = CUBE_E_SIZE; else g.n = n; }
             else if (kw_is(s, "LUT_1D_SIZE")) rc = CUBE_E_1D;
             else if (kw_is(s, "DOMAIN_MIN") || kw_is(s, "DOMAIN_MAX")) {
                 int *d = s[8] == 'I' || s[8] == 'i' ? g.dmin : g.dmax; s += 10; int t[3];
@@ -290,26 +306,37 @@ static int (* const fs_find_close)(int, int) = (int (*)(int, int))(0x2bac64u | 1
  * fs_is_dir("\LUTS"), root "\*.*" rc, root hits, names taken, attempt used, calls, skipped}; cube_ent0 = first raw entry.
  * The callback only copies names (no file call: the directory semaphore is held during the scan). */
 volatile int cube_dbg[16]; u8 cube_ent0[FS_ENT_SIZE];
-static char (*cb_names)[CUBE_NAME_LEN]; static int cb_max, cb_n, cb_hits, cb_filter, cb_first;
+static char (*cb_names)[CUBE_NAME_LEN]; static int cb_max, cb_n, cb_hits, cb_filter, cb_first, cb_root;
 static int is_cub(const char *n)
 {
     int j = 0; while (j < 12 && n[j]) j++;
-    return j >= 5 && n[j - 4] == '.' && (n[j - 3] | 0x20) == 'c' && (n[j - 2] | 0x20) == 'u' && (n[j - 1] | 0x20) == 'b';
+    if (j < 5 || n[j - 4] != '.') return 0;
+    int a = n[j - 3] | 0x20, b = n[j - 2] | 0x20, c = n[j - 1] | 0x20;
+    return (a == 'c' && b == 'u' && c == 'b') || (a == 'v' && b == 'l' && c == 't');
 }
-static int take(const u8 *e, char names[][CUBE_NAME_LEN], int *n, int max, int filter)
+static int same_ci(const char *a, const char *b)
+{
+    if (*a == '\\') a++;
+    if (*b == '\\') b++;
+    while (*a && *b) { if (upc((u8)*a) != upc((u8)*b)) return 0; a++; b++; }
+    return *a == *b;
+}
+static int take(const u8 *e, char names[][CUBE_NAME_LEN], int *n, int max, int filter, int in_root)
 {
     u32 attr = (u32)e[0x58] | (u32)e[0x59] << 8;
     if (attr & 0x18) { cube_dbg[15]++; return 0; }        /* directory / volume label */
     char t[13]; int j = 0; while (j < 12 && e[j]) { t[j] = (char)e[j]; j++; } t[j] = 0;
     if (!j || (filter && !is_cub(t)) || *n >= max) { cube_dbg[15]++; return 0; }
-    for (int k = 0; k <= j; k++) names[*n][k] = t[k];
+    for (int i = 0; i < *n; i++) if (same_ci(names[i], t)) return 0;
+    int o = 0; if (in_root) names[*n][o++] = '\\';
+    for (int k = 0; k <= j; k++) names[*n][o + k] = t[k];
     (*n)++; return 1;
 }
 static int find_cb(const u8 *e, u32 *ctx)
 {
     (void)ctx; cb_hits++;
     if (!cb_first) { cb_first = 1; for (u32 k = 0; k < FS_ENT_SIZE; k++) cube_ent0[k] = e[k]; }
-    take(e, cb_names, &cb_n, cb_max, cb_filter);
+    take(e, cb_names, &cb_n, cb_max, cb_filter, cb_root);
     return 1;                                              /* continue */
 }
 static int one_find(void *vol, const char *pat, void *work, int max, int cbmode, int *hits)
@@ -322,9 +349,25 @@ static int one_find(void *vol, const char *pat, void *work, int max, int cbmode,
     *hits = cbmode ? cb_hits : found;
     return rc;
 }
+static void scan_dir(void *vol, const char *pat_all, char names[][CUBE_NAME_LEN], int *n, int max, void *work, int in_root)
+{
+    int before = *n;
+    for (int cbm = 1; cbm >= 0 && *n == before; cbm--) {
+        int hits = 0;
+        cb_names = names; cb_max = max; cb_n = *n; cb_hits = 0; cb_filter = 1; cb_first = 0; cb_root = in_root;
+        int rc = one_find(vol, pat_all, work, max, cbm, &hits);
+        if (in_root) { cube_dbg[10] = rc; cube_dbg[11] = hits; }
+        else if (cbm) { cube_dbg[2] = rc; cube_dbg[6] = hits; }
+        else { cube_dbg[4] = rc; cube_dbg[8] = hits; }
+        if (cbm) *n = cb_n;
+        else if (rc == 0) {
+            if (hits > max) hits = max;
+            for (int i = 0; i < hits && *n < max; i++) take((const u8 *)work + (u32)i * FS_ENT_SIZE, names, n, max, 1, in_root);
+        }
+    }
+}
 int cube_list(char names[][CUBE_NAME_LEN], int max, void *work, u32 work_len)
 {
-    static const char *const PAT[4] = { "\\LUTS\\*.CUB", "\\LUTS\\*.*", "\\LUTS\\*.CUB", "\\LUTS\\*.*" };
     void *vol = 0; int n = 0;
     cube_dbg[14]++; cube_dbg[13] = 0;
     if ((u32)max > work_len / FS_ENT_SIZE) max = (int)(work_len / FS_ENT_SIZE);
@@ -335,34 +378,26 @@ int cube_list(char names[][CUBE_NAME_LEN], int max, void *work, u32 work_len)
 #ifndef CUBE_HOST
     cube_dbg[9] = ((int (*)(const char *))(0x2da914u | 1))("\\LUTS");   /* fs_is_dir */
 #endif
-    for (int at = 0; at < 4 && n == 0; at++) {
-        int cbm = at < 2, filt = (at & 1), hits = 0;
-        cb_names = names; cb_max = max; cb_n = 0; cb_hits = 0; cb_filter = filt; cb_first = 0;
-        int rc = one_find(vol, PAT[at], work, max, cbm, &hits);
-        cube_dbg[1 + at] = rc; cube_dbg[5 + at] = hits;
-        if (cbm) n = cb_n;
-        else if (rc == 0) {
-            if (hits > max) hits = max;
-            if (hits > 0) for (u32 k = 0; k < FS_ENT_SIZE; k++) cube_ent0[k] = ((const u8 *)work)[k];
-            for (int i = 0; i < hits; i++) take((const u8 *)work + (u32)i * FS_ENT_SIZE, names, &n, max, filt);
-        }
-        if (n) cube_dbg[13] = at + 1;
-    }
-    if (!n) { int hits = 0; cb_names = names; cb_max = 0; cb_n = 0; cb_hits = 0; cb_filter = 1; cb_first = 1;   /* diagnostic only: does the root list at all? */
-        cube_dbg[10] = one_find(vol, "\\*.*", work, max, 1, &hits); cube_dbg[11] = hits; }
+    /* 1. Direct SD root drop: A:\*.CUB and A:\*.VLT (8.3 names, zero repack needed!) */
+    scan_dir(vol, "\\*.*", names, &n, max, work, 1);
+    /* 2. Classic \LUTS\ folder: A:\LUTS\*.CUB and A:\LUTS\*.VLT */
+    if (n < max) scan_dir(vol, "\\LUTS\\*.*", names, &n, max, work, 0);
+    if (n) cube_dbg[13] = 1;
     cube_dbg[12] = n;
     return n;
 }
 
 void cube_path(char *dst, const char *name)
 {
-    const char *d = CUBE_DIR; while (*d) *dst++ = *d++;
-    for (int j = 0; j < 12 && name[j]; j++) *dst++ = name[j];
+    const char *d = (name[0] == '\\') ? "a:" : CUBE_DIR;
+    while (*d) *dst++ = *d++;
+    for (int j = 0; j < CUBE_NAME_LEN - 1 && name[j]; j++) *dst++ = name[j];
     *dst = 0;
 }
 
 void cube_display_name(char *dst, const char *name)
 {
+    if (*name == '\\') name++;
     int j = 0; while (j < 8 && name[j] && name[j] != '.') { dst[j] = name[j]; j++; }
     dst[j] = 0;
 }

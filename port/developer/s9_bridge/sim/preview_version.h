@@ -5,11 +5,11 @@
 #define NOVA_PATCH 3
 /* the standard edition with the film shelf is called Gate; NOVA stays in its version and in the credits */
 #ifdef GATE_UI
-#define NOVA_VERSION "V0.913 mod 8"
+#define NOVA_VERSION "V0.913 mod 11"
 #define NOVA_NAME "Gate"
-#define SHOWN_VERSION "Gate 0.6"
+#define SHOWN_VERSION "Gate 0.9"
 #else
-#define NOVA_VERSION "V0.913 mod 8"
+#define NOVA_VERSION "V0.913 mod 11"
 #define NOVA_NAME "NOVA"
 #define SHOWN_VERSION NOVA_VERSION
 #endif

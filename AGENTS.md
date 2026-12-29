@@ -24,15 +24,15 @@
 ## 2. User Deployment Workflows
 
 ### Option 0 — Easiest for Windows Users (Recommended)
-Direct the user to download **`Gate-Toolbox-0.6-win64.zip`** from GitHub Releases, unpack completely, and launch `Gate Toolbox.exe`. It provides a full offline GUI (`127.0.0.1`) for:
+Direct the user to download **`Gate-Toolbox-0.9-win64.zip`** (and optionally **`Gate0.9-世界大师精选65款完整包.zip`**) from GitHub Releases, unpack completely, and launch `Gate Toolbox.exe`. It provides a full offline GUI (`127.0.0.1`) for:
 - Daily SD updates & rollback (`BACKUP_LDR`)
 - Guided RAM & Flash first-time setup
 - Shutter sound management & waveform trimming (`SHUTTER.SND`)
-- LUT packing & bundled 29 GATE films (`MYLUTS.BIN`)
-- Shareable Custom Firmware Packages (`.zip`)
+- LUT packing, custom `48×64` retro film-box cover upload (`GBOX`), bundled **65 G100D-calibrated master LUTs** + **29 GATE films** (`MYLUTS.BIN`)
+- Shareable Custom Firmware Packages (`.zip`, dual-compatible with mobile **「片门 GATE」**)
 - Diagnostics viewer (`PROBE.TXT`)
 
-If running the toolbox from a cloned source tree (no ARM GCC required — it automatically falls back to `dist/gate-0.6/G100DLDR.BIN`):
+If running the toolbox from a cloned source tree (no ARM GCC required — it automatically falls back to `dist/gate-0.9/G100DLDR.BIN`):
 ```powershell
 python -m pip install -r toolbox/requirements.txt
 python -B toolbox/gate_toolbox.py
@@ -50,9 +50,9 @@ python -B toolbox/gate_toolbox.py
    ```
 2. **Stage SD card root** (replace `E:\` with verified camera SD drive containing `DCIM\`):
    ```powershell
-   Copy-Item dist\gate-0.6\G100DLDR.BIN, dist\gate-0.6\SHUTTER.SND, port\dist\firmware-v0.913\NOVALUTS.BIN E:\
+   Copy-Item dist\gate-0.9\G100DLDR.BIN, dist\gate-0.9\MYLUTS.BIN, dist\gate-0.9\SHUTTER.SND, port\dist\firmware-v0.913\NOVALUTS.BIN E:\
    ```
-   *(Verify filenames are strict 8.3 uppercase; optionally create an empty `E:\PROBE.REQ` for first-boot telemetry.)*
+   *(Verify filenames are strict 8.3 uppercase; `dist\gate-0.9\MYLUTS.BIN` includes all 65 G100D-calibrated master LUTs with retro film-box covers. Users can also drop 8.3 `.CUB` or Panasonic `.VLT` LUTs straight into SD root or `\LUTS\` for automatic in-camera loading.)*
 3. **Run 4 resumable USB rounds (62 halfwords total):**
    - Instruct user: Insert SD card → Switch `OFF` → Plug USB → Hold `Fn4 + WB + DISP` + Switch `ON` → Wait **90 seconds**.
    - Execute:
@@ -96,10 +96,10 @@ python -B toolbox/gate_toolbox.py
      ```
    - Verify `E:\` root contains **ONLY** `G100DV15.bin` (`8d80a2ac...`).
    - User inserts SD card → **normal power ON** (NO service mode needed!) → press **`▶ PLAYBACK`** → confirm **`Ver 1.52`** → wait for automatic reboot (~3 min, do not touch camera).
-5. **Deploy Gate 0.6 & Clean Up Updater:**
+5. **Deploy Gate 0.9 & Clean Up Updater:**
    ```powershell
    Remove-Item E:\G100DV15.bin
-   Copy-Item dist\gate-0.6\G100DLDR.BIN, dist\gate-0.6\SHUTTER.SND, port\dist\firmware-v0.913\NOVALUTS.BIN E:\
+   Copy-Item dist\gate-0.9\G100DLDR.BIN, dist\gate-0.9\MYLUTS.BIN, dist\gate-0.9\SHUTTER.SND, port\dist\firmware-v0.913\NOVALUTS.BIN E:\
    ```
    - Verify persistence: user pulls battery for 5 seconds, reinserts battery, powers ON → LCD shows `Gate 已就绪` / `Gate ready`.
 6. **Temporary Stock Boot / Full `1.53` Restore:**
@@ -121,10 +121,16 @@ Create an empty 0-byte file `PROBE.REQ` in SD root (strict 8.3; **never** `NOVA_
 
 ## 4. LUTs, Shutter Sounds & Packaging CLI
 
-- **Compile custom LUTs to `MYLUTS.BIN`** (always pass `--no-hi17` — 17³ software LUTs are intentionally disabled in Gate 0.6 due to 15 s shot latency):
+- **Compile custom LUTs to `MYLUTS.BIN`** (always pass `--no-hi17` — 17³ software LUTs are intentionally disabled in Gate due to 15 s shot latency; `tools/lut_fit.py` uses the G100D anti-banding 3D curvature solver automatically):
   ```powershell
   python -B tools/make_luts.py <lut_folder> -o MYLUTS.BIN --no-hi17
   ```
+- **Regenerate the bundled 65-LUT calibrated pack & precomputed tables (if `lut_fit.py` or recipes change):**
+  ```powershell
+  python -B tools/gen_world_luts.py
+  python -B toolbox/films/make_tables.py
+  ```
+- **Direct SD-Root LUTs (No PC Repack Needed):** Users can copy 8.3 `.CUB` or Panasonic 12-bit `.VLT` files directly into SD root (or `\LUTS\`); the camera auto-converts them in the background with grey-axis neutral deadband anti-cast protection.
 - **Compile custom shutter recordings to `SHUTTER.SND`** (max 8 sounds, 48 kHz mono, ≤ 211 ms, small-speaker EQ enabled by default):
   ```powershell
   python -B tools/make_sound.py <wav_folder> -o SHUTTER.SND
@@ -143,13 +149,13 @@ If asked to modify code in this repo:
 1. **Never re-hook `0x04DBD87E` (`orig_submit` / halation)** and **never re-enable 17³ software still LUTs** on G100D (real-hardware verified to cause shutdown `LUMIX` freeze and ≥ 15 s shot stall).
 2. **Keep short-press `DISP` 100% stock** (`gate_view.inc` stays disabled; live-view masking flickers with O.I.S. lenses).
 3. **Gate all non-menu background work & SD I/O on `gd_card_ok()`** (`*(volatile u32 *)0x06A41D8C == 1`).
-4. **Chinese UI font regeneration:** Any edit to Chinese strings in `port/developer/s9_bridge/sim/gate_*.c/.inc` MUST be checked against `design/ui2/fonts.json` and followed by:
+4. **Chinese UI font regeneration:** Any edit to Chinese strings in `port/developer/s9_bridge/sim/gate_*.c/.inc` or `gate_words.txt` MUST be followed by:
    ```powershell
    python -B port/developer/s9_bridge/gate_font.py
    ```
-   Non-displayed UTF-8 matching literals in scanned C files must use `\x..` escapes so `gate_font.py` does not attempt to look up undisplayed glyphs.
+   (`gate_font.py` pulls full Glow Sans SC Medium outlines from `toolbox/web/gate_ui_medium.otf`, falling back to `design/ui2/fonts.json`.) Non-displayed UTF-8 matching literals in scanned C files must use `\x..` escapes so `gate_font.py` does not attempt to look up undisplayed glyphs.
 5. **Keep `port/dist/firmware-v0.913/` and `port/installer/flash_manifest.json` untouched** so `test_installer.py` stays 17/17 PASS.
 6. **Mandatory verification before shipping any change:**
-   - Firmware changes: `sh port/developer/build.sh standard` + `python -B port/developer/tests/run.py` (check longest tick stretch < 6.0 M instructions).
-   - Toolbox changes: `python -B toolbox/tests/test_toolbox.py` (30/30 PASS) + `node --check toolbox/web/app.js`.
+   - Firmware changes: `python -B port/developer/s9_bridge/arm.py standard` + `python -B port/developer/tests/run.py standard` (84/84 PASS, longest tick stretch < 6.0 M instructions).
+   - Toolbox changes: `python -B toolbox/tests/test_toolbox.py` (31/31 PASS) + `node --check toolbox/web/app.js`.
    - Installer changes: `python -B port/installer/tests/test_installer.py` (17/17 PASS).

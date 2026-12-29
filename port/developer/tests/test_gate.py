@@ -155,22 +155,64 @@ def test_a_redraw_from_nothing_shows_the_same(target):
 
 
 def test_every_line_has_its_can(target):
-    """Seven lines: a canister of its own height, the mark and the large name only where the choice is; the hero is the film that is loaded."""
+    """Seven lines: a flat film-box front emblem per row, the mark only where the choice is; the solo hero canister with 35mm leader stands free at bottom-right."""
     cam = opened(target)
     to_films(cam)
     cam.run(700)
     for i in range(3):
         a = layer(cam).astype(int)
         for k in range(7):
-            can = a[80 + 62 * k:142 + 62 * k, 30:70] == 255
-            rows, columns = np.flatnonzero(can.any(1)), np.flatnonzero(can.any(0))
-            assert 44 <= len(rows) <= 56 and 22 <= len(columns) <= 34, (i, k, len(rows), len(columns))
+            box = a[84 + 62 * k:138 + 62 * k, 28:72] == 255
+            rows, columns = np.flatnonzero(box.any(1)), np.flatnonzero(box.any(0))
+            assert len(rows) == 54 and len(columns) == 44, (i, k, len(rows), len(columns))
             assert (a[80 + 62 * k + 31, 22:26] == 255).all() == (k == i), (i, k)
-        hero = a[384:552, 832:928] == 255
-        left, right = hero[60:140].argmax(1), hero[60:140, ::-1].argmax(1)
-        assert np.ptp(left) <= 1 and np.ptp(right) <= 1 and abs(int(left[0]) - int(right[0])) <= 2, 'the hero stands free'
+        # Solo hero canister cylinder centered at x=842 (796+46), plus protruding film leader extending rightwards to ~930
+        cyl = a[410:530, 800:884] == 255
+        left, right = cyl[20:100].argmax(1), cyl[20:100, ::-1].argmax(1)
+        assert np.ptp(left) <= 1 and (a[450:500, 888:922] == 255).any(), 'hero canister and protruding 35mm film leader stand free'
+        # Area to the left of the solo canister (where no 3D box lives) stays clear of opaque objects
+        assert not (a[410:530, 700:785] == 255).any(), 'no 3D box beside hero canister'
         cam.dial(1)
         cam.run(700)
+
+
+def test_custom_box_cover_art(target):
+    """A MYLUTS.BIN with an optional GBOX cover paints the custom retro box print in the LEFT LUT list and redraws bit-identically."""
+    import struct
+    import sys
+    from pathlib import Path
+    sys.path.insert(0, str(Path(__file__).resolve().parents[3] / 'tools'))
+    import lut_box
+    base = my_pack()
+    n = struct.unpack_from('<H', base, 6)[0]
+    tail = len(base) - 8 * n - 8
+    assert base[-8:-4] == b'GTON'
+    img = np.zeros((64, 48, 3), np.uint8)
+    img[:32, :, :] = (230, 40, 180)
+    img[32:, :, :] = (240, 210, 40)
+    rec = lut_box.encode_rgb(img, vintage=False)
+    with_box = base[:tail] + lut_box.pack_block([rec] + [None] * (n - 1)) + base[tail:]
+
+    def capture(pack_bytes):
+        cam = opened(target, **{'A:\\MYLUTS.BIN': pack_bytes})
+        step(cam, RIGHT)
+        cam.run(900)
+        raw = cam.raw(0xA000000, 640 * 4096)
+        cam.set('g_hash_valid', 0)
+        cam.set('g_ui_dirty', 1)
+        cam.run(900)
+        assert raw == cam.raw(0xA000000, 640 * 4096), 'custom GBOX cover redraws bit-identically'
+        px = np.frombuffer(raw, np.uint32).reshape(640, 1024)
+        # First row in left list: flat 40x52 film-box front at y=85..137, x=30..70
+        return px[86:136, 31:69].copy()
+
+    plain, custom = capture(base), capture(with_box)
+    assert not np.array_equal(plain, custom), 'custom GBOX cover must replace procedural box front in left list'
+    # Top half of custom left-list box must have strong red/blue (magenta) compared to green
+    r = ((custom[:20, :] >> 24) & 255).mean()
+    g = ((custom[:20, :] >> 16) & 255).mean()
+    b = ((custom[:20, :] >> 8) & 255).mean()
+    assert r > 170 and b > 120 and g < 90, (r, g, b)
 
 
 def test_the_shade_has_no_seams(target):
@@ -675,7 +717,7 @@ def menu(cam, page=0, row=0):
 def test_every_row_of_the_menu_can_be_read_and_changed(target):
     cam = opened(target)
     all_rows = pages(cam)
-    assert [len(p) for p in all_rows] == [6, 6, 4, 4, 8] and all_rows[3][0][0] == '胶片名'
+    assert [len(p) for p in all_rows] == [6, 6, 4, 5, 8] and all_rows[3][0][0] == '胶片名' and all_rows[3][4][0] == '主题皮肤'
     for t, rows in enumerate(all_rows):
         for r, (label, addr, lo, hi, step, act) in enumerate(rows):
             if not addr or label in ('语言', '框外压暗', '快门声'):
@@ -715,7 +757,8 @@ def test_the_menu_redrawn_from_nothing_is_the_same(target):
         cam.run(400)
         assert steps == cam.raw(0xA000000, 640 * 4096), what
         a = layer(cam)
-        assert not a[:, 770:].any() and a[:, :640].min() >= 200, 'dark on the left, the picture free on the right'
+        assert not a[106:315, 610:926].any(), '3:2 live-view cutout must stay 100% unobstructed'
+        assert a[:, :580].min() >= 230, 'full-screen studio left panel stays solid'
 
     for page in range(5):
         menu(cam, page, 0)
@@ -843,7 +886,7 @@ def test_holding_disp_in_the_menu_shows_the_picture(target):
     assert not layer(cam).any()
     cam.packet(DISP, RELEASE)
     cam.run(300)
-    assert in_menu(cam) and layer(cam)[:, :640].min() >= 200
+    assert in_menu(cam) and layer(cam)[:, :580].min() >= 230 and not layer(cam)[106:315, 610:926].any()
 
 
 def test_everything_that_is_said_has_letters(target):
@@ -893,3 +936,147 @@ def test_a_click_never_waits_long(target):
     cam.run(200)
     assert 0 < worst[0] / 2.6 < 6e6, f'{worst[0] / 2.6e6:.1f} M instructions in one go'
     print(f'    longest stretch {worst[0] / 2.6e6:.1f} M instructions')
+
+
+# ---- Gate 0.8 upgrades: 5 theme skins, curated zero-filler shelves, direct SD root .CUB/.VLT, touch ergonomics ----
+
+def test_curated_shelves_zero_filler(target):
+    """Curated built-in films (43 icons) + non-duplicate pack LUT gems (7) eliminate all filler clones."""
+    cam = opened(target)
+    counts = {}
+    for g in range(cam.num('gal_ng')):
+        kind, gid, _, cnt = series(cam, g)
+        if kind == 0:
+            counts[('film', gid)] = cnt
+        elif kind == 1 and gid < 12:
+            counts[('pack', gid)] = cnt
+    # SH_COLOUR=1(12), SH_SLIDE=2(8), SH_BW=3(5), SH_CINE=4(8), SH_LUMIX=5(6), SH_CREATIVE=6(4)
+    assert counts[('film', 1)] == 12 and counts[('film', 2)] == 8 and counts[('film', 3)] == 5, counts
+    assert counts[('film', 4)] == 8 and counts[('film', 5)] == 6 and counts[('film', 6)] == 4, counts
+    # Curated pack LUT gems: Peel-apart(5)=2, Fuji X-Trans(8)=2, Boost recipes(10)=3; Group 2 duplicate negatives gone!
+    assert ('pack', 2) not in counts and counts[('pack', 5)] == 2 and counts[('pack', 8)] == 2 and counts[('pack', 10)] == 3, counts
+
+
+def test_seven_tactile_bag_themes_and_studio_menu(target):
+    """All 7 themes (Gate Lime + 6 tactile 片门 camera-bag themes) update live, keep 3:2 cutout clear, redraw bit-identically, and survive NOVA.CFG."""
+    cam = opened(target)
+    menu(cam, 3, 4)                                  # Display -> Theme skin (0..6)
+    menu_snaps, panel_snaps = [], []
+    for t in range(7):
+        assert cam.cfg('theme') == t
+        cam.run(600)
+        raw = cam.raw(0xA000000, 640 * 4096)
+        cam.set('g_hash_valid', 0)
+        cam.set('g_ui_dirty', 1)
+        cam.run(600)
+        assert raw == cam.raw(0xA000000, 640 * 4096), f'theme {t} studio menu redraw mismatch'
+        a = layer(cam)
+        assert not a[106:315, 610:926].any(), f'theme {t} obstructed 3:2 live-view cutout'
+        assert a[:, :580].min() >= 230, f'theme {t} left studio panel alpha dropped'
+        menu_snaps.append(raw)
+        # Also verify Film Picker redraws bit-identically & keeps live right half clear on every theme!
+        cam.tap(DISP)
+        cam.run(600)
+        praw = cam.raw(0xA000000, 640 * 4096)
+        cam.set('g_hash_valid', 0)
+        cam.set('g_ui_dirty', 1)
+        cam.run(600)
+        assert praw == cam.raw(0xA000000, 640 * 4096), f'theme {t} film picker redraw mismatch'
+        assert not layer(cam)[104:380, 500:].any(), f'theme {t} film picker obstructed live right half'
+        panel_snaps.append(praw)
+        cam.tap(DISP)
+        cam.run(200)
+        if t < 6:
+            cam.tap(RIGHT)
+    # Every theme produces a distinct visual Studio Menu & Film Picker
+    assert len({bytes(s[:8192]) for s in menu_snaps}) == 7
+    assert len({bytes(s[560 * 4096:572 * 4096]) for s in panel_snaps}) == 7
+    # Verify persistence through NOVA.CFG (theme=4 首饰盒 Jewelry Box)
+    cam.tap(LEFT)
+    cam.tap(LEFT)
+    assert cam.cfg('theme') == 4
+    cam.tap(PLAY)
+    cam.run(6000)
+    assert cam.config()['theme'] == '4'
+    again = Camera(target, {**DISK, 'A:\\NOVA.CFG': cam.files['A:\\NOVA.CFG']}).boot(1500)
+    assert again.cfg('theme') == 4
+
+
+def test_direct_sd_root_cub_and_vlt_auto_read(target):
+    """Dropping 8.3 .CUB and Panasonic 12-bit integer .VLT files directly in SD card root auto-loads without repacking."""
+    # Build a minimal 2x2x2 float .CUB (warm tint) and a 2x2x2 12-bit integer Panasonic .VLT (cool tint)
+    cub = ['TITLE "Root Warm Cube"', 'LUT_3D_SIZE 2']
+    vlt = ['# Panasonic VLT test', 'VLT_3D_SIZE 2']
+    for b in (0, 1):
+        for g in (0, 1):
+            for r in (0, 1):
+                cub.append(f'{min(1.0, r * 0.9 + 0.1):.4f} {g * 0.85:.4f} {b * 0.75:.4f}')
+                vlt.append(f'{int(r * 3200)} {int(g * 3600)} {min(4095, int(b * 3600 + 495))}')
+    extra = {
+        'A:\\ROOTWARM.CUB': ('\n'.join(cub) + '\n').encode('ascii'),
+        'A:\\PANACOOL.VLT': ('\n'.join(vlt) + '\n').encode('ascii'),
+    }
+    cam = Camera(target, {**DISK, **extra}).boot(2500)
+    assert cam.num('n_cubes') == 2, f'expected 2 direct root LUTs, got {cam.num("n_cubes")}'
+    first_c = cam.num('first_cube')
+    # Wait for background cube_cache_step() to convert both files (2 steps)
+    cam.run(3000)
+    rcs = [int.from_bytes(cam.raw('cube_rc', 4, 4 * i), 'little', signed=True) for i in range(2)]
+    assert rcs == [0, 0], f'cube_convert failed: {rcs}'
+    names = {cam.string(cam.sym['lut_name'] + 20 * (first_c + i)) for i in range(2)}
+    assert 'Root Warm Cube' in names and 'PANACOOL' in names, names
+    # Load both LUTs live and verify distinct non-identity colour tables are applied
+    cam.choose_lut(first_c + 1)
+    t1 = cam.raw('phase_b', 64)
+    cam.choose_lut(first_c + 2)
+    t2 = cam.raw('phase_b', 64)
+    assert t1 != t2, 'direct root .CUB and .VLT must produce distinct live tables'
+
+
+def test_hero_tap_ab_and_pin_badge_touch(target):
+    """Tapping bottom-right hero canister toggles A/B original; tapping pin badge on selected row pins to My Case."""
+    cam = opened(target)
+    tap = lambda x, y: (cam.press(x * 3 // 4, y * 3 // 4), cam.run(400))
+    step(cam, RIGHT)                                 # first user LUT series
+    lut = loaded(cam)
+    assert lut >= LUT
+    # Tap pin badge zone (x=340) on selected row 0 -> adds LUT into My Case without closing panel!
+    tap(340, 80 + 31)
+    assert is_open(cam) and len(case(cam)) == 6
+    # Tap bottom-right Hero Canister -> toggles instant A/B original, tap again returns to LUT!
+    tap(840, 480)
+    assert is_open(cam) and loaded(cam) == 0
+    tap(840, 480)
+    assert is_open(cam) and loaded(cam) == lut
+
+
+def test_gate09_xpan_guide_and_65_world_luts(target):
+    """Gate 0.9: 65:24 Hasselblad XPan frame guide + full 65-LUT calibrated pack loads with zero missing CJK glyphs."""
+    import subprocess
+    import sys
+    import tempfile
+    import zipfile
+    from pathlib import Path
+    root = Path(__file__).resolve().parents[3]
+    world_zip = root / 'toolbox' / 'films' / 'world-luts.zip'
+    with tempfile.TemporaryDirectory() as td:
+        zdir = Path(td) / 'luts'
+        zipfile.ZipFile(world_zip).extractall(zdir)
+        out_bin = Path(td) / 'MYLUTS.BIN'
+        subprocess.run([sys.executable, '-B', str(root / 'tools' / 'make_luts.py'), str(zdir), '-o', str(out_bin),
+                        '--no-hi17', '--cache', str(root / 'toolbox' / 'films' / 'tables')], check=True, stdout=subprocess.DEVNULL)
+        pack65 = out_bin.read_bytes()
+    cam = opened(target, **{'A:\\MYLUTS.BIN': pack65})
+    assert cam.num('n_my') == 65 and cam.num('n_my_groups') == 10, (cam.num('n_my'), cam.num('n_my_groups'))
+    # Walk all 10 world series tabs & check every series title and selected LUT uses Gate's vector font (zero missing CJK!)
+    texts(cam)
+    for _ in range(10):
+        step(cam, RIGHT)
+        cam.run(250)
+    assert not cam.asked, f'missing CJK glyphs in 65-LUT world pack: {cam.asked}'
+    # Select 65:24 XPan frame guide (index 9) -> auto-enables 80% outer dim and computes exact letterbox lines!
+    menu(cam, 1, 3)                                  # Shoot -> Frame guide
+    cam.cfg('guide_dim', 0)
+    for _ in range(9):
+        cam.tap(RIGHT)
+    assert cam.cfg('guides') == 9 and cam.cfg('guide_dim') == 4, (cam.cfg('guides'), cam.cfg('guide_dim'))

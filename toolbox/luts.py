@@ -3,6 +3,7 @@
 A film pack is a ZIP with LUT files and, at its top, gate-pack.json: the form of the app GATE (names, drawers, authors, licences).
 Any other ZIP goes by its folders. Everything that comes from a ZIP is treated as if a stranger had sent it.
 """
+import base64
 import hashlib
 import json
 import re
@@ -13,6 +14,9 @@ import zipfile
 import zlib
 from pathlib import Path, PurePosixPath
 
+import numpy as np
+
+import lut_box
 import lut_tone
 import make_luts
 from card import Stop
@@ -116,7 +120,9 @@ def in_camera(title, about):
 class Shelf:
     def __init__(self, folder, data):
         """folder: a function, the user may have chosen another one."""
-        self.folder, self.data, self.file, self.sums, self.looks, self.kinds, self.places = folder, data, data / 'films.json', {}, {}, {}, {}
+        self.folder, self.data, self.file, self.boxes = folder, data, data / 'films.json', data / 'boxes'
+        self.boxes.mkdir(parents=True, exist_ok=True)
+        self.sums, self.looks, self.kinds, self.places, self.box_cache = {}, {}, {}, {}, {}
         self.kept = make_luts.Kept(data / 'cache')
         try:
             self.films = json.loads(self.file.read_text('utf8'))
@@ -166,12 +172,48 @@ class Shelf:
             self.looks[sha] = colours(struct.unpack('<4H', lut_tone.record(t[0])))
         return self.looks[sha]
 
+    def box_file(self, p):
+        return self.boxes / f'{self.sha(p)}.box'
+
+    def box_uri(self, p):
+        bp = self.box_file(p)
+        if not bp.is_file() or bp.stat().st_size != lut_box.REC:
+            return ''
+        s = bp.stat()
+        key = (str(bp), s.st_mtime_ns)
+        if key not in self.box_cache:
+            try:
+                self.box_cache[key] = box_data_uri(bp.read_bytes())
+            except ValueError:
+                return ''
+        return self.box_cache[key]
+
+    def set_box(self, text, rgb_bytes):
+        """Encode 48x64 raw RGB bytes as a 16-color vintage GBOX cover, or clear when empty."""
+        p = self.path(text)
+        bp = self.box_file(p)
+        if not rgb_bytes:
+            bp.unlink(missing_ok=True)
+            return False
+        want = lut_box.W * lut_box.H * 3
+        if len(rgb_bytes) != want:
+            raise Stop('盒面图尺寸不对，请重新选一张图片。', 'The cover image size is invalid. Please choose another image.')
+        arr = np.frombuffer(rgb_bytes, np.uint8).reshape(lut_box.H, lut_box.W, 3)
+        rec = lut_box.encode_rgb(arr, vintage=True)
+        bp.parent.mkdir(parents=True, exist_ok=True)
+        bp.write_bytes(rec)
+        return True
+
+    def newest_box(self):
+        return max((p.stat().st_mtime for p in self.boxes.glob('*.box') if p.is_file()), default=0)
+
     def list(self):
         root, groups = self.folder(), {}
         for p in self.paths():
-            r, a = p.relative_to(root), self.about(p)
+            r, a, b = p.relative_to(root), self.about(p), self.box_uri(p)
             groups.setdefault(r.parts[0] if len(r.parts) > 1 else '', []).append(
-                {'file': r.as_posix(), 'name': re.sub(r'^\d+\s*[-_. ]\s*', '', p.stem), 'private': bool(a) and not a.get('shareable'), **({'unfit': True} if self.kind(p) == UNFIT else self.look(p))})
+                {'file': r.as_posix(), 'name': re.sub(r'^\d+\s*[-_. ]\s*', '', p.stem), 'private': bool(a) and not a.get('shareable'),
+                 **({'box': b} if b else {}), **({'unfit': True} if self.kind(p) == UNFIT else self.look(p))})
         return {'folder': str(root), 'groups': [{'name': k, 'luts': v} for k, v in groups.items()], 'count': sum(map(len, groups.values()))}
 
     def add(self, name, group, body):
@@ -200,6 +242,16 @@ class Shelf:
                 if f and pack:
                     kind = UNFIT if f['input'] in OTHER else KIND.get(f['input']) or make_luts.detect_kind(at, make_luts.tags_in(d), None)      # by its first name: it may get another one here
                     self.films[sha] = {**f, 'kind': kind, 'shareable': pack['shareable'], 'pack': pack['name']}
+                side = str(at.with_suffix('.box'))
+                if side in z.files and z.files[side].file_size == lut_box.REC:
+                    bp = self.boxes / f'{sha}.box'
+                    if not bp.is_file():
+                        raw_box = z.read(side, lut_box.REC)
+                        try:
+                            lut_box.decode_rgb(raw_box)
+                            bp.write_bytes(raw_box)
+                        except ValueError:
+                            pass
                 if sha in have:
                     there += 1
                     continue
@@ -251,9 +303,13 @@ def colours(x):
     return {'bands': ['#%02x%02x%02x' % ((c >> 11) * 255 // 31, (c >> 5 & 63) * 255 // 63, (c & 31) * 255 // 31) for c in x[:3]], 'code': x[3] & 255 if x[3] & 0x8000 else None}
 
 
+def box_data_uri(rec):
+    return 'data:image/png;base64,' + base64.b64encode(lut_box.to_png(rec, scale=1)).decode('ascii')
+
+
 def parse(d):
-    """MYLUTS.BIN -> [{name, group, bands, code}], with the colours that were measured. ValueError unless every part of it is
-    inside the file and every number in its range: this is what the camera is going to read."""
+    """MYLUTS.BIN -> [{name, group, bands, code, box?}], with measured colours and optional GBOX covers. ValueError unless
+    every part of it is inside the file and every number in its range: this is what the camera is going to read."""
     try:
         magic, version, n, g, _, start = struct.unpack_from('<4s4HI', d)
     except struct.error:
@@ -262,7 +318,11 @@ def parse(d):
         raise ValueError('head')
     tail = len(d) - 8 * n - 8
     toned = tail >= start and d[-8:] == b'GTON' + struct.pack('<I', n)
-    end, groups, out = tail if toned else len(d), [label(d[16 + 20 * i:36 + 20 * i]) for i in range(g)], []
+    end = tail if toned else len(d)
+    end, box_recs = lut_box.parse_block(d, end, n)
+    if end < start:
+        raise ValueError('box')
+    groups, out = [label(d[16 + 20 * i:36 + 20 * i]) for i in range(g)], []
     for i in range(n):
         at = 16 + 20 * g + 32 * i
         group, flags, tab, hi = struct.unpack_from('<2BHI', d, at + 20)
@@ -273,7 +333,8 @@ def parse(d):
         if flags & 4 and (version != 2 or hi < b or hi + need * 14740 > end):
             raise ValueError('fine table')
         x = struct.unpack_from('<4H', d, tail + 8 * i) if toned else None
-        out.append({'name': label(d[at:at + 20]), 'group': groups[group], **(colours(x) if x else {'bands': [], 'code': None})})
+        out.append({'name': label(d[at:at + 20]), 'group': groups[group], **(colours(x) if x else {'bands': [], 'code': None}),
+                    **({'box': box_data_uri(box_recs[i])} if box_recs[i] else {})})
     return out
 
 

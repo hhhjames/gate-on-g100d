@@ -7,6 +7,7 @@
  *   gate_tables.inc  notes on the films, colours of the LUTs (gate_tables.py)
  * No page scrolls, nothing is animated for its own sake, and only what changed is drawn. */
 #include "gate.h"
+#include "preview_version.h"
 #include "feat.h"
 #include "can.h"
 #include "i18n.h"
@@ -14,9 +15,12 @@
 int g100d_my_groups(void);
 const char *g100d_lut_group_name(int g);
 int g100d_lut_tone(int lut, u16 *t);
+int g100d_my_box_load(int lut_idx, u8 *dst1572);
+const char *g100d_sound_name(void);
 /* can.c: painting a label */
 extern int can_paints; int can_label_ink(int ramp, int level); int can_label_own(int i, u32 rgb); void can_label_rect(int v, int h, int k);
 void can_label_cov(int v, const u8 *cov, int w, int h, int left, int k); void can_label_small(const char *s, int base, int k, int track);
+void can_label_leader(int bw);
 #define N(a) ((int)(sizeof(a) / sizeof *(a)))
 #include "gate_tables.inc"
 
@@ -58,11 +62,32 @@ static int film_cmp(int a, int b)                    /* by brand, then stock, th
 }
 static int shelf_of(int f) { return f > n_looks ? SH_CARD : f ? can_spec(f)->shelf : SH_LUMIX; }
 static int shelf_visible(int g) { return g == SH_CARD ? look_count() > n_looks : g != SH_RECENT; }
-static int bw_classic(int f) { return f == 44 || f == 45 || f == 46 || f == 48 || f == 66; } /* Acros, Tri-X, HP5, T-MAX 400, L.Mono D */
+/* Curated zero-filler built-in selection: every kept roll is an undisputed classic (43 icons from 96).
+ * Any older film ID stored in NOVA.CFG still loads seamlessly via `f == want`! */
+static int film_curated(int f)
+{
+    static const u8 KEEP[] = {
+        /* 彩色负片 (12): Portra 160/400/800, Ektar 100, Gold 200, UltraMax 400, Pro 400H, Reala 100, Superia 400/1600, Vista 200, Classic Neg */
+        1, 4, 8, 9, 10, 11, 15, 17, 20, 22, 24, 26,
+        /* 反转片 (8): Velvia 50/100, Provia 100F, Astia 100F, Classic Chrome, Kodachrome 64, Ektachrome E100GX, Precisa 100 */
+        27, 28, 29, 32, 34, 36, 38, 43,
+        /* 黑白 (5): Acros 100, Tri-X 400, HP5 Plus, T-MAX 400, L.Monochrome D */
+        44, 45, 46, 48, 66,
+        /* 电影卷 (8): CineStill 800T/50D, Vision3 250D/500T, Eterna 250D, Bleach Bypass, Vision 2383, Eterna-CP 3513 */
+        67, 68, 69, 70, 71, 72, 73, 74,
+        /* 创意 (4): Redscale 100, X-Pro Slide 200, Polaroid 600, Aerochrome */
+        75, 78, 79, 80,
+        /* LUMIX 格调 (6 pro unlocks only — cuts stock Photo Styles): Cinelike D/V, Like709, HLG, V-709, V-Log L */
+        90, 91, 92, 93, 94, 95,
+    };
+    if (f > n_looks) return 1;
+    for (unsigned i = 0; i < sizeof KEEP; i++) if (KEEP[i] == f) return 1;
+    return 0;
+}
 __attribute__((noinline, used)) int shelf_fill(int g, int want)
 {
     int at = 0; sh_group = g; sh_n = 0;
-    for (int f = 1; f <= look_count() && sh_n < 160; f++) if (shelf_of(f) == g && (g != SH_BW || bw_classic(f) || f == want)) {
+    for (int f = 1; f <= look_count() && sh_n < 160; f++) if (shelf_of(f) == g && (film_curated(f) || f == want)) {
         int j = sh_n++; while (j > 0 && film_cmp(sh_list[j - 1], f) > 0) { sh_list[j] = sh_list[j - 1]; j--; }
         sh_list[j] = f;
     }
@@ -71,9 +96,11 @@ __attribute__((noinline, used)) int shelf_fill(int g, int want)
 }
 static int lut_group_keep(int g, int i)
 {
-    if (g >= N_LUT_GROUPS || g == LUT_GROUP_CARD) return 1;
-    if (g == LUT_GROUP_RECIPES || g == 2 || g == 5) return 1;
-    if (g == 8) { const char *s = lut_name[i]; return !(s[0] == 'X' && s[1] == '-' && s[5] == 'A' && s[6] == 'c'); }
+    if (g >= N_LUT_GROUPS || g == LUT_GROUP_CARD) return 1;      /* all MYLUTS.BIN + direct SD .CUB/.VLT/.GX3 */
+    const char *s = lut_name[i];
+    if (g == 8) return s_eq(s, "X-T3 ProNeg Hi") || s_eq(s, "X-T3 ProNeg Std");                           /* 2 unique Fuji studio profiles */
+    if (g == 5) return s_eq(s, "Fuji FP-100C") || s_eq(s, "Polaroid 669");                                /* 2 iconic peel-apart instant stocks */
+    if (g == LUT_GROUP_RECIPES) return s_eq(s, "Ektar 100 Boost") || s_eq(s, "Velvia 100 Boost") || s_eq(s, "Precisa 100 Boost");
     return 0;
 }
 static void lut_row(int kind, int value) { menu_rows.lut.kinds[nlr] = (u8)kind; menu_rows.lut.values[nlr++] = (short)value; }
@@ -103,7 +130,7 @@ static u32 disp_at; static int peek;                 /* DISP went down at; it is
 static char say[80]; static u32 say_until;           /* a message */
 static void tell(const char *m, u32 ms) { int i = 0; for (; m[i] && i < 79; i++) say[i] = m[i]; say[i] = 0; say_until = p_ticks() + ms; if (!say_until) say_until = 1; }
 
-enum { ZONES = 48 };
+enum { ZONES = 60 };
 static u32 drawn[ZONES]; static int more;            /* what every zone shows; more: something is left for the next round */
 static int changed(int z, u32 key) { if (drawn[z] == key) return 0; drawn[z] = key; return 1; }
 static u32 key_of(u32 h, const char *s) { while (*s) h = (h ^ (u8)*s++) * 0x01000193u; return h | 1; }
@@ -167,6 +194,7 @@ void g100d_menu_key(u32 pressed, u32 held)
 /* plat: draw what changed since the last call; fresh = the layer holds something else */
 void gate_paint(u32 *front, int fresh)
 {
+    skin_sync();
     osd = front; gstride = 1024; ink = INK; more = 0; spent = 0;
     fresh |= stale; stale = 0;
     if (fresh) for (int i = 0; i < ZONES; i++) drawn[i] = 0;
@@ -188,9 +216,10 @@ void gate_line(u32 *sprite, int w, int h, const char *s, int centre)      /* lay
 {
     for (int i = 0; i < w * h; i++) sprite[i] = 0;
     side_end = 0; for (int i = 0; i < h; i++) shade[i] = 0;
-    osd = sprite; gstride = w; ink = INK; halo = 215; stale = 1;
+    u32 saved_g = g_ground; g_ground = 0;
+    osd = sprite; gstride = w; ink = 0xF3F4EFu; halo = 215; stale = 1;
     int px = text_fit(s, 21, 15, w - 12, FACE_TEXT), tw = text_w(s, px, FACE_TEXT) + 12; if (tw > w) tw = w;
     text_begin(tw, h); text_add(s, px, FACE_TEXT, 6, h * 23 / 32); text_put(centre ? (w - cov_w) / 2 : 0, 0, 255);
     for (int i = 0; i < w * h; i++) if (!(sprite[i] >> 8)) sprite[i] = (u32)clampi((int)sprite[i] * 2, 0, 170);     /* it may stand on a white sky */
-    halo = 118; osd = 0; gstride = 1024;
+    g_ground = saved_g; halo = 118; osd = 0; gstride = 1024;
 }

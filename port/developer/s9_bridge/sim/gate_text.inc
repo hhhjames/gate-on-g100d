@@ -10,8 +10,6 @@
 #define GH 640
 #define GSTRIDE gstride
 #define COV_MAX 52736                                /* bytes of the band buffer for the plane; the rest is for one letter */
-#define INK  0xF3F4EFu
-#define LIME 0xD7FF3Eu
 static int gstride;                                 /* words from row to row: the layer, or the line for the live view */
 static u32 ink, spent;                              /* the colour of the letters; pixels laid down in this round */
 enum { FACE_TEXT, FACE_LABEL };
@@ -27,11 +25,32 @@ static short *acc; static int acc_w;
 
 #define FAST __attribute__((optimize("O2")))
 static __attribute__((always_inline)) inline u32 mul255(u32 a, u32 b) { return (a * b * 257u + 32768u) >> 16; }
-/* colour c at alpha a over black at alpha s, as the LCD layer stores it: RRGGBBAA, already multiplied by alpha */
-static __attribute__((always_inline)) inline u32 over(u32 c, u32 a, u32 s)
+static FAST void bar(int x, int y, int w, int h, u32 c, u32 a);
+static __attribute__((always_inline)) inline u32 over(u32 c, u32 a, u32 s);
+static __attribute__((always_inline)) inline u32 at_x(int x, u32 s);
+#include "gate_bag.inc"
+#define INK    g_ink
+#define LIME   g_accent
+#define SUB    g_sub
+#define GROUND g_ground
+#define BORDER g_border
+/* colour c at alpha a over themed darkroom ground g at alpha s, as the LCD layer stores it: RRGGBBAA, premultiplied */
+static __attribute__((always_inline)) inline u32 over_g(u32 c, u32 a, u32 s, u32 g)
 {
-    return mul255(c >> 16 & 255, a) << 24 | mul255(c >> 8 & 255, a) << 16 | mul255(c & 255, a) << 8 | (a + mul255(s, 255 - a));
+    if (!g) return mul255(c >> 16 & 255, a) << 24 | mul255(c >> 8 & 255, a) << 16 | mul255(c & 255, a) << 8 | (a + mul255(s, 255 - a));
+    u32 ia = 255u - a, sa = mul255(s, ia);
+    u32 r = mul255(c >> 16 & 255, a) + mul255(g >> 16 & 255, sa);
+    u32 gr = mul255(c >> 8 & 255, a) + mul255(g >> 8 & 255, sa);
+    u32 b = mul255(c & 255, a) + mul255(g & 255, sa);
+    return (r > 255 ? 255 : r) << 24 | (gr > 255 ? 255 : gr) << 16 | (b > 255 ? 255 : b) << 8 | (a + sa);
 }
+static __attribute__((always_inline)) inline u32 over(u32 c, u32 a, u32 s) { return over_g(c, a, s, g_ground); }
+static __attribute__((always_inline)) inline u32 bg_osd_g(u32 s, u32 g)
+{
+    if (!g) return s;
+    return mul255(g >> 16 & 255, s) << 24 | mul255(g >> 8 & 255, s) << 16 | mul255(g & 255, s) << 8 | s;
+}
+static __attribute__((always_inline)) inline u32 bg_osd(u32 s) { return bg_osd_g(s, g_ground); }
 static __attribute__((always_inline)) inline u32 at_x(int x, u32 s) { return x < side_end ? side[x] + mul255(s, 255u - side[x]) : s; }
 static void ramp(u8 *to, const short *at, const u8 *a, int n)      /* n points; before the first and after the last it stays as it is */
 {
@@ -41,21 +60,24 @@ static void shade_init(int list)                     /* a value: only the foot i
 {
     static const short Y[] = { 0, 300, 340, 390, 470, 560, 640 }; static const u8 A[] = { 0, 0, 30, 112, 160, 190, 208 };
     static const short LY[] = { 0, 44, 74, 104, 500, 536, 566, 640 }; static const u8 LA[] = { 176, 142, 50, 0, 0, 92, 172, 208 };
+    static const u8 LA_L[] = { 246, 240, 88, 0, 0, 110, 242, 248 };      /* crisp silk/linen/cream glass for pastel daylight themes */
     static const short LX[] = { 0, SIDE_FLAT, 396, 450, 500 }; static const u8 LB[] = { 158, 158, 112, 28, 0 };
-    ramp(shade, list ? LY : Y, list ? LA : A, list ? 8 : 7);
-    ramp(side, LX, LB, 5); side_end = list ? LX[4] : 0;
+    static const u8 LB_L[] = { 222, 222, 145, 36, 0 };
+    ramp(shade, list ? LY : Y, list ? (g_light ? LA_L : LA) : A, list ? 8 : 7);
+    ramp(side, LX, g_light ? LB_L : LB, 5); side_end = list ? LX[4] : 0;
 }
 static FAST void bar(int x, int y, int w, int h, u32 c, u32 a)
 {
     if (x < 0) { w += x; x = 0; }
     if (x + w > GW) w = GW - x;
     if (w <= 0) return;
+    u32 g = g_ground;
     for (int j = y; j < y + h; j++) {
         u32 *p = osd + j * GSTRIDE + x, s = shade[j], v = 0, was = 256; int i = 0;
-        if (x < SIDE_FLAT && side_end) for (v = over(c, a, at_x(0, s)); i < w && x + i < SIDE_FLAT; i++) p[i] = v;
-        if (!a) for (; i < w && x + i < side_end; i++) p[i] = at_x(x + i, s);
-        else for (; i < w && x + i < side_end; i++) { u32 k = side[x + i]; if (k != was) { v = over(c, a, at_x(x + i, s)); was = k; } p[i] = v; }
-        for (v = over(c, a, s); i < w; i++) p[i] = v;
+        if (x < SIDE_FLAT && side_end) for (v = a ? over_g(c, a, at_x(0, s), g) : bg_osd_g(at_x(0, s), g); i < w && x + i < SIDE_FLAT; i++) p[i] = v;
+        if (!a) for (; i < w && x + i < side_end; i++) p[i] = bg_osd_g(at_x(x + i, s), g);
+        else for (; i < w && x + i < side_end; i++) { u32 k = side[x + i]; if (k != was) { v = over_g(c, a, at_x(x + i, s), g); was = k; } p[i] = v; }
+        for (v = a ? over_g(c, a, s, g) : bg_osd_g(s, g); i < w; i++) p[i] = v;
     }
     p_osd_clean(osd + y * GSTRIDE + x, w, h);
 }
@@ -157,14 +179,15 @@ static void text_add(const char *s, int px, int face, int x, int base)
 static u32 halo = 118;                               /* full shadow = 0.55 */
 static FAST void text_put(int x, int y, u32 al)           /* the plane over the shade, with a soft shadow around the letters */
 {
-    enum { R = 4 }; u16 *col = (u16 *)acc; int w = cov_w, h = cov_h; u32 k = al * halo, c1 = ink;
+    enum { R = 4 }; u16 *col = (u16 *)acc; int w = cov_w, h = cov_h; u32 k = al * halo, c1 = ink, g = g_ground;
     if (x + w > GW) x = GW - w;
     int slope = x < side_end && side[x] != (x + w - 1 < side_end ? side[x + w - 1] : 0);
     spent += (u32)(w * h);
     if (!halo) {                                     /* on the dark ground of the menu: no shadow needed */
         for (int j = 0; j < h; j++) {
-            const u8 *c = cov + j * w; u32 *d = osd + (y + j) * GSTRIDE + x, s = at_x(x, shade[y + j]), flat = over(0, 0, s);
-            for (int i = 0; i < w; i++) d[i] = c[i] ? over(c1, mul255(c[i], al), s) : flat;
+            const u8 *c = cov + j * w; u32 *d = osd + (y + j) * GSTRIDE + x, s = at_x(x, shade[y + j]), flat = bg_osd_g(s, g);
+            if (!g) for (int i = 0; i < w; i++) d[i] = c[i] ? over_g(c1, mul255(c[i], al), s, 0u) : flat;
+            else    for (int i = 0; i < w; i++) d[i] = c[i] ? over_g(c1, mul255(c[i], al), s, g)  : flat;
         }
         p_osd_clean(osd + y * GSTRIDE + x, w, h); return;
     }
@@ -176,13 +199,24 @@ static FAST void text_put(int x, int y, u32 al)           /* the plane over the 
         if (out) for (int i = 0; i < w; i++) col[i] = (u16)(col[i] - out[i]);
         u32 *d = osd + (y + j) * GSTRIDE + x, row = shade[y + j], s = at_x(x, row), run = 0;
         for (int i = 0; i < R; i++) run += col[i];
-        for (int i = 0; i < w; i++) {
-            if (i + R < w) run += col[i + R];
-            if (i > R) run -= col[i - R - 1];
-            u32 b = (run * k) >> 22;
-            if (slope) s = at_x(x + i, row);
-            u32 a = c[i]; b += mul255(s, 255 - b);
-            d[i] = a ? over(c1, mul255(a, al), b) : b;
+        if (!g) {
+            for (int i = 0; i < w; i++) {
+                if (i + R < w) run += col[i + R];
+                if (i > R) run -= col[i - R - 1];
+                u32 b = (run * k) >> 22;
+                if (slope) s = at_x(x + i, row);
+                u32 a = c[i]; b += mul255(s, 255 - b);
+                d[i] = a ? over_g(c1, mul255(a, al), b, 0u) : b;
+            }
+        } else {
+            for (int i = 0; i < w; i++) {
+                if (i + R < w) run += col[i + R];
+                if (i > R) run -= col[i - R - 1];
+                u32 b = (run * k) >> 22;
+                if (slope) s = at_x(x + i, row);
+                u32 a = c[i]; b += mul255(s, 255 - b);
+                d[i] = a ? over_g(c1, mul255(a, al), b, g) : bg_osd_g(b, g);
+            }
         }
     }
     p_osd_clean(osd + y * GSTRIDE + x, w, h);

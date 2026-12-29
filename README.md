@@ -1,34 +1,37 @@
 <h1 align="center">Gate on G100D</h1>
 
 <p align="center">
-  <strong>Film-Canister Real-Time LUT Firmware, Custom Electronic Shutter Sounds &amp; Desktop Toolbox for Panasonic LUMIX DC-G100D (V1.5)</strong><br />
-  专为松下 LUMIX DC-G100D（机身固件 V1.5）深度打磨的胶片罐实时 LUT 固件、真机电子快门声与桌面工具箱
+  <strong>Tactile Film-Box &amp; Canister Real-Time LUT Firmware, 65 G100D-Calibrated Master LUTs, 6 Pixel-Art Camera-Bag Themes, 65:24 XPan Guide, Real Electronic Shutter Sounds &amp; Desktop Toolbox for Panasonic LUMIX DC-G100D (V1.5)</strong><br />
+  专为松下 LUMIX DC-G100D（机身固件 V1.5）深度打磨的复古胶片盒实时 LUT 固件：内置 65 款防断层防偏色大师 LUT、片门六大相机包像素材质主题、哈苏 65:24 XPan 构图框、真机电子快门声与桌面工具箱
 </p>
 
 <p align="center">
   <a href="#english"><b>English</b></a> ·
   <a href="#简体中文"><b>简体中文</b></a> ·
+  <a href="#gate-09-vs-gate-06--09-对比-06-核心升级"><b>0.9 vs 0.6 Upgrades / 升级对比</b></a> ·
   <a href="#for-ai-agents--给-ai-agent-的操作指南"><b>AI Agent Playbook (AGENTS.md)</b></a> ·
   <a href="https://github.com/hhhjames/gate-on-g100d/releases"><b>Downloads / 下载</b></a>
 </p>
 
 <p align="center">
   <img alt="Camera" src="https://img.shields.io/badge/Camera-LUMIX%20DC--G100D%20(V1.5)-14160c?style=flat-square" />
-  <img alt="Release" src="https://img.shields.io/badge/Gate-0.6%20(V0.913%20mod%208)-d7ff3e?style=flat-square&labelColor=1b1d1a" />
-  <img alt="Toolbox" src="https://img.shields.io/badge/Toolbox-1.1%20Portable-232521?style=flat-square" />
+  <img alt="Release" src="https://img.shields.io/badge/Gate-0.9%20(V0.913%20mod%2011)-d7ff3e?style=flat-square&labelColor=1b1d1a" />
+  <img alt="Toolbox" src="https://img.shields.io/badge/Toolbox-1.4%20Portable-232521?style=flat-square" />
+  <img alt="Tests" src="https://img.shields.io/badge/Tests-132%2F132%20PASS-2ea043?style=flat-square" />
   <img alt="Hardware Verified" src="https://img.shields.io/badge/Real%20Hardware-RAM%20%26%20Flash%20Verified-2ea043?style=flat-square" />
   <img alt="License" src="https://img.shields.io/badge/License-MIT%20%2B%20Commons%20Clause-555?style=flat-square" />
 </p>
 
 <p align="center">
-  <img src="docs/media/camera-film-zh.jpg" alt="Gate 0.6 Film Canister Drawer UI (ZH)" width="49%" />
-  &nbsp;
-  <img src="docs/media/camera-film-en.jpg" alt="Gate 0.6 Film Canister Drawer UI (EN)" width="49%" />
+  <img src="docs/media/gate09-bag-themes-menu.jpg" alt="Gate 0.9 Full-Screen Studio Menu with 6 Tactile GATE Camera-Bag Themes & 3:2 Live View Cutout" width="99%" />
 </p>
 <p align="center">
-  <img src="docs/media/camera-tune-zh.jpg" alt="Gate 0.6 Live Warmth & Tone Dial" width="49%" />
+  <img src="docs/media/gate09-hasselblad-xpan.jpg" alt="Gate 0.9 Hasselblad Medium-Format Series & 65:24 XPan Frame Guide" width="99%" />
+</p>
+<p align="center">
+  <img src="docs/media/gate09-bag-themes-panel.jpg" alt="Gate 0.9 Film Picker with Retail 35mm Boxes, Solo Canister & 6 Tactile Bag Themes" width="49%" />
   &nbsp;
-  <img src="docs/media/camera-shutter-zh.jpg" alt="Gate 0.6 Real-Camera Electronic Shutter Sounds" width="49%" />
+  <img src="docs/media/gate09-lut-calibration.jpg" alt="Gate 0.9 G100D 9x9x9 Hardware Anti-Banding & Anti-Cast Proof Sheet" width="49%" />
 </p>
 
 ---
@@ -39,54 +42,63 @@
 
 ### What Is Gate on G100D?
 
-**Gate on G100D** (`Gate 0.6` / internal `V0.913 mod 8`, paired with **Gate Toolbox 1.1**) is a deeply refined community firmware & desktop toolkit for the **Panasonic LUMIX DC-G100D (MC3231, stock firmware V1.5)**, built on top of [`frxncyyy/nova`](https://github.com/frxncyyy/nova) and [`SodaPromise/nova-on-g100d`](https://github.com/SodaPromise/nova-on-g100d).
+**Gate on G100D** (`Gate 0.9` / internal `V0.913 mod 11`, paired with **Gate Toolbox 1.4**) is a deeply refined community firmware & desktop toolkit for the **Panasonic LUMIX DC-G100D (MC3231, stock firmware V1.5)**, built on top of [`frxncyyy/nova`](https://github.com/frxncyyy/nova) and [`SodaPromise/nova-on-g100d`](https://github.com/SodaPromise/nova-on-g100d).
 
-> **Real-Hardware Verified:** Both installation routes — **Temporary RAM mode** and **Persistent Flash mode (`1.51 → 1.52`)** — as well as the latest **Gate 0.6** firmware (`HK=01FF`, electronic shutter sound table `SND=050300C0` located on V1.5, zero shutdown freeze, zero SD deadlock) have been personally verified by the maintainer on a real retail DC-G100D V1.5 body.
+> **Hardware & Emulation Verified:** Both installation routes — **Temporary RAM mode** and **Persistent Flash mode (`1.51 → 1.52`, reversible via `1.53`)** — have been personally verified on a real retail DC-G100D V1.5 body (`HK=01FF`, electronic shutter sound table `SND=050300C0`, zero shutdown freeze, zero SD deadlock). **Gate 0.9** passes **132 / 132 automated tests** (84 ARM Cortex-A7 Unicorn emulation + 31 Gate Toolbox 1.4 + 17 Installer), keeps peak frame latency at **5.8 M instructions** (< 6.0 M budget), and has **0 missing CJK glyphs** across the entire UI + all 65 bundled LUTs + 29 GATE films.
 
 ---
 
-### Why Gate? What Was Redesigned & Optimized
+<a id="gate-09-vs-gate-06--09-对比-06-核心升级"></a>
 
-Every major choice in Gate 0.6 came directly from real-world street-shooting feedback on the G100D:
+### What's New in Gate 0.9 vs Gate 0.6 (`v0.6.0`)
 
-| Area | Stock G100D / Earlier Builds | Gate 0.6 + Toolbox 1.1 Optimization |
+| Dimension | Gate 0.6 (`v0.6.0`) | Gate 0.9 (`v0.9.0`) + Toolbox 1.4 |
 |---|---|---|
-| **Film & LUT Picker** | Deep text menus or cramped strips covering your composition | **Find by list, recognize by canister:** top series tabs + 7-row left translucent drawer (fading smoothly to the right) + mini canister per row + hero canister at bottom-right. **The right half of your live view stays 100% clear.** |
-| **Per-Film Memory & Case** | Fixed 5-roll slots that felt redundant alongside the full film list | **Every film and LUT remembers its own tuning** (`tune=` in `NOVA.CFG`, up to 40). Press `Fn2` to pin favorites into your personal **Film Case (片匣)** tab. |
-| **Zero-Lag Color Pipeline** | 17³ software still LUTs caused 12–15 s shot freezes; halation hook `0x04DBD87E` froze camera shutdown on the `LUMIX` logo | **Pure 9×9×9 hardware ISP LUTs only** (zero shutter lag for both live view & stills), with perceptual least-squares fitting (`tools/lut_fit.py`) across Panasonic V-Log, Fujifilm F-Log/F-Log2, Sony S-Log3, Canon C-Log3, ARRI LogC3, and Rec.709. Problematic `0x04DBD87E` hook removed — **rock-solid shutdown & playback**. |
-| **Display & Stability** | Custom live-view icon masking flickered with O.I.S. lenses; background SD I/O collided with USB storage / power-off | **Short-press `DISP` stays 100% stock** (zero flicker); long-press `DISP` (0.4 s) opens Gate. All SD card I/O & background tasks are strictly gated on shooting screen active (`0x06A41D8C == 1`). |
-| **Custom Electronic Shutter Sounds** | Stock beeps only | **10 real-camera CC0 recordings** (Leica M11 single & short, Hasselblad 500C, Fujifilm X100S leaf shutter, Fujifilm X-T3, Nikon Z f, Sony A7 IV, Sony A7 III, Canon EOS R10, Olympus E-PL1) tuned for the G100D's tiny speaker via harmonic bass restoration (`voice()`), plus drag-and-drop **waveform trimming** for your own `mp3/wav/m4a/flac/ogg` recordings (`SHUTTER.SND`, up to 8 slots, pure RAM table pointer swap — no hooks). |
-| **Desktop Toolbox & Firmware Packages** | Manual CLI scripts & manual SD file copying | **Gate Toolbox 1.1** (portable Windows `.exe`, zero Python needed, offline `127.0.0.1` UI, EN/ZH): SD auto-detection with write-verify & automatic backup/rollback, LUT folder/ZIP batch packing, **29 bundled films from the GATE app** (precomputed tables — pack in seconds), and **Custom Firmware Packages (`.zip`)** to share or install curated LUT + sound sets safely. |
+| **Built-in Master LUT Library** | No bundled global LUT library (`MYLUTS.BIN` empty by default); 96 built-in films + 65 pack LUTs with many filler duplicates | **10 Curated Categories · 65 Masterpiece LUTs built right into `Gate 0.9` (`SD卡/MYLUTS.BIN`):** **Hasselblad Medium Format (6)**, **Leica Looks & M9 CCD (6)**, **Fujifilm Recipes (8)**, **Ricoh GR (5)**, **Daido Moriyama Color & B&W (4)**, **Camera Direct (Sony/Nikon×RED/Canon/Lumix S9/Sigma, 6)**, **Cinema Industry (8)**, **Master Photographers (7)**, **Japanese Airy (6)**, **Cult Film Stocks (9)** — zero duplicates, every LUT ships with a custom `48×64` retro film-box cover. Built-in shelves also pruned to pure classics (96 → **43** films, 65 → **7** non-duplicate pack gems). |
+| **G100D Anti-Banding & Anti-Cast Calibration** | Standard per-node least squares (`lut_fit.py`), piecewise HSV recipe shaping, occasional sky banding & highlight hue reversal on 6-bit 9×9×9 LUTs | **New G100D 9×9×9 Anti-Banding & Anti-Cast Color Engine:** in-gamut 3D curvature regularization + monotonic neutral-deadband grey-axis solver + **C²-smooth linear-light OKLab** recipes + bell-tapered paper-white highlight roll-off + G100D `Standard` skin-tone guard. **0 / 65** highlight `Y=224→255` reversals, **~70% less blue-sky banding**, **0.95 ΔE** mean hardware precision, plus in-camera neutral grey deadband in `cube.c`. |
+| **Visual Themes** | Single dark transparent theme | **7 Live-Switchable Themes (`DISP → Display → Theme skin`):** `Gate Lime` + **6 authentic tactile 「片门 GATE」 pixel-art camera-bag themes** (`4,944 B` ROM, zero static RAM) extracted directly from the companion app's real bag textures — **Leather** (pebbled leather + saddle stitching + brass stud), **Camera Bag** (ballistic Cordura + tactical webbing + orange pull), **Dot Matrix** (midnight OLED + Bayer warm-gold pixel light field + 3×3 lit cells), **Jewelry Box** (diamond-quilted pink velvet + pearl strand + gold pearl), **Straw Bag** (woven wicker + blue gingham lace + embroidered daisy), **Cake Box** (fluted pistachio icing + whipped-cream rosettes + dual-color sugar dragees + red cherry). |
+| **Full-Screen `DISP` Studio Menu** | Narrow side menu | **Full `960×640` Studio Console** with toggle pills, numeric progress bars, contextual help card, and a **100% unobstructed exact 3:2 real-time LUT live-view cutout** (`320×213`, alpha=0) right beside your controls. Tap the cutout to close & shoot; hold `DISP` for full-screen clean preview. |
+| **Cinema & Panoramic Frame Guides** | Standard aspect lines up to `2.39:1`, manual outer dimming | Added **Hasselblad `65:24 XPan`** panoramic frame guide (`cfg.guides = 9`) + smart auto-dim (automatically sets 80% outer mask when choosing a cinema/XPan guide — pairs seamlessly with `Hasselblad XPan Color / B&W` LUTs). |
+| **Film Picker Visuals & Custom Box Art** | Tiny 3D canister icons on the left | **15 brand-authentic flat retail 35mm film-box fronts** on the left (Velvia 50/100, Portra, Gold, CineStill 800T, Tri-X, HP5+, Polaroid 600, etc.) + **solo 35mm canister with protruding sprocket leader** at bottom-right. Upload any image in Gate Toolbox to mint custom `48×64` 16-colour Bayer retro box covers (`GBOX`). |
+| **Direct SD LUT Auto-Read & Touch UX** | Every new LUT required PC repacking into `MYLUTS.BIN` | **Drop 8.3 `.CUB` or Panasonic 12-bit `.VLT` LUTs straight into SD root** (or `\LUTS\`) for automatic in-camera conversion & `TITLE` reading! Plus **tap bottom-right canister = instant A/B original toggle**, **tap selected-row pin badge = quick favorite into Film Case (片匣)**, `sel/cnt` counter & machined lens-ring dial tape. |
 
 <p align="center">
-  <img src="docs/media/toolbox-sounds.jpg" alt="Gate Toolbox Shutter Sound Waveform Trimmer" width="49%" />
+  <img src="docs/media/gate09-real-boxes-20.jpg" alt="Gate 0.9 Authentic 35mm Retail Film Box Fronts" width="46%" />
   &nbsp;
-  <img src="docs/media/toolbox-install.jpg" alt="Gate Toolbox Guided RAM and Flash Setup" width="49%" />
+  <img src="docs/media/toolbox-sounds.jpg" alt="Gate Toolbox Shutter Sound Waveform Trimmer" width="49%" />
 </p>
 
 ---
 
-### Custom Firmware Packages (`固件包`) — Safe Sharing by Design
+### Complete 65-LUT Master Library (10 Categories, Built Into Gate 0.9)
 
-In **Gate Toolbox → Packages**, you can bundle Gate, your selected LUTs, and your selected shutter sounds into a single `.zip` to keep as presets or share with friends:
-- **Zero untrusted code execution:** When you open someone else's package, the toolbox validates every SHA-256 hash and every table/audio byte boundary before previewing its color bands and waveforms. When writing to your SD card, **it always writes the toolbox's own verified `G100DLDR.BIN`**, never an untrusted firmware binary from a third-party ZIP.
-- **Privacy & license guardrails:** Packages carry a clear `Private / May be shared` flag; LUTs imported from a private pack cannot accidentally be re-exported as shareable.
-- **Cross-device ready:** Checking *"Put the LUT files in as well"* embeds a standard `gate-pack.json` so the exact same ZIP can be imported directly into the companion mobile app **片门 GATE**.
+All 65 LUTs live inside `dist/gate-0.9/MYLUTS.BIN`, `toolbox/films/world-luts.zip`, and the pre-built **`Gate0.9-世界大师精选65款完整包.zip`** (4.41 MB — ready to write straight to your G100D SD card *or* import directly into mobile **「片门 GATE」**):
+
+1. **哈苏中画幅 · Hasselblad Medium Format (6):** `哈苏 自然色` (HNCS), `哈苏 人像` (HNCS Portrait), `哈苏 XPan 彩` (Nordic 65:24 Color), `哈苏 XPan 黑白` (Orange-Filter Architectural B&W), `哈苏 鲜艳` (HNCS Vivid Landscape), `飞思 商业色` (Phase One IQ4 Editorial)
+2. **徕卡德味 · Leica Looks & CCD (6):** `徕卡 M9 CCD`, `徕卡 经典` (Classic), `徕卡 永恒` (Eternal), `徕卡 当代` (Contemporary), `徕卡 黄铜` (Brass), `徕卡 硒调黑白` (M11 Monochrom / Selenium)
+3. **富士神配方 · Fujifilm Simulations & Recipes (8):** `经典负片 NC`, `怀旧负片 NN`, `经典正片 CC`, `富士 Reala Ace`, `古巴负片` (Classic Cuban Neg), `太平洋蓝` (Pacific Blues), `盛夏微光` (Bright Summer), `富士 乙女粉` (Pastel Blossom Portrait)
+4. **理光 GR · Ricoh GR Street (5):** `GR 正片` (Positive), `GR 负片` (Negative), `GR 高对比黑白` (Hi-Contrast B&W), `GR 复古` (Retro), `GR 漂白` (Bleach Bypass)
+5. **森山大道 · Daido Moriyama (4):** `森山 挑衅黑白` (Provoke B&W), `森山 新宿彩色` (Shinjuku Color), `森山 暗夜霓虹` (Shinjuku Night Neon), `森山 闪光街拍` (Flash Snap 28mm)
+6. **相机直出色 · Flagship Camera Color Science (6):** `索尼 电影感` (Sony S-Cinetone), `索尼 FL 胶片` (Creative Look FL), `尼康 RED 影调` (Nikon × RED CineBias), `佳能 温柔人像` (Canon EOS Portrait), `松下 S9 胶片` (Lumix S9 Street Film), `适马 青蓝` (Sigma fp Powder Blue)
+7. **电影工业 · Cinema Print & Auteur (8):** `柯达 2383 暖` (D55), `柯达 2383 冷` (D65), `柯达 2393 复古`, `ARRI 自然影调` (Alexa Reveal), `16mm 胶片感` (CinePrint16), `花样年华` (WKW 2000), `堕落天使` (Fallen Angels 1995), `韦斯安德森` (Storybook Pastel)
+8. **大师摄影 · Master Photographers (7):** `莱特 纽约` (Saul Leiter), `艾格尔斯顿` (William Eggleston), `斯蒂芬 肖尔` (Stephen Shore), `恩斯特 哈斯` (Ernst Haas), `托德 希多` (Todd Hido), `格雷格 霓虹` (Greg Girard), `何藩 光影` (Fan Ho Chiaroscuro)
+9. **日系空气 · Japanese Airy & Coastal (6):** `滨田英明 蓝` (Hideaki Hamada), `川内伦子 微光` (Rinko Kawauchi), `镰仓夏日` (Kamakura Summer), `东京胶片夜` (Tokyo Film Night), `奥山由之 柔` (Yoshiyuki Okuyama), `京都 抹茶雾` (Kyoto Matcha Mist)
+10. **传奇胶卷 · Discontinued & Independent Cult Stocks (9):** `富士 400H` (Pro 400H), `富士 Natura` (Natura 1600), `宝丽来 SX-70`, `Lomo 梦幻紫` (LomoChrome Purple), `圣诞彩负 100` (SantaColor / Aerocolor IV), `哈曼 凤凰 200` (Harman Phoenix), `Lomo 都市灰绿` (Metropolis), `东德 NC500` (ORWO Wolfen), `意大利 P30` (Ferrania P30)
 
 ---
 
-### Camera × PC × Mobile: The "片门 GATE" Three-Screen Ecosystem Vision
+### Camera × PC × Mobile: The "片门 GATE" Three-Screen Ecosystem
 
 <p align="center">
   <img src="docs/media/gate-app-poster.jpg" alt="DC-G100D Poster rendered by GATE app" width="270" align="right" />
 </p>
 
-This project is built by the same author behind the companion Android photography app **「片门 GATE」** (RAW darkroom, film library, 3D camera showcase & camera diary). Together, **Gate on G100D** + **Gate Toolbox** + **片门 GATE** explore a **Camera × PC × Mobile** creative ecosystem:
+**Gate on G100D** is built by the same author behind the companion Android photography app **「片门 GATE」** (RAW darkroom, film library, 3D camera showcase & camera diary). In Gate 0.9, the camera–PC–phone bridge goes even deeper:
 
-1. **Same Film Library Across Camera & Phone:** All **29 curated films** from 片门 GATE are bundled directly inside Gate Toolbox (with precomputed 9×9×9 hardware tables). Frame and shoot with a film look live on your G100D, then develop the `.RW2` RAW file on your phone with the exact same film recipe.
-2. **One ZIP, Both Devices:** A firmware package exported from Gate Toolbox (`gate-firmware.json` + `gate-pack.json`) works on your G100D SD card *and* imports directly into 片门 GATE's mobile film library.
-3. **Same Real-Camera Recordings:** The 10 CC0 shutter recordings in Gate Toolbox come from the exact same curated audio set prepared for 片门 GATE.
-4. **Future Ecosystem Vision:** Looking ahead, we envision a seamless three-screen workflow for compact LUMIX shooters — unified look recipes & tone curves syncing cleanly between camera (`NOVA.CFG` / `MYLUTS.BIN`), desktop toolbox, and mobile RAW darkroom, plus community-shared film + shutter-sound packages so anyone can trade complete "camera personalities" in one file. *(片门 GATE is currently introduced here as part of this ecosystem vision; public mobile release links will be announced separately.)*
+1. **Same 6 Tactile Camera-Bag Themes on Phone & Camera:** All 6 tactile camera-bag themes from 「片门 GATE」 (`Leather`, `Camera Bag`, `Dot Matrix`, `Jewelry Box`, `Straw Bag`, `Cake Box`) now live right on your G100D's 960×640 screen as handcrafted 16-colour pixel art!
+2. **Same Film Library Across Camera & Phone:** Both the **65 G100D-calibrated master LUTs** and the **29 original films of 片门 GATE** are bundled in Gate Toolbox 1.4 with precomputed anti-banding 9×9×9 tables. Shoot with a look live on your G100D, then develop the `.RW2` RAW on your phone with the exact same recipe.
+3. **One Firmware Package ZIP, Both Devices:** `Gate0.9-世界大师精选65款完整包.zip` (and any custom package exported from Gate Toolbox with *"Put the LUT files in as well"*) installs onto your G100D SD card *and* imports directly into 「片门 GATE」's mobile film library.
+4. **Same 10 Real-Camera CC0 Shutter Recordings:** Shared curated audio set across camera and phone (`Leica M11`, `Hasselblad 500C`, `X100S`, `X-T3`, `Nikon Z f`, `Sony A7 IV / III`, `Canon R10`, `Olympus E-PL1`).
 
 <br clear="all" />
 
@@ -96,12 +108,13 @@ This project is built by the same author behind the companion Android photograph
 
 > **Target Requirement:** **Panasonic LUMIX DC-G100D (`MC3231`) with stock firmware `V1.5` ONLY.** Do **not** run on any other camera model or firmware version.
 
-Download from **[GitHub Releases (`v0.6.0`)](https://github.com/hhhjames/gate-on-g100d/releases)**:
-- **`Gate-Toolbox-0.6-win64.zip`** — Recommended for Windows 10/11 x64 users (portable, no Python needed; contains Gate 0.6, `NOVALUTS.BIN`, 29 GATE films, and 10 shutter recordings).
-- **`G100DLDR.BIN` / `NOVALUTS.BIN` / `SHUTTER.SND`** — Standalone SD card files for manual copy or Linux/macOS CLI users.
-- **`flash-assets-v1.5-{key,loader,restore}.zip`** — Only needed for **Route B (Persistent Flash)** and `1.53` restoration (3 split 105 MB standard ZIPs containing upstream project-signed containers from `SodaPromise/nova-on-g100d`; SHA-256 verified against `port/installer/flash_manifest.json`).
+Download from **[GitHub Releases (`v0.9.0`)](https://github.com/hhhjames/gate-on-g100d/releases)**:
+- **`Gate-Toolbox-0.9-win64.zip`** — Recommended for Windows 10/11 x64 users (portable, zero Python needed; contains Gate 0.9, `NOVALUTS.BIN`, 65 master LUTs, 29 GATE films, and 10 shutter recordings).
+- **`Gate0.9-世界大师精选65款完整包.zip`** — All-in-one shareable package (Gate 0.9 + all 65 calibrated master LUTs w/ retro box art + 4 real shutter sounds; drop into Toolbox → Packages or import into mobile 「片门 GATE」).
+- **`G100DLDR.BIN` / `MYLUTS.BIN` / `NOVALUTS.BIN` / `SHUTTER.SND`** — Standalone SD card files for direct copy (upgrading from Gate 0.6 with Flash loader installed takes 5 seconds: just replace these files on your SD card, zero Flash writes!).
+- **`flash-assets-v1.5-{key,loader,restore}.zip`** (on **[v0.6.0 Release](https://github.com/hhhjames/gate-on-g100d/releases/tag/v0.6.0)**) — Only needed once for **Route B (Persistent Flash `1.51 → 1.52`)** and `1.53` factory restoration.
 
-#### Camera Pre-Flight Setup (Do This First)
+#### Camera Pre-Flight Setup
 1. Confirm camera menu **Version Disp.** shows **Body V1.5** (`DC-G100D`).
 2. Set **`Fn4` → `AF/AE LOCK`**, **Photo Style → `Standard`**, and **Economy / Sleep Mode → `OFF`**.
 3. On Windows, the first time you connect the camera in service mode (`Fn4 + WB + DISP + ON`), use [Zadig](https://zadig.akeo.ie/) (`Options → List All Devices`) to install **`WinUSB`** on **`04DA:2370`** ONLY (**never** touch `04DA:2372`, which is USB Storage).
@@ -110,23 +123,22 @@ Download from **[GitHub Releases (`v0.6.0`)](https://github.com/hhhjames/gate-on
 
 #### Route A · Temporary RAM Mode (Zero Flash Writes — Start Here!)
 
-Best for your first test. Never writes camera Flash; removing the battery restores 100% stock state immediately.
+Never writes camera Flash; removing the battery for 5 seconds restores 100% stock state immediately.
 
 - **Via Gate Toolbox (GUI):** Open `Gate Toolbox.exe` → **First setup** → choose **Try it first** and follow the 5 guided steps.
 - **Via CLI (from repo root):**
   ```powershell
   python -m pip install -r port/installer/requirements.txt
 
-  # 1. Put Gate 0.6 + NOVALUTS.BIN + SHUTTER.SND on the SD card root (replace E:\ with your SD drive)
-  Copy-Item dist\gate-0.6\G100DLDR.BIN, dist\gate-0.6\SHUTTER.SND, port\dist\firmware-v0.913\NOVALUTS.BIN E:\
+  # 1. Copy Gate 0.9 + 65-LUT MYLUTS.BIN + NOVALUTS.BIN + SHUTTER.SND to SD root (replace E:\ with your SD drive)
+  Copy-Item dist\gate-0.9\G100DLDR.BIN, dist\gate-0.9\MYLUTS.BIN, dist\gate-0.9\SHUTTER.SND, port\dist\firmware-v0.913\NOVALUTS.BIN E:\
 
-  # 2. Put the SD card back in the camera. Switch OFF, plug USB, hold Fn4 + WB + DISP and switch ON.
-  #    Wait 90 seconds, then run (4 resumable rounds, 62 halfwords total):
+  # 2. Insert SD card -> OFF -> plug USB -> hold Fn4 + WB + DISP + ON -> wait 90 seconds -> run (4 resumable rounds):
   python -B port/installer/g100d_installer.py ram
-  #    Between rounds: unplug USB -> switch OFF (DO NOT pull battery!) -> hold Fn4+WB+DISP + ON -> plug USB -> wait 90s -> re-run.
+  #    Between rounds: unplug USB -> OFF (DO NOT pull battery!) -> Fn4+WB+DISP+ON -> plug USB -> wait 90s -> re-run.
 
-  # 3. After round 4 reports "installed": unplug USB -> switch OFF -> switch ON (keep battery in!).
-  #    Top of LCD shows "Gate ready" ("Gate 已就绪"). Long-press DISP (0.4 s) to open Gate!
+  # 3. After round 4 reports "installed": unplug USB -> OFF -> ON (keep battery in!).
+  #    LCD shows "Gate ready" ("Gate 已就绪"). Long-press DISP (0.4 s) to open Gate!
   ```
 - **Revert:** Pull the battery for 5 seconds (or run `python -B port/installer/g100d_installer.py ram --undo`).
 
@@ -134,96 +146,81 @@ Best for your first test. Never writes camera Flash; removing the battery restor
 
 #### Route B · Persistent Flash Mode (`1.51 → 1.52`, Reversible via `1.53`)
 
-Installs a 92-byte Stage-1 SD loader and the project public key (~192 bytes diff) in Flash using Panasonic's own updater. **Survives battery changes**; all future firmware/LUT/sound updates are a **5-second SD card file swap** with zero Flash writes.
+Installs a 92-byte Stage-1 SD loader and the project public key (~192 bytes diff) in Flash via Panasonic's own updater. **Survives battery changes**; all future firmware/LUT/sound updates are a **5-second SD file swap** with zero Flash writes.
 
-> **⚠️ Flash Risk Warning:** The camera writes Flash twice during installation (`1.51` and `1.52`) and once during `1.53` restoration. Power loss or card removal during the update progress bar can permanently brick the camera with no independent unbrick tool. Use a **fully charged (4-bar) battery** and never touch switches, battery, or SD card while updating.
+> **⚠️ Flash Risk Warning:** Power loss or card removal during the `1.51 / 1.52 / 1.53` update bar can permanently brick the camera with no independent unbrick tool. Always use a **fully charged (4-bar) battery** and never touch switches, battery, or SD card while updating.
 
-- **Via Gate Toolbox (GUI):**
-  1. Download all three `flash-assets-v1.5-{key,loader,restore}.zip` files from Releases and extract their `key/`, `loader/`, `restore/` folders into `data/flash_assets/` (or click **Open the folder** in **First setup → Install**).
-  2. Open **First setup** → choose **Install** and follow the 9 guided steps.
-- **Via CLI (from repo root, after extracting `flash-assets-v1.5-{key,loader,restore}.zip` into `port/installer/`):**
+- **Via Gate Toolbox (GUI):** Place extracted `key/`, `loader/`, `restore/` folders (from `flash-assets-v1.5-{key,loader,restore}.zip` in `v0.6.0` Release) into `data/flash_assets/`, then open **First setup → Install** and follow the 9 guided steps.
+- **Via CLI (from repo root):**
   ```powershell
-  # Step 1 (1.51 Key): Format SD card IN THE CAMERA first, then stage ONLY 1.51 G100DV15.bin in SD root
+  # Step 1 (1.51 Key): Format SD card IN THE CAMERA first, then stage ONLY 1.51 G100DV15.bin
   python -B port/installer/g100d_installer.py flash-card --step key --sd E:\
 
-  # Step 2: Insert SD card into camera. Enter service mode (Fn4+WB+DISP+ON), wait 90s, run (2 rounds, 32 halfwords):
+  # Step 2: Service mode (Fn4+WB+DISP+ON), wait 90s, run 2 rounds (32 halfwords):
   python -B port/installer/g100d_installer.py flash-key
-  #   Between round 1 & 2: unplug USB -> OFF (keep battery!) -> Fn4+WB+DISP+ON -> plug USB -> wait 90s -> re-run.
-  #   After round 2 reports "installed": unplug USB WITHOUT turning off or pulling battery -> press PLAYBACK -> confirm Ver 1.51 -> wait for auto-reboot (~2.5 min).
+  #   After round 2 reports "installed": unplug USB WITHOUT turning off -> press PLAYBACK -> confirm Ver 1.51 -> wait for reboot (~2.5 min).
 
-  # Step 3 (1.52 Loader): Format SD card IN THE CAMERA again, then stage ONLY 1.52 G100DV15.bin in SD root
+  # Step 3 (1.52 Loader): Format SD card IN THE CAMERA again, stage ONLY 1.52 G100DV15.bin
   python -B port/installer/g100d_installer.py flash-card --step loader --sd E:\
-  #   Insert SD card -> normal power ON (no service mode) -> press PLAYBACK -> confirm Ver 1.52 -> wait for auto-reboot (~3 min).
+  #   Normal power ON -> press PLAYBACK -> confirm Ver 1.52 -> wait for reboot (~3 min).
 
-  # Step 4: Delete G100DV15.bin from SD card, then copy Gate 0.6 files to SD root:
+  # Step 4: Delete G100DV15.bin and copy Gate 0.9 files (including the 65-LUT MYLUTS.BIN) to SD root:
   Remove-Item E:\G100DV15.bin
-  Copy-Item dist\gate-0.6\G100DLDR.BIN, dist\gate-0.6\SHUTTER.SND, port\dist\firmware-v0.913\NOVALUTS.BIN E:\
+  Copy-Item dist\gate-0.9\G100DLDR.BIN, dist\gate-0.9\MYLUTS.BIN, dist\gate-0.9\SHUTTER.SND, port\dist\firmware-v0.913\NOVALUTS.BIN E:\
   ```
-- **Temporary Disable (No Flash Write):** Rename `G100DLDR.BIN` → `G100DLDR.OFF` (or click **Switch off** in Toolbox → Restore and check). The camera boots 100% stock.
-- **Full Factory Restore (`1.53`):** Format SD in-camera, stage `flash-card --step restore --sd E:\` (sole `G100DV15.bin`), normal power ON with full battery, press PLAYBACK, confirm `1.53`, wait for reboot, then delete `G100DV15.bin`.
+- **Temporary Stock Boot (No Flash Write):** Rename `G100DLDR.BIN` → `G100DLDR.OFF` (or click **Switch off** in Toolbox).
+- **Full Factory Restore (`1.53`):** Format SD in-camera → `flash-card --step restore --sd E:\` → full battery → normal power ON → press PLAYBACK → confirm `1.53` → wait for reboot → delete `G100DV15.bin`.
 
 ---
 
-### Real-Hardware Pitfalls & Practical Notes (Read Before Flashing!)
+### Real-Hardware Pitfalls & Practical Notes
 
-Every item below was hit and solved on a real DC-G100D V1.5 body:
-
-1. **Pressing `PLAYBACK` enters photo viewer instead of prompting `Ver 1.51 / 1.52 / 1.53`:**
-   - **Why:** Panasonic's updater silently skips `G100DV15.bin` if **any other `.bin` file** (`G100DLDR.BIN`, `MYLUTS.BIN`, `NOVALUTS.BIN`, `OSD.BIN`) exists in the SD root, or if the SD filesystem has dirty/non-camera entries.
-   - **Fix:** Format the SD card **inside the camera**, then place **ONLY ONE `.bin` file (`G100DV15.bin`)** in the root directory.
-2. **`USBTimeoutError: [Errno 10060]` during RAM or `flash-key` USB rounds:**
-   - **Why:** Service mode (`04DA:2370`) has a limited write budget per boot and needs settling time.
-   - **Fix:** Always wait **90 seconds** after entering service mode before writing. If a timeout occurs, **DO NOT pull the battery**: unplug USB → switch `OFF` → hold `Fn4 + WB + DISP` + switch `ON` → plug USB → wait 90 s → re-run. Already-written halfwords remain in standby RAM and are automatically resumed.
-3. **Accidentally installing WinUSB on `04DA:2372` instead of `04DA:2370`:**
-   - `04DA:2370` = Service mode (needs WinUSB). `04DA:2372` = Normal USB mass storage (keep Windows default driver!).
-4. **Pulling the battery during RAM mode or between `flash-key` rounds:**
-   - Warm `OFF → ON` (battery stays inside) preserves standby RAM; opening the battery door wipes temporary patches immediately.
-5. **Custom shutter sound doesn't play:**
-   - Custom sounds replace the **Electronic Shutter (`ESHTR`)** only (mechanical shutter clicks physically). Enable Electronic Shutter and turn **Electronic Shutter Volume** ON in the camera's stock menu, then pick a sound in Gate Settings → Shooting → Shutter sound.
-6. **Strict 8.3 filenames in SD root:**
-   - G100D RTOS ignores long (>8.3) filenames. Always use exact names: `G100DLDR.BIN`, `NOVALUTS.BIN`, `MYLUTS.BIN`, `SHUTTER.SND`, `NOVA.CFG`, `PROBE.REQ`.
-7. **Camera hangs after adding a bad LUT/file (when Flash loader is installed):**
-   - Pull the battery, remove the SD card (or rename `G100DLDR.BIN` to `G100DLDR.OFF`), and boot stock. **Never** rush to flash `1.53` just to fix an SD-side hang.
-8. **Delete `G100DV15.bin` after `1.52` / `1.53` finishes:**
-   - Otherwise pressing PLAYBACK keeps offering the firmware update prompt.
+1. **Pressing `PLAYBACK` enters photo viewer instead of prompting `Ver 1.51 / 1.52 / 1.53`:** Format the SD card **inside the camera** and place **ONLY ONE `.bin` file (`G100DV15.bin`)** in root (any extra `.bin` causes Panasonic's updater to silently skip it).
+2. **`USBTimeoutError: [Errno 10060]` during RAM or `flash-key` rounds:** Always wait **90 seconds** after entering service mode. On timeout, **DO NOT pull the battery** — unplug USB → switch `OFF` → `Fn4 + WB + DISP + ON` → plug USB → wait 90 s → re-run (resumes automatically).
+3. **Zadig driver:** Install `WinUSB` on **`04DA:2370`** ONLY; never touch `04DA:2372` (USB storage).
+4. **Custom shutter sounds:** Replace **Electronic Shutter (`ESHTR`)** only; turn Electronic Shutter & Electronic Shutter Volume ON in camera menu, then select a sound in `DISP → Shoot → Shutter sound`.
+5. **Strict 8.3 filenames:** Keep exact uppercase names in SD root (`G100DLDR.BIN`, `NOVALUTS.BIN`, `MYLUTS.BIN`, `SHUTTER.SND`, `NOVA.CFG`, `PROBE.REQ`, plus any direct-drop `MYLOOK.CUB` / `CINEMA.VLT`).
+6. **SD-side hang recovery (with Flash loader):** Never rush to flash `1.53`! Pull the battery, remove the SD card or rename `G100DLDR.BIN` → `G100DLDR.OFF` to boot 100% stock.
+7. **Delete `G100DV15.bin`** from SD root immediately after `1.52` or `1.53` finishes.
 
 ---
 
 ### Camera Controls Quick Reference
 
-Long-press **`DISP` (~0.4 s)** to open Gate. Short-press **`DISP`** stays stock.
+Long-press **`DISP` (~0.4 s)** to open Gate. Short-press **`DISP`** stays 100% stock.
 
-| Control | Film Page | Tuning Parameter | Full Menu |
+| Control | Film Page | Tuning Parameter | Full Studio Menu |
 |---|---|---|---|
 | **Rear Dial / ▲ ▼** | Select film (applies on pause) | Rear dial adjusts value; ▲ ▼ switches parameter | Move row |
 | **◀ ▶** | Switch series tab | Adjust value | Change setting |
-| **Front Dial** | Jump to tuning (Strength / Warmth / Contrast…) | Switch parameter | Switch menu page |
-| **`Fn1`** | Toggle Off / restore film | Reset current parameter | Reset Picture page |
+| **Front Dial** | Jump to tuning (Strength / Warmth / Contrast…) | Switch parameter | Switch menu tab |
+| **`Fn1`** | Toggle Off / restore film | Reset current parameter | Reset Picture tab |
 | **`Fn2`** | Pin/unpin to Film Case (片匣) | Reset all tuning for this film | Back |
-| **`DISP`** | Open menu; hold to peek clean image | Same | Back to film; hold to peek |
-| **`SET` / `PLAY` / Tap image** | Confirm & close | Confirm & close | `SET` select, `PLAY` exit |
-| **Half-shutter** | Keep choice, focus & shoot immediately | Same | Same |
-
-Touchscreen: tap a row to load, tap again or tap live view to close; tap top series tabs; vertical swipe scrolls list, horizontal swipe switches series.
+| **`DISP`** | Open Studio Menu; hold to peek original | Same | Back to film; hold for clean full-screen live view |
+| **`SET` / `PLAY` / Tap image** | Confirm & close | Confirm & close | `SET` toggle/dial, `PLAY` / tap live cutout exits |
+| **Touch shortcuts** | **Tap bottom-right canister = instant A/B original**; **tap pin badge = favorite** | Swipe dial tape | Tap tabs/rows; tap 3:2 live cutout to shoot |
 
 ---
 
 ### Build & Tests (For Developers)
 
 ```bash
-# 1. Run Gate Toolbox tests (30 tests — card, LUTs, shutter sounds, packages, mock USB)
-python -B toolbox/tests/test_toolbox.py
+# 1. Build Gate 0.9 ARM firmware (requires arm-none-eabi-gcc in ../.toolchain and Python + numpy)
+python -B port/developer/s9_bridge/gate_font.py
+python -B port/developer/s9_bridge/arm.py standard
 
-# 2. Run RAM/Flash installer offline tests (17 tests)
+# 2. Run Unicorn ARM Cortex-A7 emulated camera tests (84 tests, peak < 6.0 M instructions)
+python -B port/developer/tests/run.py standard
+
+# 3. Run Gate Toolbox 1.4 tests (31 tests) & Installer offline tests (17 tests)
+python -B toolbox/tests/test_toolbox.py
 python -B port/installer/tests/test_installer.py
 
-# 3. Build Gate 0.6 ARM firmware (requires arm-none-eabi-gcc in ../.toolchain and Python + numpy)
-sh port/developer/build.sh standard
+# 4. Regenerate 65 calibrated world LUTs + precomputed anti-banding tables
+python -B tools/gen_world_luts.py
+python -B toolbox/films/make_tables.py
 
-# 4. Run Unicorn ARM Cortex-A7 emulated camera tests (78 standard + 39 cache16 = 117 tests)
-python -B port/developer/tests/run.py
-
-# 5. Build standalone Windows portable Toolbox (.exe, zero downloads)
+# 5. Build standalone Windows portable Toolbox 1.4 (.exe, zero downloads)
 python -B toolbox/make_release.py dist_toolbox --name "Gate Toolbox"
 ```
 
@@ -231,22 +228,13 @@ python -B toolbox/make_release.py dist_toolbox --name "Gate Toolbox"
 
 | Path | Description |
 |---|---|
-| `core/` | Upstream NOVA core sources (`frxncyyy/nova`) |
-| `port/` | G100D port (`developer/` ARM firmware & Unicorn tests, `installer/` RAM/Flash host engine & manifest, `docs/` upstream guides, `dist/` upstream baseline) |
-| `dist/gate-0.6/` | Prebuilt verified Gate 0.6 `G100DLDR.BIN`, default CC0 `SHUTTER.SND`, and `SHA256SUMS.txt` |
-| `toolbox/` | **Gate Toolbox 1.1** desktop webview app (`gate_toolbox.py`, `packs.py`, `luts.py`, `sounds.py`, `card.py`, `films/gate-films.zip`, `web/`, `make_release.py`, `tests/`) |
-| `tools/` | Standalone LUT compiler (`make_luts.py`, `lut_fit.py`, `lut_tone.py`), shutter audio processor (`make_sound.py`), 10 CC0 shutter recordings (`shutter/`), OSD viewer (`osd_view.py`) |
-| `design/` | Gate UI typography/palette/film-description build sources (`gate_font.py` / `gate_tables.py` inputs) |
+| `core/` | Upstream NOVA core sources (`frxncyyy/nova`) + anti-cast `cube.c` direct `.CUB`/`.VLT` converter |
+| `port/` | G100D port (`developer/` ARM firmware, `gate_box.inc`, `gate_bag.inc`, 84 Unicorn tests; `installer/` RAM/Flash host engine & manifest) |
+| `dist/gate-0.9/` | Prebuilt verified Gate 0.9 `G100DLDR.BIN`, 65-LUT `MYLUTS.BIN`, default CC0 `SHUTTER.SND`, `SHA256SUMS.txt` |
+| `toolbox/` | **Gate Toolbox 1.4** desktop app (`gate_toolbox.py`, `packs.py`, `luts.py`, `sounds.py`, `card.py`, `films/world-luts.zip`, `films/gate-films.zip`, `web/`, `make_release.py`, `tests/`) |
+| `tools/` | Anti-banding LUT fitter (`lut_fit.py`), 65-LUT OKLab generator (`gen_world_luts.py`), tactile bag pixel-art extractor (`gen_bag_themes.py`), `GBOX` box encoder (`lut_box.py`), `make_luts.py`, `make_sound.py`, 10 CC0 shutter recordings (`shutter/`) |
 | `AGENTS.md` | Structured execution playbook & safety guardrails for AI coding/deployment agents |
-| `CHANGES.md` | Full version changelog from `mod 1` through `Gate 0.6 / Toolbox 1.1` |
-
----
-
-### License & Credits
-
-- **License:** Built on NOVA (`frxncyyy`, `SodaPromise`), licensed under **MIT + Commons Clause** ([`LICENSE`](LICENSE)): source-available, free to use, modify, and share — **commercial sale is strictly prohibited**.
-- **Third-Party Notices:** See [`THIRD_PARTY_NOTICES.md`](THIRD_PARTY_NOTICES.md), [`tools/shutter/CREDITS.md`](tools/shutter/CREDITS.md) (10 CC0 shutter recordings), and [`toolbox/films/README.md`](toolbox/films/README.md) (29 CC BY-SA 4.0 / CC BY 4.0 films).
-- **Disclaimer:** Independent community project, not affiliated with or endorsed by Panasonic, Leica, Hasselblad, Fujifilm, Nikon, Sony, Canon, Olympus, or Kodak. Brand names describe hardware or recorded cameras only. Use at your own risk.
+| `CHANGES.md` | Full version changelog from `mod 1` through `Gate 0.9 / Toolbox 1.4` |
 
 ---
 ---
@@ -257,163 +245,101 @@ python -B toolbox/make_release.py dist_toolbox --name "Gate Toolbox"
 
 ### 这是什么项目？
 
-**Gate on G100D**（`Gate 0.6` / 内部版本 `V0.913 mod 8`，配套 **Gate 工具箱 1.1**）是面向 **松下 LUMIX DC-G100D（内部型号 MC3231，机身固件 V1.5）** 深度打磨的社区固件与桌面工具箱，基于 [`frxncyyy/nova`](https://github.com/frxncyyy/nova) 和 [`SodaPromise/nova-on-g100d`](https://github.com/SodaPromise/nova-on-g100d) 演化而来。
+**Gate on G100D**（`Gate 0.9` / 内部版本 `V0.913 mod 11`，配套 **Gate 工具箱 1.4**）是面向 **松下 LUMIX DC-G100D（内部型号 MC3231，机身固件 V1.5）** 深度打磨的社区胶片固件与桌面工具箱，基于 [`frxncyyy/nova`](https://github.com/frxncyyy/nova) 与 [`SodaPromise/nova-on-g100d`](https://github.com/SodaPromise/nova-on-g100d) 演化而来。
 
-> **真机实测确认：** **RAM 临时启动** 与 **Flash 固化（`1.51 → 1.52`）** 两条路线，以及最新的 **Gate 0.6** 固件（实机 `PROBE.TXT` 确认 `HK=01FF`、`SND=050300C0` 声音表定位成功，无任何关机卡死与 SD 卡冲突），均已由作者在真实 DC-G100D V1.5 机身上亲自跑通并日常实拍验证。
-
----
-
-### Gate 0.6 到底优化了什么？（相比原厂与早期版本的真实体验升级）
-
-Gate 0.6 的每一项改动，都来自作者在真实 DC-G100D 上一轮轮外拍、踩坑、推倒重来后的取舍：
-
-1. **找片靠文字列表，认片靠胶片罐 —— 兼顾效率与仪式感**
-   - 系列名排在屏幕顶部像标签页一样一目了然；左侧一次展开 7 卷，每行配有专属色带小胶片罐，当前装上的那一卷大胶片罐立在右下角。
-   - 左侧半透明底色向右自然渐淡，**画面右半边始终 100% 干净无遮挡**，换胶片时能直接看清实景色彩变化。
-   - 操作方向完全符合直觉：列表是竖的，**上下 / 后拨轮选片**；标签是横的，**左右换系列**；**前拨轮直接调浓度、冷暖、对比、高光、阴影、饱和、颗粒**。
-2. **去掉冗余的“五卷”，每卷自带独立调校记忆 + 自定义片匣**
-   - 每一卷内置胶片和自定义 LUT 都会自动记住自己的调校参数（最多 40 组，存入 `NOVA.CFG`）。
-   - 按 `Fn2` 一键放进/移出顶部第一个标签 **「片匣」**，常拍的几卷抬手就能切到。
-3. **坚持“零快门延迟”与“零关机卡死”的底线**
-   - 实机测试发现：17³ 软件静态直出会让单张拍照卡住 12–15 秒，而 `0x04DBD87E` 红晕钩子会在拍完照关机时卡死在 `LUMIX` 界面必须扣电池。
-   - Gate 0.6 **果断砍掉这两个拖累可用性的坑**，全链路只走 **9×9×9 硬件 ISP LUT**（配合 `tools/lut_fit.py` 感知色差拟合，支持松下 V-Log、富士 F-Log/F-Log2、索尼 S-Log3、佳能 C-Log3、ARRI LogC3 与 Rec.709），拍照、连拍、录像、回放、关机全程零卡顿；短按 `DISP` 保持 100% 原厂切屏（彻底消除防抖图标闪烁）；所有 SD 卡读写严格限定在取景界面（`0x06A41D8C == 1`），绝不与 USB 存取或关机冲突。
-4. **真机电子快门声替换（已在 V1.5 真机定位成功）**
-   - 彻底弃用生硬的程序合成音，内置 **4 款默认 + 6 款一键可选 = 共 10 台真机 CC0 录音**（徕卡 M11 单张/短版、哈苏 500C、富士 X100S 镜间快门、富士 X-T3、尼康 Z f、索尼 A7 IV、索尼 A7 III、佳能 R10、奥林巴斯 E-PL1）。
-   - `tools/make_sound.py` 的 `voice()` 专为相机微型喇叭做过低频泛音重建与响度匹配；同时支持在工具箱里拖入自己的 `mp3 / wav / m4a / flac / ogg` 录音，自动识别每一声快门、拖动波形裁剪起点并试听后写入 `SHUTTER.SND`（最多 8 个）。
-5. **Gate 工具箱 1.1 + 自制固件包（安全分享一整套“相机人格”）**
-   - Windows 便携单目录双击即用（免装 Python、不联网、中英文随时切换），涵盖更新、快门声、LUT、**固件包**、首次安装（RAM & Flash 全程引导）、恢复与诊断。
-   - **自制固件包**：把 Gate、精选 LUT 和快门声打成一个 `.zip`，方便自己存几套方案或分享给同好。打开别人发的固件包时，工具箱会校验全部哈希与数据边界，先预览色带、试听快门声，再决定写入 SD 卡或收进自己的库；**写入卡里的固件程序永远来自工具箱自身，绝不执行外来二进制**。
+> **真机与仿真双重验证：** **RAM 临时启动** 与 **Flash 固化（`1.51 → 1.52`，可 `1.53` 恢复原厂）** 两条路线均已在真实 DC-G100D V1.5 机身上实拍跑通（`HK=01FF`、`SND=050300C0` 声音表定位成功，零关机卡死、零 SD 卡冲突）；**Gate 0.9** 全量通过 **132 / 132 项自动化测试**（84 项 ARM Unicorn 仿真 + 31 项工具箱 1.4 + 17 项安装器），峰值单步指令稳在 **5.8 M**（< 6.0 M 响应红线），全部 UI + 65 款大师 LUT + 29 款片门胶片中文字形 **0 缺失**。
 
 ---
 
-### 相机 × 电脑 × 手机：「片门 GATE」三端联动生态与未来畅想
+### Gate 0.9 对比 Gate 0.6（`v0.6.0`）到底升级了什么？
+
+| 维度 | Gate 0.6 (`v0.6.0`) | Gate 0.9 (`v0.9.0`) + 工具箱 1.4 全面跃升 |
+|---|---|---|
+| **大师级精选 LUT 库（内置进固件包）** | 默认不带精选 LUT 库；内置 96 卷胶片与 65 款包内 LUT 存在较多重复凑数 | **10 大分类 · 65 款全球大师与名厂 LUT 直接内置于 Gate 0.9（`SD卡/MYLUTS.BIN`）**：**哈苏中画幅（6）**、**徕卡德味（6）**、**富士神配方（8）**、**理光 GR（5）**、**森山大道黑白+彩色（4）**、**相机直出色（索尼/尼康RED/佳能/松下S9/适马，6）**、**电影工业（8）**、**大师摄影（7）**、**日系空气（6）**、**传奇胶卷（9）**，全部去重精选并配专属复古盒面。同时对内置老胶片彻底瘦身遴选（96→**43 卷真经典**，包内 LUT 65→**7 款独门精品**）。 |
+| **G100D 防断层 & 防偏色色彩校对** | 逐点最小二乘拟合 + 分段 HSV 调色，9×9×9 6-bit 硬件表在蓝天与高光偶有断层或色度翻转 | **G100D 专项抗断层/抗偏色色彩引擎**：有效 sRGB 色域三维二阶曲率拟合器（`lut_fit.py`）+ 单调/中性死区灰轴求解 + **C² 平滑线性光 OKLab 配方引擎** + 高光钟形自然回白 + 维纳斯引擎人像肤色去黄绿校正。实测 **0 / 65 高光色度翻转**、**蓝天渐变断层降幅约 70%**、**平均硬件色差仅 0.95 ΔE**；SD 根目录直读 `.CUB`/`.VLT` 转换器（`cube.c`）亦同步防偏色。 |
+| **片门六大相机包像素材质主题** | 单一深色半透明皮肤 | **7 套实时切换主题（`DISP → 显示 → 主题皮肤`）**：保留默认纯净 **经典青柠**，新增 **6 套还原自「片门 GATE」原版素材的 16 色像素材质主题**（仅 4,944 B ROM、零静态 RAM，告别单纯换色）：**皮口袋**（荔枝纹鞍革+马鞍缝线+黄铜暗扣）、**摄影包**（弹道尼龙+战术织带+焦橙拉片）、**点阵**（午夜 OLED+Bayer 暖金像素光场+3×3 发光格+像素 LED 开关）、**首饰盒**（菱格樱花粉绒+珍珠串+鎏金珠角+金托珍珠）、**草编篮**（手工藤编+蓝白格纹蕾丝+绣边小雏菊）、**小蛋糕**（开心果奶油+裱花花边+双色糖珠框+红樱桃）。 |
+| **全屏暗房 `DISP` 菜单 + 3:2 实时取景窗** | 窄侧栏文字菜单 | 全新 **`960×640` 全屏暗房控制台**：左侧带开关胶囊按钮与数值进度条，右侧开出 **100% 无遮挡的精确 3:2 实时取景窗**，调影调/分色/构图框时右侧画面实时套 LUT 联动；点取景窗直接退回开拍，按住 `DISP` 全屏净图预览。 |
+| **哈苏 `65:24 XPan` 电影宽幅构图框** | 仅常规比例，框外压暗需手动调 | `拍摄 → 构图框` 新增 **哈苏 `65:24 XPan`** 宽幅构图线，选电影/宽幅构图框时自动联动 **80% 框外压暗**（可调全黑），搭配「哈苏 XPan 彩/黑白」一键沉浸宽幅取景（原片与视频不裁切）。 |
+| **真实胶片盒正面 + 带齿孔胶卷实罐 + 自定义盒面** | 左侧为纯色小罐 | 左侧升级为 **15 套原厂 1:1 复刻平面零售胶片盒正面**（Velvia 50/100、Portra、Gold、CineStill 800T、Tri-X、HP5+、宝丽来 600 等），右下角独立陈列**拉出带齿孔 35mm 片头的写实胶卷罐**；工具箱支持为任意 LUT 上传图片生成 **`48×64` 16 色复古胶印盒面（`GBOX`）**。 |
+| **SD 根目录直读 LUT & 触屏手感升级** | 每次加新 LUT 必须电脑重打包 `MYLUTS.BIN` | **直接把 8.3 短名 `.CUB` 或松下 12-bit `.VLT` 扔进 SD 卡根目录**（或 `\LUTS\`）开机即自动转换直读；新增**点右下角胶卷罐 = 瞬间 A/B 原图对比**、**点选中行小方框 = 一键收藏进片匣**、`当前/总数` 页码与精密镜头环刻度尺。 |
+
+---
+
+### 内置 10 大分类 · 65 款大师 LUT 完整清单（已直接写入 Gate 0.9）
+
+1. **哈苏中画幅（6）**：哈苏自然色 HNCS / 哈苏人像 / 哈苏 XPan 彩 / 哈苏 XPan 黑白（橙滤镜建筑风）/ 哈苏鲜艳 / 飞思商业色 IQ4
+2. **徕卡德味（6）**：徕卡 M9 CCD / 徕卡经典 / 徕卡永恒 (Eternal) / 徕卡当代 (Contemporary) / 徕卡黄铜 (Brass) / 徕卡硒调黑白 (M11 Monochrom)
+3. **富士神配方（8）**：经典负片 NC / 怀旧负片 NN / 经典正片 CC / 富士 Reala Ace / 古巴负片 / 太平洋蓝 / 盛夏微光 / 富士乙女粉
+4. **理光 GR（5）**：GR 正片 / GR 负片 / GR 高对比黑白 / GR 复古 / GR 漂白
+5. **森山大道（4）**：挑衅黑白 / 新宿彩色 / 暗夜霓虹 / 闪光街拍
+6. **相机直出色（6）**：索尼电影感 (S-Cinetone) / 索尼 FL 胶片 / 尼康 RED 影调 (CineBias) / 佳能温柔人像 / 松下 S9 胶片 / 适马青蓝 (Powder Blue)
+7. **电影工业（8）**：柯达 2383 暖·冷 / 柯达 2393 复古 / ARRI 自然影调 / 16mm 胶片感 (CinePrint16) / 花样年华 / 堕落天使 / 韦斯安德森
+8. **大师摄影（7）**：莱特纽约 / 艾格尔斯顿 / 斯蒂芬·肖尔 / 恩斯特·哈斯 / 托德·希多 / 格雷格霓虹 / 何藩光影
+9. **日系空气（6）**：滨田英明蓝 / 川内伦子微光 / 镰仓夏日 / 东京胶片夜 / 奥山由之柔 / 京都抹茶雾
+10. **传奇胶卷（9）**：富士 400H / 富士 Natura / 宝丽来 SX-70 / Lomo 梦幻紫 / 圣诞彩负 100 / 哈曼凤凰 200 / Lomo 都市灰绿 / 东德 NC500 / 意大利 P30
+
+---
+
+### 相机 × 电脑 × 手机：「片门 GATE」三端联动生态
 
 <p align="center">
   <img src="docs/media/gate-app-poster.jpg" alt="片门 GATE 渲染的 DC-G100D 海报" width="270" align="right" />
 </p>
 
-本固件与工具箱和作者的另一款安卓摄影应用 **「片门 GATE」**（RAW 暗房、胶片库、三维机身与相机手帐）师出同门。我们希望围绕 G100D 探索一套 **相机 × 电脑 × 手机三端联动** 的轻量化创作生态：
+本固件与工具箱和作者的安卓摄影应用 **「片门 GATE」**（RAW 暗房、胶片库、三维机身与相机手帐）师出同门。在 Gate 0.9 中，三端体验进一步融为一体：
 
-- **同一套胶片，拍与修无缝衔接**：工具箱直接内置了「片门 GATE」自带的 **29 款胶片**（并预计算好了 9×9×9 相机表，一键加入秒打包）。出门在 G100D 屏幕上看着这套胶片色直接取景直出，回家连手机用同一款胶片冲 `.RW2` RAW，所见即所得。
-- **一个固件包，两头都能用**：在工具箱制作「自制固件包」时勾上「附上 LUT 原文件」，导出的同一个 `.zip` 既能给 G100D 装机，也能直接放进手机端「片门 GATE」的胶片库里一键导入，还能解压出标准 `.cube` 给其他软件用。
-- **同一批真机快门录音**：工具箱里的 10 台真机快门声，与片门 GATE 共用同一套精剪降噪的 CC0 录音素材。
-- **未来畅想**：我们希望把“折腾一台老微单”变成一种更完整的乐趣——未来在相机端（`NOVA.CFG` / `MYLUTS.BIN` / `SHUTTER.SND`）、桌面工具箱与手机暗房之间打通统一的配方规范与分享体验，让摄影同好之间只需互发一个小小的固件包，就能交换一整套胶片配方、影调微调和快门手感。*（此处仅作生态介绍与未来畅想，「片门 GATE」移动端的公开节奏将另行发布。）*
+- **同一套六大相机包皮肤**：手机端「片门 GATE」最受欢迎的 6 套材质相机包（皮口袋、摄影包、点阵、首饰盒、草编篮、小蛋糕），现在直接以像素风手绘材质与徽标搬进了 G100D 的取景与菜单屏幕。
+- **同一套胶片与大师 LUT 库**：工具箱 1.4 同时内置 **65 款防断层大师 LUT** + **29 款片门原版胶片**（全部预计算好 9×9×9 相机表）；出门用 G100D 看着拍直出，回家连手机用同一款配方冲 `.RW2` RAW。
+- **一个固件包，相机与手机两头通吃**：官方发布的 `Gate0.9-世界大师精选65款完整包.zip`（以及工具箱自制的任意固件包），既能直接写入 G100D 的 SD 卡，也能直接放进手机端「片门 GATE」胶片库一键导入。
+- **同一批 10 台真机 CC0 快门录音**：徕卡 M11、哈苏 500C、富士 X100S / X-T3、尼康 Z f、索尼 A7 IV / III、佳能 R10、奥林巴斯 E-PL1。
 
 <br clear="all" />
 
 ---
 
-### 下载与安装指南（RAM 临时体验 & Flash 固化双路线）
+### 下载与安装指南（RAM 临时启动 & Flash 固化双路线）
 
 > **硬性前提：仅适用于 Panasonic LUMIX DC-G100D（`MC3231`），机身固件版本 `V1.5`。** 其他型号或固件版本切勿尝试。
 
-前往 **[GitHub Releases (`v0.6.0`)](https://github.com/hhhjames/gate-on-g100d/releases)** 下载：
-- **`Gate-Toolbox-0.6-win64.zip`** — Windows 10/11 64 位首选（解压双击 `Gate Toolbox.exe`，免装 Python，内置 Gate 0.6、326 卷 `NOVALUTS.BIN`、29 款片门胶片与 10 款真机快门声）。
-- **`G100DLDR.BIN` / `NOVALUTS.BIN` / `SHUTTER.SND`** — 单独的 SD 卡文件（给手动拷卡或 macOS/Linux 用户）。
-- **`flash-assets-v1.5-{key,loader,restore}.zip`** — 仅 **路线 B（Flash 固化）** 与 **1.53 恢复原厂** 需要（为方便稳定下载已拆分为 3 个约 105 MB 的标准 ZIP，内含上游 `SodaPromise/nova-on-g100d` 签名的 `key / loader / restore` 三个容器及完整声明，工具会自动核对 SHA-256）。
+前往 **[GitHub Releases (`v0.9.0`)](https://github.com/hhhjames/gate-on-g100d/releases)** 下载：
+- **`Gate-Toolbox-0.9-win64.zip`** — Windows 10/11 64 位首选（解压双击 `Gate 工具箱.exe`，免装 Python，内置 Gate 0.9、65 款大师 LUT、29 款片门胶片、10 款真机快门声）。
+- **`Gate0.9-世界大师精选65款完整包.zip`** — 一键完整固件包（Gate 0.9 + 65 款防断层 LUT 及复古盒面 + 4 台真机快门声，工具箱拖入即写卡，也可导入手机「片门 GATE」）。
+- **`G100DLDR.BIN` / `MYLUTS.BIN` / `NOVALUTS.BIN` / `SHUTTER.SND`** — SD 卡单文件（**已装过 Flash 加载器的 0.6 老用户，直接覆盖 SD 卡这几个文件即可 5 秒升级到 0.9，完全不用再碰 Flash！**）。
+- **`flash-assets-v1.5-{key,loader,restore}.zip`**（位于 **[v0.6.0 Release](https://github.com/hhhjames/gate-on-g100d/releases/tag/v0.6.0)**）— 仅首次刷入 **Flash 固化路线（`1.51 → 1.52`）** 或 **`1.53` 恢复原厂** 时需要。
 
 #### 开始前的机身准备（必做）
-1. 在相机菜单「版本显示」确认机身固件为 **V1.5**。
-2. 菜单中将 **`Fn4` 设为 `AF/AE LOCK`**、照片格调设为 **「标准」**、**关闭经济/休眠模式**。
-3. Windows 首次在工程模式连接相机时，使用 [Zadig](https://zadig.akeo.ie/)（勾选 `Options → List All Devices`），**只给 `04DA:2370` 安装 `WinUSB` 驱动**（千万别选 `04DA:2372`，那是普通读卡器模式）。
+1. 相机菜单「版本显示」确认机身固件为 **V1.5**。
+2. 将 **`Fn4` 设为 `AF/AE LOCK`**、照片格调设为 **「标准」**、**关闭经济/休眠模式**。
+3. Windows 首次进入工程模式时，用 [Zadig](https://zadig.akeo.ie/)（勾选 `Options → List All Devices`）**仅给 `04DA:2370` 安装 `WinUSB`**（切勿动 `04DA:2372` USB 存储设备）。
 
----
-
-#### 路线 A · RAM 临时启动（零风险，不写 Flash，强烈建议先跑这一路）
-
-只在相机运行内存中生效，**绝不改写机身闪存**；拔掉电池 5 秒即 100% 恢复原厂。
-
-- **推荐方式（Gate 工具箱图形引导）**：打开 `Gate Toolbox.exe` → **首次安装** → 选 **「先试一次」**，按界面 5 步走完即可。
-- **命令行方式**：
+#### 路线 A · RAM 临时启动（零风险，不写 Flash，建议新手先试）
+- **图形引导**：打开 `Gate 工具箱.exe` → **首次安装** → **先试一次**，按 5 步走完。
+- **命令行**：
   ```powershell
   python -m pip install -r port/installer/requirements.txt
-
-  # 1. 把固件与资源放到 SD 卡根目录（假设 SD 卡盘符为 E:\）
-  Copy-Item dist\gate-0.6\G100DLDR.BIN, dist\gate-0.6\SHUTTER.SND, port\dist\firmware-v0.913\NOVALUTS.BIN E:\
-
-  # 2. SD 卡插回相机。关机插 USB 线，按住 Fn4 + WB + DISP 不放并拨到 ON 进入工程模式，
-  #    安静等待 90 秒后执行（共 4 轮、62 个半字，可断点续写）：
+  Copy-Item dist\gate-0.9\G100DLDR.BIN, dist\gate-0.9\MYLUTS.BIN, dist\gate-0.9\SHUTTER.SND, port\dist\firmware-v0.913\NOVALUTS.BIN E:\
+  # 卡插回相机 -> OFF -> 插线 -> 按住 Fn4+WB+DISP 拨 ON -> 等 90 秒 -> 运行（共 4 轮，中途超时不拔电池热重启续写）：
   python -B port/installer/g100d_installer.py ram
-  #    每轮之间：拔线 -> 拨到 OFF（千万别拔电池！）-> 按住 Fn4+WB+DISP 拨 ON -> 插线 -> 等 90 秒 -> 重新执行。
-
-  # 3. 第 4 轮提示 installed 后：拔掉 USB 线 -> 开关拨 OFF 再拨 ON（保持电池在机内）。
-  #    屏幕顶部出现「Gate 已就绪」即成功，长按 DISP（0.4 秒）打开 Gate！
   ```
-- **撤回**：拔下电池 5 秒，或运行 `python -B port/installer/g100d_installer.py ram --undo`。
+- **撤回**：拔下电池 5 秒即 100% 恢复原厂。
+
+#### 路线 B · Flash 固化加载器（`1.51 → 1.52`，拔电池不掉，可 `1.53` 恢复）
+> **⚠️ 刷写 Flash 风险提示：** 升级进度条期间断电或拔卡可能导致相机变砖。请务必使用 **满电四格电池**，并在写入 `1.51 / 1.52 / 1.53` 升级包前**先在相机内格式化 SD 卡**，确保卡根目录**只存在唯一一个 `G100DV15.bin`**（无其他 `.bin` 文件）。
+
+- **图形引导**：下载 `v0.6.0` Release 中的三个 `flash-assets-v1.5-{key,loader,restore}.zip` 解压至工具箱 `data/flash_assets/`，打开 **首次安装 → 装进相机** 按 9 步引导完成即可。
+- **日常升级 / 停用**：固化完成后，每次升级 Gate 只换 SD 卡文件；改名 `G100DLDR.BIN → G100DLDR.OFF` 即可临时回到 100% 原厂系统。
 
 ---
 
-#### 路线 B · Flash 固化加载器（`1.51 → 1.52`，拔电池不掉，可用 `1.53` 恢复原厂）
+### 操作实施过程中的注意事项与真机踩坑清单
 
-通过松下官方升级器分两步向机身 Flash 写入公钥与 **92 字节 Stage-1 SD 加载器**（整包程序差异约 192 字节）。完成后**随便换电池都不会掉固件**，以后升级固件、换 LUT、换快门声只需 **5 秒替换 SD 卡文件**，再也不必碰 Flash。
-
-> **⚠️ 刷写 Flash 风险提示：** 安装会改写两次机身 Flash（`1.51` 与 `1.52`），恢复原厂会改写一次（`1.53`）。**升级进度条期间断电或拔卡可能导致相机永久变砖且目前没有独立救砖手段。** 务必使用 **满电四格电池**，进度条走完自动重启前绝不碰任何开关、电池和 SD 卡。
-
-- **推荐方式（Gate 工具箱图形引导）**：
-  1. 从 Release 下载全部三个 `flash-assets-v1.5-{key,loader,restore}.zip`，将其中的 `key`、`loader`、`restore` 三个文件夹解压放进工具箱的 `data/flash_assets/`（可在 **首次安装 → 装进相机** 里点「打开文件夹」）。
-  2. 按页面 9 步引导逐步完成，工具箱会自动校验 SHA-256、清理根目录多余 `.bin` 并倒计时等待。
-- **命令行方式（将三个 `flash-assets-v1.5-{key,loader,restore}.zip` 解压至 `port/installer/` 后）**：
-  ```powershell
-  # 第 1 步（1.51 写入项目公钥）：先在相机内格式化 SD 卡！再仅写入 1.51 升级包：
-  python -B port/installer/g100d_installer.py flash-card --step key --sd E:\
-
-  # 第 2 步：卡插回相机，进工程模式（Fn4+WB+DISP+ON），等 90 秒，分 2 轮写入临时公钥（32 个半字）：
-  python -B port/installer/g100d_installer.py flash-key
-  #   第 1 轮后：拔线 -> OFF（不拔电池！）-> Fn4+WB+DISP+ON -> 插线 -> 等 90 秒 -> 再跑一次。
-  #   第 2 轮显示 installed 后：拔掉 USB 线（不关机、不拔电池！）-> 直接按【▶ 回放键】-> 确认升级到 Ver 1.51 -> 等自动重启（约 2.5 分钟）。
-
-  # 第 3 步（1.52 写入 92 B SD 加载器）：再次在相机内格式化 SD 卡！再仅写入 1.52 升级包：
-  python -B port/installer/g100d_installer.py flash-card --step loader --sd E:\
-  #   卡插回相机 -> 正常开机（无需工程模式）-> 按【▶ 回放键】-> 确认升级到 Ver 1.52 -> 等自动重启（约 3 分钟）。
-
-  # 第 4 步：删掉卡根目录的 G100DV15.bin，拷入 Gate 0.6 文件即可：
-  Remove-Item E:\G100DV15.bin
-  Copy-Item dist\gate-0.6\G100DLDR.BIN, dist\gate-0.6\SHUTTER.SND, port\dist\firmware-v0.913\NOVALUTS.BIN E:\
-  ```
-- **临时回到原厂（不动 Flash）**：把 SD 卡根目录的 `G100DLDR.BIN` 改名为 `G100DLDR.OFF`（或在工具箱「恢复与诊断」点「停用」），开机即 100% 原厂系统。
-- **彻底恢复原厂 Flash（`1.53`）**：相机内格式化 SD 卡 → 工具箱点「准备恢复卡」或运行 `flash-card --step restore --sd E:\` → 满电正常开机按回放键确认 `1.53` → 重启后删掉 `G100DV15.bin`。
-
----
-
-### 操作实施过程中的注意事项与真机踩坑清单（强烈建议通读）
-
-下面每一条都是我们在真机 DC-G100D V1.5 上真实踩过、定位并彻底解决的坑：
-
-1. **【最高频坑】按回放键直接进了看照片界面，死活不弹 `Ver 1.51 / 1.52 / 1.53` 升级提示？**
-   - **根因**：松下官方升级器对 SD 卡根目录非常挑剔——只要根目录里同时存在**任何其他 `.bin` 文件**（如 `G100DLDR.BIN`、`MYLUTS.BIN`、`NOVALUTS.BIN`、`OSD.BIN`），或文件系统存在脏目录项，升级器就会静默忽略 `G100DV15.bin`。
-   - **解法**：**先在相机里格式化 SD 卡**，再往根目录**只放唯一一个 `G100DV15.bin`**（不要留任何其他 `.bin`）。如果 `1.51` 时卡没清干净，千万别拔电池，用另一张干净卡或拨开关 `OFF → ON`（不断电热待机能保住内存里的临时公钥）再试。
-2. **【高频坑】USB 写入 RAM / `flash-key` 报 `USBTimeoutError: [Errno 10060]` 超时？**
-   - **根因**：工程模式每次启动都有有限的写入预算，且刚进工程模式时 USB 服务尚未完全稳定。
-   - **解法**：进入工程模式后务必**安静等待 90 秒**再写入。中途超时**绝不要拔电池**：拔掉 USB 线 → 电源拨 `OFF` → 按住 `Fn4 + WB + DISP` 拨 `ON` → 插 USB 线 → 等 90 秒 → 重新执行同一命令。之前写好的半字都安全留在待机内存里，会自动跳过续写。
-3. **Zadig 装错设备导致读卡器失效**：
-   - `04DA:2370` 是工程模式（装 `WinUSB`）；`04DA:2372` 是正常 USB 存储（**绝对不要动**）。
-4. **RAM 模式下“关机”与“拔电池”的区别**：
-   - 保持电池在机身内拨动电源开关 `OFF → ON` 可以正常重启并保留内存补丁；一旦打开电池仓或长时间深度休眠，RAM 补丁就会清零。验证无误后建议走路线 B 固化到 Flash。
-5. **自定义快门声没响？**
-   - 仅支持替换 **电子快门（ESHTR）** 声音（机械快门是物理帘幕发声，软件无法屏蔽）。请确认相机已切到电子快门，且原厂菜单里的**电子快门音量**已打开，再到 Gate 菜单「拍摄 → 快门声」选择即可。
-6. **SD 卡根目录文件必须严格遵循 8.3 短文件名**：
-   - G100D 的 RTOS 文件系统会静默拒绝长文件名。务必保持标准大写短名：`G100DLDR.BIN`、`NOVALUTS.BIN`、`MYLUTS.BIN`、`SHUTTER.SND`、`NOVA.CFG`、`PROBE.REQ`（不要改成长名字）。
-7. **装了 Flash 加载器后如果某次卡死，千万别急着刷 `1.53`**：
-   - 99% 是 SD 卡里的 LUT/声音/配置异常导致。直接扣电池、取出 SD 卡（或删掉/改名 `G100DLDR.BIN`）再开机，只要原厂系统能正常启动，Flash 里的 92 字节加载器就是完全健康的。
-8. **`1.52` / `1.53` 升级完成后记得删掉 `G100DV15.bin`**：
-   - 不删掉的话，每次按回放键都可能再次弹出固件更新确认。
-
----
-
-### 相机按键速查
-
-长按 **`DISP`（约 0.4 秒）** 打开 Gate；短按 **`DISP`** 保持相机原厂切屏。
-
-| 按键 | 胶片页 | 调一项数值 | 菜单 |
-|---|---|---|---|
-| **后拨轮、▲ ▼** | 上下选片，停手生效 | 后拨轮改数值，▲ ▼ 换一项 | 上下选行 |
-| **◀ ▶** | 换顶部系列标签 | 改数值 | 改这一行 |
-| **前拨轮** | 去调浓度、冷暖、对比… | 换一项 | 换页 |
-| **`Fn1`** | 原图 / 回到刚才那卷 | 这一项归零 | “画面”页归零 |
-| **`Fn2`** | 放进片匣 / 从片匣取出 | 这一卷全部归零 | 返回 |
-| **`DISP`** | 进菜单；按住看原图 | 同左 | 回胶片；按住看画面 |
-| **`SET`、`PLAY`、点画面** | 完成 | 完成 | `SET` 选定，`PLAY` 退出 |
-| **半按快门** | 保留选择，直接对焦拍照 | 同左 | 同左 |
+1. **按回放键直接看照片、不弹 `Ver 1.51 / 1.52 / 1.53`**：松下升级器见到根目录有**任意其他 `.bin`** 就会静默跳过！务必**先在相机内格式化 SD 卡**，根目录**只放唯一一个 `G100DV15.bin`**。
+2. **USB 报 `USBTimeoutError [Errno 10060]`**：进工程模式后必须**安静等满 90 秒**再写入；超时**千万别拔电池**，拔线 → `OFF` → `Fn4+WB+DISP+ON` → 插线 → 等 90 秒重跑，自动续写。
+3. **Zadig 切勿装错**：只给 `04DA:2370` 装 `WinUSB`，千万别碰 `04DA:2372`。
+4. **自定义快门声没响**：仅替换**电子快门（ESHTR）**；请开启电子快门及原厂菜单里的电子快门音量，再到 `DISP → 拍摄 → 快门声` 选录音。
+5. **根目录严格 8.3 短文件名**：`G100DLDR.BIN`、`NOVALUTS.BIN`、`MYLUTS.BIN`、`SHUTTER.SND`、`NOVA.CFG`、`PROBE.REQ`，以及直接放入根目录的 `.CUB` / `.VLT` 文件也请使用 8.3 短文件名（如 `MYLOOK.CUB`、`CINEMA.VLT`）。
+6. **SD 卡故障千万别急着刷 `1.53`**：扣电池取出 SD 卡或把 `G100DLDR.BIN` 改名为 `.OFF` 即可正常原厂开机。
+7. **`1.52 / 1.53` 升级重启后立刻删除 `G100DV15.bin`**。
 
 ---
 
@@ -421,16 +347,10 @@ Gate 0.6 的每一项改动，都来自作者在真实 DC-G100D 上一轮轮外�
 
 ## For AI Agents · 给 AI Agent 的操作指南
 
-如果你是用户直接发来本仓库链接的 AI Agent（如 Claude、Antigravity、Cursor、Codex 等），请**先完整阅读根目录的 [`AGENTS.md`](AGENTS.md)**，里面整理好了：
-- 执行前必须核对的硬件/安全红线（机型、V1.5 确认、满电确认、禁止擅自刷 Flash）；
-- RAM 临时路线与 Flash 固化路线（`1.51 → 1.52` 及 `1.53` 恢复）的标准状态机命令与卡点排查；
-- `PROBE.TXT` 诊断字段判读规则（`FW=0150,0150`、`HK=01FF`、`SND!=00000000`）；
-- LUT / 快门声打包、工具箱构建与固件二次开发的硬约束（禁止回加 `0x04DBD87E`、禁止 17³ 软件直出、改中文后必跑 `gate_font.py` 等）。
-
----
+如果你是用户发来本仓库链接的 AI Agent，请先完整阅读根目录的 [`AGENTS.md`](AGENTS.md)（包含机型/电量/Flash 红线、RAM 与 Flash 完整命令、真机避坑与开发约束）。
 
 ## 开源许可与致谢
 
-- **许可证**：基于 `frxncyyy` 的 **NOVA** 与 `SodaPromise` 的 **nova-on-g100d**，采用 **MIT + Commons Clause**（见 [`LICENSE`](LICENSE)）：**源码公开、免费使用、允许修改与分享，严禁商业出售**。
-- **第三方声明**：详见 [`THIRD_PARTY_NOTICES.md`](THIRD_PARTY_NOTICES.md)、[`tools/shutter/CREDITS.md`](tools/shutter/CREDITS.md)（10 段 CC0 真机快门录音来源）及 [`toolbox/films/README.md`](toolbox/films/README.md)（29 款 CC BY-SA 4.0 / CC BY 4.0 片门胶片来源）。
-- **免责声明**：本项目为独立社区开源作品，与松下（Panasonic / LUMIX）、徕卡、哈苏、富士、尼康、索尼、佳能、奥林巴斯、柯达等任何厂商无关。所有品牌名称仅作客观说明。使用与刷机风险自负。
+- **许可证**：基于 `frxncyyy/nova` 与 `SodaPromise/nova-on-g100d`，采用 **MIT + Commons Clause**（[`LICENSE`](LICENSE)）：源码公开、免费使用、允许修改与分享，**严禁商业出售**。
+- **第三方声明**：详见 [`THIRD_PARTY_NOTICES.md`](THIRD_PARTY_NOTICES.md)、[`tools/shutter/CREDITS.md`](tools/shutter/CREDITS.md)（10 段 CC0 快门录音）与 [`toolbox/films/README.md`](toolbox/films/README.md)（29 款片门胶片）。
+- **免责声明**：独立社区开源项目，与松下、哈苏、徕卡、富士、理光、索尼、尼康、佳能、适马、柯达等任何厂商无关。所有品牌名称仅作风格说明或客观硬件描述，刷机风险自负。

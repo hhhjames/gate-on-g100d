@@ -203,8 +203,14 @@ class Camera:
 
     def _fs_find(self, vol, spec, h, buf):
         found = self._stack(0)
+        pat = self.string(self.num(spec))
         limit = struct.unpack('<H', self.u.mem_read(spec + 6, 2))[0]
-        names = [k.rsplit('\\', 1)[1] for k in self.files if k.startswith('A:\\LUTS\\')] if buf else []
+        if not buf:
+            names = []
+        elif pat.upper().startswith('\\LUTS\\'):
+            names = [k.rsplit('\\', 1)[1] for k in self.files if k.upper().startswith('A:\\LUTS\\')]
+        else:
+            names = [k.rsplit('\\', 1)[1] for k in self.files if k.upper().startswith('A:\\') and '\\' not in k[3:]]
         for i, n in enumerate(names[:limit]):
             self.u.mem_write(buf + 128 * i, n.encode().ljust(128, b'\0'))
         self.put(found, len(names[:limit]))

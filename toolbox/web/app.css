@@ -99,16 +99,24 @@ li:hover .edit, .edit:focus-within { opacity: 1 }
 .shots button[aria-pressed=true] { background: var(--ink); color: #14160c }
 .field { background: var(--lift2); border: 0; border-radius: 8px; padding: 8px 12px; width: 190px }
 
-.luts { display: grid; grid-template-columns: repeat(auto-fill, minmax(196px, 1fr)); gap: 4px 20px }
-.lut { display: grid; grid-template-columns: 26px 1fr 22px; gap: 12px; align-items: center; padding: 7px 0; min-height: 52px }
-.can { width: 24px; height: 38px; border-radius: 3px; background: linear-gradient(90deg, rgba(0, 0, 0, .45), transparent 30%, rgba(255, 255, 255, .22) 42%, transparent 60%, rgba(0, 0, 0, .5)), var(--can, #555); display: flex; flex-direction: column; justify-content: flex-end; padding-bottom: 5px; border: solid #a9aaa6; border-width: 3px 0 }
+.luts { display: grid; grid-template-columns: repeat(auto-fill, minmax(236px, 1fr)); gap: 6px 20px }
+.lut { display: grid; grid-template-columns: 30px 1fr auto; gap: 12px; align-items: center; padding: 7px 6px; min-height: 54px; border-radius: 8px; transition: background .12s }
+.lut:hover, .lut:focus-within { background: rgba(243, 244, 239, .04) }
+.can { width: 24px; height: 38px; border-radius: 3px; background: linear-gradient(90deg, rgba(0, 0, 0, .45), transparent 30%, rgba(255, 255, 255, .22) 42%, transparent 60%, rgba(0, 0, 0, .5)), var(--can, #555); display: flex; flex-direction: column; justify-content: flex-end; padding-bottom: 5px; border: solid #a9aaa6; border-width: 3px 0; justify-self: center }
 .can i { height: 4px; mix-blend-mode: normal; opacity: .92 }
-.lut span { line-height: 1.3; overflow: hidden; text-overflow: ellipsis }
-.lut small { display: block; color: var(--low); font-size: 12px }
-.lut button { opacity: 0; color: var(--low) }
-.lut:hover button, .lut button:focus-visible { opacity: 1 }
-
-.lut button { font-size: 15px }
+.box-art { width: 28px; height: 38px; border-radius: 2px; overflow: hidden; display: block; justify-self: center; box-shadow: -3px 0 0 rgba(255, 255, 255, .14), -3px 2px 6px rgba(0, 0, 0, .55), inset 0 0 0 1px rgba(255, 255, 255, .14); background: #1e201d }
+.box-art img { width: 100%; height: 100%; object-fit: cover; display: block; image-rendering: pixelated }
+.lut > span:nth-child(2) { line-height: 1.3; overflow: hidden; text-overflow: ellipsis; min-width: 0 }
+.lut small { display: block; color: var(--low); font-size: 12px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap }
+.lut-ops { display: flex; align-items: center; gap: 4px; opacity: 0; transition: opacity .12s }
+.lut:hover .lut-ops, .lut:focus-within .lut-ops { opacity: 1 }
+@media (hover: none) { .lut-ops { opacity: 1 } }
+.lut-ops button { min-inline-size: 24px; min-block-size: 24px; padding: 2px 6px; border-radius: 5px; color: var(--mid); font-size: 13px; transition: background .12s, color .12s, scale .12s }
+.lut-ops button:hover { background: var(--lift2); color: var(--ink) }
+.lut-ops button:active { scale: .96 }
+.lut-ops .box-btn { font-size: 12px; border: 1px solid var(--line) }
+.lut-ops .box-btn:hover { border-color: var(--lime); color: var(--lime) }
+.gift + .gift { margin-top: 10px }
 h2 small { color: var(--low); font-size: 14px; font-weight: 400; margin-left: 12px }
 h2 .quiet { margin-left: 16px; font-weight: 400 }
 .strip { display: flex; gap: 5px }
@@ -138,8 +146,9 @@ h2 .quiet { margin-left: 16px; font-weight: 400 }
 .pick { display: flex; align-items: center; gap: 9px; padding: 5px 12px 5px 7px; border-radius: 8px; background: var(--lift2); font-size: 14px }
 .pick .can { width: 17px; height: 27px; border-width: 2px 0; padding-bottom: 3px }
 .pick .can i { height: 3px }
+.pick .box-art { width: 20px; height: 27px; box-shadow: -2px 0 0 rgba(255, 255, 255, .14), inset 0 0 0 1px rgba(255, 255, 255, .12) }
 .pick[aria-pressed=false] { background: none; box-shadow: inset 0 0 0 1px var(--line); color: var(--low) }
-.pick[aria-pressed=false] .can { opacity: .35 }
+.pick[aria-pressed=false] .can, .pick[aria-pressed=false] .box-art { opacity: .35 }
 .pick:hover { box-shadow: inset 0 0 0 1px var(--mid) }
 .drop.slim { padding: 13px; margin-top: 8px; font-size: 14px }
 .sounds.heard { margin-top: 8px }

@@ -18,7 +18,7 @@
 #define CUBE_TABLE_BYTES 2187u
 #define CUBE_WORK_SIZE   0xD200u                /* 53.7 KB: need = 3036 + 12*N*N bytes (N = 65 -> 53736)      */
 #define CUBE_WORK_NEED(n) (3036u + 12u * (u32)(n) * (u32)(n))
-#define CUBE_NAME_LEN    13                     /* "NAME.EXT" + NUL (8.3 names: see fs-directory.md §3)         */
+#define CUBE_NAME_LEN    14                     /* optional '\\' (SD root) + "NAME.EXT" + NUL (8.3 names)     */
 #define CUBE_DIR         "a:\\LUTS\\"
 #define CUBE_VLOG_LIFT   2
 

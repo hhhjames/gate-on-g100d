@@ -651,7 +651,7 @@ static void paint(slot *c, int film)
         "char w[16]; const char *n = look_get(film)->name; int k = 0; for (; n[k] && k < 10; k++) w[k] = n[k] >= 'a' && n[k] <= 'z' ? (char)(n[k] - 32) : n[k]; w[k] = 0; t.word = w; paint_parts",
         "char w[16]; card_text(&t, film, w); paint_parts",
     )
-    # the Gate edition paints the labels of LUTs itself (gate_label in gate_g100d.inc); such a label has four colours of its own
+    can = edit(can, "{ 0x050403, 0x4C3B2E, 0xDCCAB6, 130 }", "{ 0x080302, 0x6A3A2B, 0xDFC4B4, 135 }")
     can = edit(can, "typedef struct { int film; u32 used, mark; u16 pal[16];", "typedef struct { int film; u32 used, mark;\n#ifdef GATE_UI\n    u32 own[4];\n#endif\n    u16 pal[16];")
     can = edit(can, "static int db_ok = -1;", """#ifdef GATE_UI
 int can_label_ink(int ramp, int level) { return ink(ramp, level); }
@@ -662,6 +662,7 @@ void can_label_cov(int v, const u8 *cov, int w, int h, int left, int k)
     for (int j = 0; j < h; j++) for (int i = 0; i < w; i++) if (cov[j * w + i]) tex_put(U_FRONT - 4 - w / 2 + left + i, v + j, k, cov[j * w + i] >> 4);
 }
 void can_label_small(const char *s, int base, int k, int track) { tex_text(&F_LSM, U_FRONT - 4, base, s, k, track, 0); }
+void can_label_leader(int bw) { cur->leader_ramp = bw ? R_GRAY : R_LEADER; cur->leader_lv = bw ? LV12(52) : LV12(115); }
 extern void gate_label(int lut);
 int can_paints;
 static u32 own_lit(u32 c, int gain, int offs)     /* one of its own colours in this column's light */
@@ -672,6 +673,85 @@ static u32 own_lit(u32 c, int gain, int offs)     /* one of its own colours in t
 }
 #endif
 static int db_ok = -1;""")
+    can = edit(can, """    case 6: { int vio = ink(R_VIOLET, 118), wht = ink(R_GRAY, 240), lil = ink(R_VIOLET, 225);
+        tex_rect(0, 0, TW, TH, vio); tex_rect(0, 0, TW, 6, lil); tex_rect(0, TH - 6, TW, 6, lil);
+        tex_text(&F_LSM, u, 28, "FUJICHROME", wht, 32, 0); tex_text(&F_LNAME, u, 58, "VELVIA", wht, 40, 0); tex_text(&F_LBIG, u, 116, "50", lil, 0, 0);
+        tex_text(&F_LSM, u, 134, "RVP 50  ", wht, 24, 0); paint_common(wht, iso, process, seed); cur->leader_lv = LV12(70); break; }""",
+        """    case 6: { /* Real Fujichrome Velvia 50 (RVP 50): emerald green + white lower band + cobalt blue accent + black VELVIA */
+        int grn = ink(R_GREEN, 142), wht = ink(R_GRAY, 240), blk = ink(R_GRAY, 20), blu = ink(R_BLUE, 152), dk = ink(R_GREEN, 82);
+        tex_rect(0, 0, TW, TH, grn); tex_rect(0, 106, TW, 40, wht); tex_rect(0, 102, TW, 4, blu); tex_rect(0, 0, TW, 4, dk);
+        tex_rect(U_FRONT - 66, 0, 20, TH, wht); tex_rect(U_FRONT - 66, 46, 20, 34, blu); tex_rect(U_FRONT - 66, 80, 20, 66, grn);
+        tex_text(&F_LSM, u, 20, "FUJIFILM", wht, 32, 0); tex_text(&F_LNAME, u, 50, "FUJICHROME", wht, 8, 0);
+        tex_text(&F_LSM, u, 74, "ISO 50 / RVP", wht, 16, 0); tex_text(&F_LSM, u, 92, "DAYLIGHT", wht, 20, 0);
+        tex_text(&F_LNAME, u, 134, "VELVIA 50", blk, 16, 0);
+        paint_common(blk, iso, process, seed); cur->leader_lv = LV12(76); break; }""")
+    can = edit(can, "    if (s->painter) paint_builtin(s->painter, s->process, s->iso, seed);",
+        """    if (film == 28) {
+        /* Real Fujichrome Velvia 100 (RVP 100): emerald green top + white 100 + cobalt blue DAYLIGHT + emerald FUJICHROME/FUJIFILM */
+        const int u = U_FRONT - 4;
+        int grn = ink(R_GREEN, 142), wht = ink(R_GRAY, 240), blu = ink(R_BLUE, 148), blk = ink(R_GRAY, 22);
+        tex_rect(0, 0, TW, TH, grn); tex_rect(0, 38, TW, 42, wht); tex_rect(0, 80, TW, 14, blu);
+        tex_rect(U_FRONT - 66, 0, 20, TH, wht);
+        tex_text(&F_LNAME, u, 28, "VELVIA", wht, 28, 0);
+        tex_text(&F_LBIG, u, 75, "100", blu, 0, 0);
+        tex_text(&F_LSM, u, 92, "DAYLIGHT", wht, 24, 0);
+        tex_text(&F_LSM, u, 114, "FUJICHROME", wht, 20, 0);
+        tex_text(&F_LSM, u, 138, "FUJIFILM", wht, 32, 0);
+        paint_common(blk, s->iso, s->process, seed); cur->leader_lv = LV12(88);
+    } else if (s->painter) paint_builtin(s->painter, s->process, s->iso, seed);""")
+    can = edit(can, """    int len = (70 * s >> 8) * p->leader / 256 * sn / 4096, tongue = 50 * s / 256 * sn / 4096;
+    if (len < 4) return;
+    int x0 = (p->cx8 >> 8) + (R * s / 256) * sn / 4096 - 3 * s / 256, fw8 = 112 * s, mid8 = y_body_top * 256 + HB * s / 2;
+    int full = len - tongue > len * 28 / 100 ? len - tongue : len * 28 / 100, curve = 12 * s / 256 + 1;
+    int perf_w = clampi(8 * s / 256, 2, 20), pitch = clampi(15 * s / 256, 4, 40), end_r = 9 * s / 256 + 1, ramp = c->leader_ramp, inv_len = 65536 / len;
+    int xa = clampi(x0, cx0, cx1), xb = clampi(x0 + len, cx0, cx1);
+    for (int x = xa; x < xb; x++) {
+        int t = x - x0, depth = (t * inv_len) >> 8, hw8 = (fw8 / 2) * (256 - depth * 40 / 256) >> 8, cy8 = mid8 - depth * s / 64, top8 = cy8 - hw8, bot8 = cy8 + hw8;
+        if (t > full) { int k = t - full, f = k >= curve ? 4096 : (4096 - g_cos(k * 32768 / curve)) / 2; top8 = cy8 - hw8 + ((hw8 * f) >> 12);
+            int rem = len - t; if (rem < end_r) { int dy = g_isqrt((u32)(end_r * end_r - (end_r - rem) * (end_r - rem))) * 256, c8 = (top8 + bot8) / 2; if (top8 < c8 - dy) top8 = c8 - dy; if (bot8 > c8 + dy) bot8 = c8 + dy; } }
+        if (bot8 <= top8) continue;
+        int ph = (t + pitch / 2) % pitch, perf_col = ph < perf_w && t > 2;
+        int along = 3000 + 1100 * g_sin(depth * 128 + 0x2000) / 4096 - (t < 3 ? 1400 : 0), lv_along = lit(c->leader_lv, along * 256 / 4096), sheen_k = (LV_MAX - lv_along) * 60;
+        int ya = clampi(top8 >> 8, cy0, cy1), yb = clampi((bot8 >> 8) + 1, cy0, cy1);
+        int dv = 4096 * 256 / (2 * hw8 > 0 ? 2 * hw8 : 1), v = ((ya * 256 + 128 - (cy8 - hw8)) * dv) >> 8;
+        int h1 = perf_col && t <= full ? 300 : 1 << 20, h2 = perf_col ? 3316 : 1 << 20;
+        for (int y = ya; y < yb; y++, v += dv) {
+            int yc = y * 256 + 128, cov = clampi(128 + (yc - top8), 0, 256) * clampi(128 + (bot8 - yc), 0, 256) >> 8;
+            if (cov <= 0) continue;
+            if ((unsigned)(v - h1) < 480 || (unsigned)(v - h2) < 480) continue;
+            int sheen = 4096 - (v > 1300 ? v - 1300 : 1300 - v) * 5, lv = lv_along + (sheen > 0 ? (sheen * sheen_k) >> 20 : 0);
+            put(g_row(y) + x, rc(ramp, lit(lv, p->light)), cov);
+        }
+    }""",
+        """    /* Authentic horizontal 35mm film strip emerging from the velvet lip with top & bottom rectangular sprockets and smooth rounded corners */
+    int len = (54 * s >> 8) * p->leader / 256 * sn / 4096;
+    if (len < 6) return;
+    int x0 = (p->cx8 >> 8) + (R * s / 256) * sn / 4096 - 2 * s / 256, fw8 = 114 * s, mid8 = y_body_top * 256 + HB * s / 2;
+    int perf_w = clampi(6 * s / 256, 2, 16), pitch = clampi(12 * s / 256, 4, 32), corner_r = clampi(5 * s / 256, 2, 10), ramp = c->leader_ramp, inv_len = 65536 / len;
+    int xa = clampi(x0, cx0, cx1), xb = clampi(x0 + len, cx0, cx1);
+    for (int x = xa; x < xb; x++) {
+        int t = x - x0, depth = (t * inv_len) >> 8, hw8 = (fw8 / 2) * (256 - depth * 12 / 256) >> 8, top8 = mid8 - hw8, bot8 = mid8 + hw8;
+        int rem = len - 1 - t;
+        if (rem < corner_r) {
+            int dx = corner_r - rem;
+            int trim = (corner_r - g_isqrt((u32)(corner_r * corner_r - dx * dx))) * 256;
+            top8 += trim; bot8 -= trim;
+        }
+        if (bot8 <= top8) continue;
+        int ph = (t + pitch / 3) % pitch, perf_col = ph < perf_w && t >= 3 && rem >= 3;
+        int along = 3350 + 650 * g_sin(depth * 128 + 0x1800) / 4096 - (t < 4 ? (4 - t) * 420 : 0);
+        int lv_along = lit(c->leader_lv, along * 256 / 4096), sheen_k = (LV_MAX - lv_along) * 52;
+        int ya = clampi(top8 >> 8, cy0, cy1), yb = clampi((bot8 >> 8) + 1, cy0, cy1);
+        int dv = 4096 * 256 / (2 * hw8 > 0 ? 2 * hw8 : 1), v = ((ya * 256 + 128 - (mid8 - hw8)) * dv) >> 8;
+        int h1 = perf_col ? 260 : 1 << 20, h2 = perf_col ? 3356 : 1 << 20;
+        for (int y = ya; y < yb; y++, v += dv) {
+            int yc = y * 256 + 128, cov = clampi(128 + (yc - top8), 0, 256) * clampi(128 + (bot8 - yc), 0, 256) >> 8;
+            if (cov <= 0) continue;
+            if ((unsigned)(v - h1) < 480 || (unsigned)(v - h2) < 480) continue;
+            int sheen = 4096 - (v > 1400 ? v - 1400 : 1400 - v) * 4, lv = lv_along + (sheen > 0 ? (sheen * sheen_k) >> 20 : 0);
+            put(g_row(y) + x, rc(ramp, lit(lv, p->light)), cov);
+        }
+    }""")
     can = edit(can, "    p_memset(c->tex, 0, sizeof c->tex);\n", """    p_memset(c->tex, 0, sizeof c->tex);
 #ifdef GATE_UI
     can_paints++;

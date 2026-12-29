@@ -102,9 +102,10 @@ const VIEW = {
   },
 
   luts() {
-    return `<h1>${t('LUT', 'LUTs')}</h1><p>${t('文件夹名就是相机里的系列名，文件名就是 LUT 的名字。松下、富士、索尼、佳能的 Log 会自动识别。', 'The folder becomes the series in the camera, the file name becomes the name of the LUT. The log curves of Panasonic, Fujifilm, Sony and Canon are recognised.')}</p>
+    return `<h1>${t('LUT', 'LUTs')}</h1><p>${t('文件夹名就是相机里的系列名，文件名就是 LUT 的名字。松下、富士、索尼、佳能的 Log 会自动识别。点任意 LUT 的“盒面”可传图生成复古低像素胶片盒；想免打包直读，也可以把 8.3 短文件名的 .CUB / .VLT 直接放进 SD 卡根目录或 \\LUTS\\ 文件夹。', 'The folder becomes the series in the camera, the file name becomes the name of the LUT. Log curves of Panasonic, Fujifilm, Sony and Canon are recognised. Click “Box” on any LUT to upload a retro film box cover, or drop 8.3 .CUB / .VLT files straight into the SD root or \\LUTS\\ for zero-repack auto-read.')}</p>
       <button class="drop" id="drop"><b>${t('添加 LUT', 'Add LUTs')}</b>${t('拖进来，或点一下选。.cube、.vlt、.3dl、文件夹、ZIP 胶片包都可以', 'Drop them here, or click to choose: .cube, .vlt, .3dl, folders, film packs (ZIP)')}</button>
       <input type="file" id="file" accept=".cube,.cub,.vlt,.3dl,.zip" multiple hidden>
+      <input type="file" id="box-file" accept="image/*" hidden>
       <div id="gift"></div>
       <div class="line" style="margin:16px 0 26px"><label>${t('单个文件放进系列', 'Single files go to the series')}${t('　', ' ')}<input class="field" id="group" maxlength="20" value="${esc(group)}"></label><button class="quiet" data-folder="luts">${t('打开 LUT 文件夹', 'Open the LUT folder')}</button></div>
       <button class="go" data-do="pack" ${luts?.count && !working() ? '' : 'disabled'}>${ready() ? t('打包并写入 SD 卡', 'Pack and write to the card') : t('打包', 'Pack')}</button>${logs('luts')}<div id="list"></div>`
@@ -178,9 +179,9 @@ function makeView() {
   return `${back()}<h1>${t('做一个固件包', 'Make a package')}</h1>
     <div class="form"><label>${t('名字', 'Name')}<input class="field" id="pk-name" maxlength="30" value="${esc(pk.name)}"></label><label>${t('作者', 'Author')}<input class="field" id="pk-author" maxlength="30" value="${esc(pk.author ?? st.author)}"></label>
     <label class="wide">${t('一句话说明', 'One line about it')}<input class="field" id="pk-note" maxlength="80" value="${esc(pk.note)}"></label></div>
-    <h2>LUT<small>${t(`选了 ${n.length} 个`, `${n.length} chosen`)}</small>${luts.films ? `<button class="quiet" data-do="films">${t('加入片门的 29 款胶片', 'Add the 29 films of GATE')}</button>` : ''}</h2>
+    <h2>LUT<small>${t(`选了 ${n.length} 个`, `${n.length} chosen`)}</small>${luts.world ? `<button class="quiet" data-do="world">${t('加入世界大师 65 款 LUT', 'Add 65 master LUTs')}</button>` : ''}${luts.films ? `<button class="quiet" data-do="films">${t('加入片门的 29 款胶片', 'Add the 29 films of GATE')}</button>` : ''}</h2>
     ${many ? `<div class="note">${t(`相机里最多放 ${luts.most} 个 LUT、${luts.mostGroups} 个系列，请去掉一些。`, `The camera has room for ${luts.most} LUTs in ${luts.mostGroups} series. Please leave some out.`)}</div>` : ''}
-    ${usable.map(g => { const on = g.luts.filter(l => !pk.off.has(l.file)).length; return `<div class="series"><button data-group="${esc(g.name)}" title="${on === g.luts.length ? t('全不选', 'Choose none') : t('全选', 'Choose all')}">${esc(g.name || t('没有分组', 'No series'))}<small>${on}/${g.luts.length}</small></button><div>${g.luts.map(l => `<button class="pick" data-pick="${esc(l.file)}" aria-pressed="${!pk.off.has(l.file)}">${can(measured(g.name, l)?.bands)}<span>${esc(l.name)}</span></button>`).join('')}</div></div>` }).join('')}
+    ${usable.map(g => { const on = g.luts.filter(l => !pk.off.has(l.file)).length; return `<div class="series"><button data-group="${esc(g.name)}" title="${on === g.luts.length ? t('全不选', 'Choose none') : t('全选', 'Choose all')}">${esc(g.name || t('没有分组', 'No series'))}<small>${on}/${g.luts.length}</small></button><div>${g.luts.map(l => `<button class="pick" data-pick="${esc(l.file)}" aria-pressed="${!pk.off.has(l.file)}">${boxThumb(l.box, measured(g.name, l)?.bands)}<span>${esc(l.name)}</span></button>`).join('')}</div></div>` }).join('')}
     <button class="drop slim" id="drop">${luts.count ? t('还想加别的？把 LUT 文件、文件夹或胶片包拖到这里', 'Something else? Drop LUT files, folders or film packs here') : t('还没有 LUT。把 LUT 文件、文件夹或胶片包拖到这里', 'There are no LUTs yet. Drop LUT files, folders or film packs here')}</button><input type="file" id="file" accept=".cube,.cub,.vlt,.3dl,.zip" multiple hidden>
     <h2>${t('快门声', 'Shutter sounds')}<small>${t(`选了 ${snd} 个`, `${snd} chosen`)}</small><button class="quiet" data-page="sounds">${t('去添加和修改', 'Add or change')}</button></h2>
     <div class="chips">${sound.items.map(s => `<button data-quiet="${esc(s.id)}" aria-pressed="${!pk.quiet.has(s.id)}">${esc(s.name)}</button>`).join('')}</div>
@@ -202,7 +203,7 @@ function packView() {
     <div class="line"><button class="go" data-do="putpack" ${ready() && !working() ? '' : 'disabled'}>${t('写入 SD 卡', 'Write to the card')}</button>${p.files || p.nSounds ? `<button class="act" data-do="takepack">${!p.files ? t('收进我的快门声', 'Add to my sounds') : !p.nSounds ? t('收进我的 LUT', 'Add to my LUTs') : t('收进我的 LUT 和快门声', 'Add to my LUTs and sounds')}</button>` : ''}<button class="act" data-folder="packs">${t('打开所在文件夹', 'Open its folder')}</button><button class="quiet" data-drop="${esc(p.file)}">${t('移走', 'Remove')}</button></div>
     ${logs('packcard', `<div class="note good">${t('写好了。弹出卡，插回相机。LUT 在胶片页的新系列里，快门声在 Gate 设置里选。', 'Done. Eject the card and put it back. The LUTs are new series on the film page; the sound is chosen in the settings of Gate.')} <button class="act" data-eject>${t('弹出 SD 卡', 'Eject the card')}</button></div>`)}
     ${p.files ? `<p class="phone">${t('手机上也能用：把这个 ZIP 存到手机，在片门 GATE 的胶片库点“导入”，选它。', 'For the phone too: save this ZIP there and import it in the film library of the app GATE.')} <button class="quiet" data-page="app">${t('片门是什么', 'What is GATE?')}</button></p>` : ''}
-    ${groups.map(g => `<h2>${esc(g)}</h2><div class="luts">${p.luts.filter(l => l.group === g).map(l => `<div class="lut">${can(l.bands)}<span>${esc(l.name)}<small>${words(l.code)}</small></span></div>`).join('')}</div>`).join('')}
+    ${groups.map(g => `<h2>${esc(g)}</h2><div class="luts">${p.luts.filter(l => l.group === g).map(l => `<article class="lut">${boxThumb(l.box, l.bands)}<span>${esc(l.name)}<small>${words(l.code)}</small></span></article>`).join('')}</div>`).join('')}
     ${p.sounds.length ? `<h2>${t('快门声', 'Shutter sounds')}</h2><ol class="sounds heard">${p.sounds.map((s, i) => `<li><span class="n">${i + 1}</span><span>${esc(s.name)}</span><canvas data-wave="${i}"></canvas><small>${s.ms} ms</small><span class="play"><button data-hear="${i}" data-part="whole">${t('单张', 'Single')}</button><button data-hear="${i}" data-part="burst">${t('连拍', 'Burst')}</button></span></li>`).join('')}</ol>` : ''}`
 }
 async function openPack(p) {
@@ -379,6 +380,7 @@ const place = s => { clip.at = Math.max(0, Math.min(Math.max(0, clip.x.length - 
 
 // ---- LUTs ----
 
+let boxTarget = ''
 const TINT = [['', ''], ['暖调', 'warm'], ['冷调', 'cool'], ['偏绿', 'green'], ['偏品红', 'magenta'], ['暗冷亮暖', 'cool shadows, warm lights']]
 const COLOUR = [['黑白', 'black and white'], ['淡彩', 'muted'], ['自然色', 'natural'], ['浓彩', 'vivid']], CONTRAST = [['低反差', 'soft'], ['', ''], ['高反差', 'high contrast'], ['', '']]
 const words = c => c === null || c === undefined ? '' : [TINT[c >> 2 & 7] || ['', ''], COLOUR[c >> 5 & 3], CONTRAST[c & 3]].map(w => t(...w)).filter(Boolean).slice(0, 2).join(t(' · ', ', '))
@@ -387,16 +389,65 @@ function drawLuts() {
   if (!e || !luts) return
   e.innerHTML = luts.groups.map(g => `<h2>${esc(g.name || t('没有分组', 'No series'))}${g.name ? `<button class="quiet" data-series="${esc(g.name)}">${t('移走这一组', 'Remove series')}</button>` : ''}</h2><div class="luts">${g.luts.map(l => {
     const p = measured(g.name, l)
-    return `<div class="lut">${can(p?.bands)}<span>${esc(l.name)}<small>${l.unfit ? t('相机用不了这种 Log', 'The camera has no use for this log') : p ? words(p.code) : t('还没打包', 'Not packed yet')}</small></span><button data-lut="${esc(l.file)}" title="${t('移除', 'Remove')}">×</button></div>`
+    return `<article class="lut">${boxThumb(l.box, p?.bands)}<span>${esc(l.name)}<small>${l.unfit ? t('相机用不了这种 Log', 'The camera has no use for this log') : p ? words(p.code) : t('还没打包', 'Not packed yet')}</small></span><span class="lut-ops"><button class="box-btn" data-box="${esc(l.file)}" aria-label="${esc(t(`为 ${l.name} 设置复古盒面`, `Set retro box cover for ${l.name}`))}">${l.box ? t('换图', 'Art') : t('盒面', 'Box')}</button>${l.box ? `<button class="box-btn" data-unbox="${esc(l.file)}" aria-label="${esc(t(`清除 ${l.name} 的盒面`, `Clear box cover for ${l.name}`))}">${t('清', 'Def')}</button>` : ''}<button data-lut="${esc(l.file)}" aria-label="${esc(t(`移除 ${l.name}`, `Remove ${l.name}`))}">×</button></span></article>`
   }).join('')}</div>`).join('') || ''
   const go = $('[data-do=pack]'), many = luts.count > luts.most || luts.groups.length > luts.mostGroups
   if (go) go.disabled = !luts.count || many || working()
-  $('#gift').innerHTML = (luts.films ? `<div class="gift"><span class="strip">${FILM.map(c => can(c)).join('')}</span><span><b>${t('片门的 29 款胶片', 'The 29 films of GATE')}</b>${t('手机 app“片门 GATE”自带的那一套，相机里也能用', 'The set that comes with the phone app, for the camera too')}</span><button class="act" data-do="films">${t('加入', 'Add')}</button></div>` : '')
+  $('#gift').innerHTML = (luts.world ? `<div class="gift"><span class="strip">${WORLD_FILM.map(c => can(c)).join('')}</span><span><b>${t('世界大师精选 65 款 LUT（G100D 防断层校对版）', '65 Master LUTs (G100D Anti-Banding Calibrated)')}</b>${t('10 大分类：哈苏中画幅（HNCS/人像/XPan/飞思）、徕卡德味（M9/永恒/当代/黄铜/硒调）、富士神配方、理光 GR、森山大道、索尼/尼康RED/佳能/松下S9/适马直出色、电影工业（2383/16mm/王家卫）、大师摄影（莱特/艾格尔斯顿/肖尔/哈斯/希多/何藩）、日系空气与传奇胶卷', '10 curated series: Hasselblad HNCS & XPan, Leica Looks, Fujifilm recipes, Ricoh GR, Moriyama, Sony/Nikon RED/Canon/Lumix/Sigma, Cinema 2383/16mm, Master Photographers, Japanese Airy & Cult Film Stocks')}</span><button class="act" data-do="world">${t('加入', 'Add')}</button></div>` : '')
+    + (luts.films ? `<div class="gift"><span class="strip">${FILM.map(c => can(c)).join('')}</span><span><b>${t('片门的 29 款胶片', 'The 29 films of GATE')}</b>${t('手机 app“片门 GATE”自带的那一套，相机里也能用', 'The set that comes with the phone app, for the camera too')}</span><button class="act" data-do="films">${t('加入', 'Add')}</button></div>` : '')
     + (many ? `<div class="note">${t(`相机里最多放 ${luts.most} 个 LUT、${luts.mostGroups} 个系列，现在有 ${luts.count} 个、${luts.groups.length} 个系列。移走一些，或者到“固件包”里挑着装。`, `The camera has room for ${luts.most} LUTs in ${luts.mostGroups} series; there are ${luts.count} in ${luts.groups.length}. Take some out, or choose some for a package.`)}</div>` : '')
 }
-/** One of the small cans, with three measured colours. */
+/** One of the small cans, with three measured colours, or its retro 48x64 film box cover when set. */
 const can = (bands, big = '') => `<span class="can${big}" style="${bands?.length ? '--can:#30322e' : ''}">${(bands || []).map(c => `<i style="background:${esc(c)}"></i>`).join('')}</span>`
+const boxThumb = (box, bands, big = '') => box ? `<span class="box-art${big}"><img src="${box}" alt=""></span>` : can(bands, big)
 const FILM = [['#5d9fc4', '#7c9a4e', '#d9a07c'], ['#4f86b8', '#4e7f4a', '#c98464'], ['#8fb9c9', '#a3b28a', '#e3bfa6'], ['#b9b9b9', '#7a7a7a', '#3d3d3d']]
+const WORLD_FILM = [['#d92344', '#f4c430', '#161418'], ['#2857a4', '#e8a828', '#22262a'], ['#175940', '#c63e38', '#d99e46'], ['#b8232a', '#d6b87a', '#123329']]
+async function uploadBox(lutFile, imgFile) {
+  if (imgFile.size > 32 * 1048576) throw Error(t('图片太大，请选小一点的图片。', 'Image is too large.'))
+  const W = 48, H = 64, cv = document.createElement('canvas')
+  cv.width = W
+  cv.height = H
+  const ctx = cv.getContext('2d')
+  let src, iw, ih, cleanup = () => {}
+  if (typeof createImageBitmap === 'function') {
+    try {
+      src = await createImageBitmap(imgFile)
+      iw = src.width
+      ih = src.height
+      cleanup = () => src.close?.()
+    } catch { src = null }
+  }
+  try {
+    if (!src) {
+      const dataUrl = await new Promise((resolve, reject) => {
+        const fr = new FileReader()
+        fr.onload = () => resolve(fr.result)
+        fr.onerror = () => reject(Error(t('打不开这张图片。', 'Cannot read this image.')))
+        fr.readAsDataURL(imgFile)
+      })
+      src = await new Promise((resolve, reject) => {
+        const i = new Image()
+        i.onload = () => resolve(i)
+        i.onerror = () => reject(Error(t('打不开这张图片。', 'Cannot read this image.')))
+        i.src = dataUrl
+      })
+      iw = src.naturalWidth
+      ih = src.naturalHeight
+    }
+    const sr = iw / ih, dr = W / H
+    let sx = 0, sy = 0, sw = iw, sh = ih
+    if (sr > dr) { sw = sh * dr; sx = (iw - sw) / 2 }
+    else { sh = sw / dr; sy = (ih - sh) / 2 }
+    ctx.drawImage(src, sx, sy, sw, sh, 0, 0, W, H)
+    const rgba = ctx.getImageData(0, 0, W, H).data, rgb = new Uint8Array(W * H * 3)
+    for (let i = 0, k = 0; i < rgba.length; i += 4) { rgb[k++] = rgba[i]; rgb[k++] = rgba[i + 1]; rgb[k++] = rgba[i + 2] }
+    luts = await call('luts/box', { file: lutFile }, { body: rgb.buffer })
+    drawLuts()
+    toast(t('复古胶片盒面已生成，点“打包”即可装进相机', 'Retro box cover ready. Pack to write it to the camera'))
+  } finally {
+    cleanup()
+  }
+}
 /** Its colours: worked out for this file, or else those of the LUT with this name in the file that was packed last. */
 const measured = (g, l) => l.bands ? l : luts.packed.find(p => (l.name.startsWith(p.name) || p.name === l.name) && (!g || g.startsWith(p.group)))
 /** Files and whole folders that were dropped: [file, folder]. */
@@ -544,6 +595,7 @@ const DO = {
   raw: () => play(piece()),
   drop: () => { clip = null; drawClip(); drawSounds() },
   films: async () => { luts = await call('luts/films'); page === 'luts' ? drawLuts() : show(true); counted(luts.added, luts.there) },
+  world: async () => { luts = await call('luts/world'); page === 'luts' ? drawLuts() : show(true); counted(luts.added, luts.there) },
   app: () => call('app'),
   unpick: () => { chosen().filter(l => l.private).forEach(l => pk.off.add(l.file)); show(true) },
   make: () => start('packs/make', {}, { body: JSON.stringify({ name: $('#pk-name')?.value ?? pk.name, author: $('#pk-author')?.value ?? pk.author ?? st.author, note: $('#pk-note')?.value ?? pk.note, share: pk.share, files: pk.files, luts: chosen().map(l => l.file), sounds: sound.items.filter(s => !pk.quiet.has(s.id)).map(s => s.id) }) }),
@@ -584,6 +636,8 @@ document.addEventListener('click', run(async ev => {
   else if ('group' in d) { const all = fitOf(luts.groups.find(g => g.name === d.group)), some = all.some(l => pk.off.has(l.file)); all.forEach(l => some ? pk.off.delete(l.file) : pk.off.add(l.file)); show(true) }
   else if (d.quiet) { flip(pk.quiet, d.quiet); show(true) }
   else if (d.share) { pk.share = d.share === '1'; pk.sure = false; show(true) }
+  else if (d.box) { boxTarget = d.box; $('#box-file')?.click() }
+  else if (d.unbox) { luts = await call('luts/box', { file: d.unbox }); drawLuts(); toast(t('已恢复默认盒面', 'Default box cover restored')) }
   else if (d.lut) { luts = await call('luts/remove', { file: d.lut }); drawLuts(); toast(t('移走了，文件还在工具箱的 data/removed 里', 'Taken out; the file is in data/removed of the toolbox')) }
   else if (d.shot) place(clip.shots[d.shot])
   else if (b.id === 'drop') $('#file').click()
@@ -610,6 +664,7 @@ document.addEventListener('change', run(async ev => {
   else if (e.id === 'clip-speaker') clip.speaker = e.checked
   else if (e.id === 'clip-name') clip.name = e.value
   else if (e.tagName === 'SELECT') { root = e.value; side(); redraw() }
+  else if (e.id === 'box-file') { const f = e.files[0]; e.value = ''; if (f && boxTarget) await uploadBox(boxTarget, f) }
   else if (e.id === 'file') { const f = [...e.files]; e.value = ''; page === 'luts' || page === 'packs' && pk.view === 'make' ? await addLuts(f.map(x => [x, ''])) : page === 'packs' ? await readPack(f[0]) : await openClip(f[0]) }
   else if (id) { sound = await call('sounds/change', { id, name: e.value }); drawSounds() }
 }))

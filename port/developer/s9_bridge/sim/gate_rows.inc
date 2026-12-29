@@ -7,14 +7,19 @@ int gate_view, gate_view_key, gate_hint;
 #define ON_OFF { OFF_ON_ZH, OFF_ON_EN }
 static const char *const OFF_ON_ZH[] = { "关", "开" }, *const OFF_ON_EN[] = { "Off", "On" };
 static const char *const ND_ZH[] = { "关", "不限", "ND4", "ND8", "ND16", "ND32", "ND64" }, *const ND_EN[] = { "Off", "Unlimited", "ND4", "ND8", "ND16", "ND32", "ND64" };
-static const char *const FRAME_ZH[] = { "关", "2.39:1", "2:1", "1.85:1", "16:9", "4:3", "1:1", "4:5", "9:16" }, *const FRAME_EN[] = { "Off", "2.39:1", "2:1", "1.85:1", "16:9", "4:3", "1:1", "4:5", "9:16" };
+static const char *const FRAME_ZH[] = { "关", "2.39:1", "2:1", "1.85:1", "16:9", "4:3", "1:1", "4:5", "9:16", "65:24 XPan" }, *const FRAME_EN[] = { "Off", "2.39:1", "2:1", "1.85:1", "16:9", "4:3", "1:1", "4:5", "9:16", "65:24 XPan" };
 static const char *const SHADE_ZH[] = { "不压暗", "20%", "40%", "60%", "80%", "全黑" }, *const SHADE_EN[] = { "Clear", "20%", "40%", "60%", "80%", "Black" };
 static const char *const SAFE_ZH[] = { "关", "90%", "80%" }, *const SAFE_EN[] = { "Off", "90%", "80%" };
 static const char *const TIME_ZH[] = { "原厂限制", "不限" }, *const TIME_EN[] = { "As built", "No limit" };
 static const char *const OG_ZH[] = { "关", "3328×2496" }, *const OG_EN[] = { "Off", "3328×2496" };
 static const char *const SHOW_ZH[] = { "不显示", "显示" }, *const SHOW_EN[] = { "Hidden", "Shown" };
 static const char *const OPEN_ZH[] = { "长按 MENU", "长按 DISP", "长按 Fn1" }, *const OPEN_EN[] = { "Hold MENU", "Hold DISP", "Hold Fn1" };
+static const char *const THEME_ZH[] = { "经典青柠", "皮口袋", "摄影包", "点阵", "首饰盒", "草编篮", "小蛋糕" };
+static const char *const THEME_EN[] = { "Gate Lime", "Leather", "Camera Bag", "Dot Matrix", "Jewelry", "Straw Bag", "Cake Box" };
 static const char *const LANG[] = { "中文", "English" };
+extern void gate_theme_changed(void);
+static void gate_skin_changed(item *it) { (void)it; gate_theme_changed(); }
+static void guide_changed(item *it) { (void)it; if (cfg.guides > 0 && cfg.guide_dim == 0) cfg.guide_dim = 4; }
 static const char *txt_mixer(item *it)
 {
     (void)it; static char b[24]; int n = 0; const int *s = &cfg.cm_s0, *h = &cfg.cm_h0;
@@ -41,7 +46,7 @@ static const gate_row ROW_SHOOT[] = {
  { {"实时减光", "LiveND"}, {"在实时视图合成里连拍多张再平均，像加了减光镜。用 M 档，要上三脚架。", "Averages many frames in Live View Composite, like an ND filter. M mode, on a tripod."}, {ND_ZH, ND_EN}, {&livend_mode, 0, 6, 0, 0, livend_changed} },
  { {"副厂镜头电子前帘", "EFC for other lenses"}, {"让副厂电子镜头也能用电子前帘快门，最快 1/500 秒。", "Electronic front curtain with lenses of other makers, up to 1/500 s."}, ON_OFF, {&efc_unlock, 0, 1, 0, 0, efc_changed} },
  { {"快门声", "Shutter sound"}, {"换掉电子快门的声音，选原厂就还原。声音放在卡里的 SHUTTER.SND。", "For the electronic shutter. The sounds are in SHUTTER.SND on the card."}, {SHOW_ZH, SHOW_EN}, {&gate_shutter, 0, 8, 0, 0, shutter_changed}, txt_shutter },
- { {"构图框", "Frame guide"}, {"只画在取景画面上，照片不裁切。", "Lines in the live view only. The photo is not cropped."}, {FRAME_ZH, FRAME_EN}, {&cfg.guides, 0, 8, 0, 0, 0} },
+ { {"构图框", "Frame guide"}, {"实时电影宽幅取景框（含 65:24 哈苏宽幅，配合 LUT 更沉浸），原片不裁切。", "Cinema & 65:24 XPan frame lines in live view. Photos and videos are not cropped."}, {FRAME_ZH, FRAME_EN}, {&cfg.guides, 0, 9, 0, 0, guide_changed} },
  { {"框外压暗", "Outside the frame"}, {"构图框以外的画面调暗多少。", "How dark it gets outside the frame guide."}, {SHADE_ZH, SHADE_EN}, {&cfg.guide_dim, 0, 5, 0, 0, 0}, 0, 0, &cfg.guides },
  { {"安全区", "Safe area"}, {"离画面边缘留一圈，录像配字幕时用。", "A margin inside the picture, for titles in videos."}, {SAFE_ZH, SAFE_EN}, {&cfg.safe, 0, 2, 0, 0, 0} },
 };
@@ -56,6 +61,7 @@ static const gate_row ROW_DISPLAY[] = {
  { {"按键提示", "Key hints"}, {"胶片页最下面那行小字。用熟了可以关掉。", "The small line at the foot of the film page."}, {SHOW_ZH, SHOW_EN}, {&gate_hint, 0, 1, 0, 0, 0} },
  { {"打开 Gate", "Open Gate"}, {"短按还是相机原来的功能，原厂 DISP 正常切屏。", "A short press keeps the camera's own function."}, {OPEN_ZH, OPEN_EN}, {&cfg.open_combo, 0, 2, 0, 0, 0} },
  { {"语言", "Language"}, {"只改 Gate 的文字，相机菜单不变。", "For Gate only, not for the camera's menu."}, {LANG, LANG}, {&cfg.lang, 0, 1, 0, 0, lang_changed} },
+ { {"主题皮肤", "Theme skin"}, {"片门六大相机包主题：皮口袋、摄影包、点阵、首饰盒、草编篮、小蛋糕。", "Six tactile GATE camera-bag themes: Leather, Camera Bag, Dot, Jewelry, Straw, Cake."}, {THEME_ZH, THEME_EN}, {&cfg.theme, 0, 6, 0, 0, gate_skin_changed} },
 };
 static const gate_row ROW_ABOUT[] = {
  { {"版本", "Version"}, {"从卡里读进内存运行。拿掉卡再开机，就是原厂界面。", "Loaded from the card into memory. Without the card the camera is as built."}, {0, 0}, {0}, inf_ver },

@@ -34,6 +34,7 @@ import sys
 from pathlib import Path
 
 try:
+    import lut_box
     import lut_fit as fit
     import lut_tone
 except ImportError as err:
@@ -187,7 +188,8 @@ def pack(items):
         index += struct.pack('<20s2BHI4x', i['name'].encode('utf8'), groups.index(i['group']), flags, tab_idx, hi_off)
     head = struct.pack('<4s4HI', b'NMLT', ver, len(items), len(groups), 1 if has_hi else 0, start)
     names = b''.join(g.encode('utf8').ljust(20, b'\0') for g in groups)
-    return bytes(head + names + index + tables + hi_blob) + lut_tone.trailer([i['tables'][0] for i in items])
+    boxes = lut_box.pack_block([i.get('box') for i in items])
+    return bytes(head + names + index + tables + hi_blob) + boxes + lut_tone.trailer([i['tables'][0] for i in items])
 
 
 def variants(kind):
@@ -229,6 +231,7 @@ def main():
     ap.add_argument('--no-hi17', action='store_true', help='仅打包 v1 9x9x9 硬件表，不附加 17x17x17 照片高精度表')
     ap.add_argument('--only', type=Path, help='只打包这个文本文件里列出的文件：相对路径，一行一个；后面可以用 Tab 隔开写明输入基准')
     ap.add_argument('--cache', type=Path, help='把算好的表记在这个文件夹里，下次不用重算')
+    ap.add_argument('--boxes', type=Path, help='可选：存放 <sha256>.box 复古胶片盒面图的文件夹')
     a = ap.parse_args()
     if a.out.name.upper() != 'MYLUTS.BIN':
         sys.exit('输出文件必须叫 MYLUTS.BIN，相机只认这个名字')
@@ -242,11 +245,29 @@ def main():
     mode_str = 'v1（仅 9x9x9 硬件表）' if a.no_hi17 else 'v2（9x9x9 实时硬件表 + 17x17x17 照片高精度表）'
     print(f'{len(items)} 个 LUT，输出模式：{mode_str}。')
     print('色差是模拟值（ΔE*ab），越小越接近原 LUT；括号内是只在格点取样（相机自带转换）的结果。')
+    def find_box(path):
+        if a.boxes:
+            p = a.boxes / f'{hashlib.sha256(path.read_bytes()).hexdigest()}.box'
+            if p.is_file() and p.stat().st_size == lut_box.REC:
+                return p.read_bytes()
+        side = path.with_suffix('.box')
+        if side.is_file() and side.stat().st_size == lut_box.REC:
+            return side.read_bytes()
+        for ext in ('.box.png', '.box.jpg', '.box.jpeg', '.box.webp'):
+            img = path.with_name(path.stem + ext)
+            if img.is_file():
+                try:
+                    return lut_box.encode_image(img)
+                except Exception:
+                    pass
+        return None
+
     done = []
     for i in items:
         kind = i['kind']
         bases = variants(kind)
         i['flags'] = (VLOG | SOLO) if kind != '709' else 0
+        i['box'] = find_box(i['path'])
         before = kept.get(i['path'], bases)
         if before:
             i['tables'], i['hi17'] = before, []

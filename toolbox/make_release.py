@@ -85,7 +85,7 @@ def main():
         sys.exit(f'{out} is not empty')
     app = out / 'app'
     tree(HERE, app / 'toolbox', lambda r: r.parts[0] in ('data', 'data-test', 'firmware', 'make_release.py', 'make_icon.py', 'make_screen.py', 'launcher.cs', 'requirements.txt', 'README.md', 'icon.ico') or r.name == 'make_tables.py' or r.suffix == '.bat')
-    for n in ('make_luts.py', 'lut_fit.py', 'lut_tone.py', 'photo_stats.npz', 'make_sound.py'):
+    for n in ('make_luts.py', 'lut_fit.py', 'lut_tone.py', 'lut_box.py', 'photo_stats.npz', 'make_sound.py'):
         (app / 'tools').mkdir(parents=True, exist_ok=True)
         shutil.copyfile(TOP / 'tools' / n, app / 'tools' / n)
     tree(TOP / 'tools' / 'shutter', app / 'tools' / 'shutter')
@@ -100,8 +100,8 @@ def main():
     csc = Path(os.environ['WINDIR']) / 'Microsoft.NET' / 'Framework64' / 'v4.0.30319' / 'csc.exe'
     subprocess.run([str(csc), '/nologo', '/target:winexe', '/optimize', f'/win32icon:{HERE / "icon.ico"}', '/r:System.Windows.Forms.dll', f'/out:{out / (a.name + ".exe")}', str(HERE / 'launcher.cs')], check=True)
     # does it stand on its own? Without the environment of this computer's Python
-    check = 'import gate_toolbox as t, sounds, luts, packs, make_luts, usb.core, libusb_package, service, g100d_installer, sys; assert libusb_package.get_libusb1_backend(); ' \
-            'assert len(t.sound_list()["items"]) == 4 and len(t.sound_list()["more"]) == 6; assert t.lut_list()["films"] and len(packs.licences(t.TOP)) == 4; ' \
+    check = 'import gate_toolbox as t, sounds, luts, packs, make_luts, lut_box, usb.core, libusb_package, service, g100d_installer, sys; assert libusb_package.get_libusb1_backend(); ' \
+            'assert len(t.sound_list()["items"]) == 4 and len(t.sound_list()["more"]) == 6; assert t.lut_list()["films"] and t.lut_list()["world"] and len(packs.licences(t.TOP)) == 4; ' \
             'bad = [m.__file__ for m in list(sys.modules.values()) if getattr(m, "__file__", None) and not m.__file__.lower().startswith(sys.argv[1].lower())]; assert not bad, bad'
     with tempfile.TemporaryDirectory() as tmp:
         env = {k: v for k, v in os.environ.items() if not k.startswith(('PYTHON', 'GATE_'))}

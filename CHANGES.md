@@ -6,7 +6,31 @@ Base: SodaPromise/nova-on-g100d V0.913, MIT + Commons Clause. The untouched sour
 - `python port/developer/tests/run.py [target] [-k word]` runs the built file in an emulated camera (needs unicorn, numpy, Pillow). `tests/shots.py` makes screenshots.
 - `python tools/make_luts.py` makes `MYLUTS.BIN`; the format is described in `s9_bridge/sim/my_luts.inc`. `python tools/make_sound.py` makes `SHUTTER.SND`, see `s9_bridge/sound_g100d.c`.
 
-New files: `src/key_scan.inc` (keys), `s9_bridge/sim/quick_g100d.inc` (quick bar), `lut_math.h`, `lut_bake.h`, `vlog_g100d.inc` (colour), `my_luts.inc`.
+New files: `src/key_scan.inc` (keys), `s9_bridge/sim/quick_g100d.inc` (quick bar), `lut_math.h`, `lut_bake.h`, `vlog_g100d.inc` (colour), `my_luts.inc`, `gate_box.inc` (real 35mm film-box fronts), `gate_bag.inc` / `gate_bag_art.inc` (6 tactile 「片门 GATE」 pixel-art camera-bag themes).
+
+## V0.913 mod 11 / Gate 0.9 + Gate Toolbox 1.4 (2026-12-29, `standard` only)
+
+Major leap over Gate 0.6 (`v0.6.0`), verified across **132 automated tests** (84 ARM Unicorn Cortex-A7 emulation + 31 Gate Toolbox 1.4 + 17 RAM/Flash Installer).
+
+- **G100D 9×9×9 Anti-Banding & Anti-Cast Color Engine (`tools/lut_fit.py`, `tools/gen_world_luts.py`, `core/developer/src/cube.c`):**
+  - Added in-gamut 3D second-order curvature regularization + monotonic neutral-deadband grey-axis optimization in `lut_fit.py`, slashing smooth-gradient banding kinks by **31% overall / ~70% on blue skies** while maintaining **0.95 ΔE** mean hardware accuracy and eliminating **100% (`0 / 65`)** of highlight `Y=224→255` chroma reversals.
+  - Replaced piecewise HSV shaping with a **C²-smooth linear-light + perceptual OKLab** recipe engine featuring bell-tapered film-paper highlight roll-off and G100D `Standard` Venus-Engine skin-tone cleanliness.
+  - Added grey-axis neutral deadband (`±1.3` code) to in-camera direct `.CUB`/`.VLT` conversion (`cube.c`).
+- **10 Categories · 65 Masterpiece Calibrated LUTs Built Into Gate 0.9 (`toolbox/films/world-luts.zip` & `dist/gate-0.9/MYLUTS.BIN`):**
+  - Expanded from 0 → 32 → 42 → **65 zero-duplicate curated LUTs** across **10 clear categories**: **哈苏中画幅 (6: HNCS / Portrait / XPan Color / XPan Orange-Filter B&W / Vivid / Phase One IQ4)**, **徕卡德味 (6: M9 CCD / Classic / Eternal / Contemporary / Brass / Selenium Monochrom)**, **富士神配方 (8: NC / NN / CC / Reala Ace / Classic Cuban / Pacific Blues / Bright Summer / Pastel Blossom)**, **理光 GR (5)**, **森山大道 (4: B&W + Color)**, **相机直出色 (6: Sony S-Cinetone & FL / Nikon × RED CineBias / Canon EOS Portrait / Lumix S9 Street / Sigma fp Powder Blue)**, **电影工业 (8: Kodak 2383 D55/D65 / 2393 / ARRI Reveal / CinePrint16 / WKW / Wes Anderson)**, **大师摄影 (7: Saul Leiter / Eggleston / Stephen Shore / Ernst Haas / Todd Hido / Greg Girard / Fan Ho)**, **日系空气 (6: Hamada / Kawauchi / Kamakura / Tokyo Night / Okuyama / Kyoto Mist)**, and **传奇胶卷 (9: Pro 400H / Natura / SX-70 / Lomo Purple / SantaColor 100 / Harman Phoenix 200 / Metropolis / ORWO NC500 / Ferrania P30)** — every LUT carries a bespoke `48×64` 16-colour retro film-box cover (`GBOX`) and precomputed anti-banding 9×9×9 table.
+- **Ruthless Built-in Curation (`gate_main.c`):** Cut filler duplicates from built-in films (96 → **43 undisputed classics**) and `NOVALUTS.BIN` pack LUTs (65 → **7 unique gems**); legacy `NOVA.CFG` film IDs remain 100% backward-compatible.
+- **6 Authentic Tactile 「片门 GATE」 Pixel-Art Camera-Bag Themes (`gate_bag.inc`, `gate_bag_art.inc`, `tools/gen_bag_themes.py`):**
+  - 7 themes live-switchable in `DISP → Display → Theme skin` (`NOVA.CFG` persisted): **经典青柠 (Gate Lime)** + 6 tactile pixel-art material worlds extracted directly from 「片门 GATE」 assets (`4,944 B` ROM, zero static RAM): **皮口袋 (Leather + brass stud)**, **摄影包 (Ballistic nylon + orange pull)**, **点阵 (Midnight OLED + Bayer warm-gold pixel light field + 3×3 lit cells)**, **首饰盒 (Diamond-quilted blush velvet + pearl strand + gold pearl)**, **草编篮 (Woven wicker + blue gingham lace + white daisy)**, and **小蛋糕 (Fluted pistachio icing + whipped-cream rosettes + sugar dragees + red cherry)**.
+- **Full-Screen Studio `DISP` Menu + 3:2 Live View Cutout & `65:24 XPan` Frame Guide (`gate_menu.inc`, `feat_g100d.c`, `gate_rows.inc`):**
+  - Full `960×640` studio console with toggle pills, numeric progress bars, help card, and a **100% unobstructed 3:2 real-time LUT live-view cutout** (`VP_X=608, VP_Y=104, VP_W=320, VP_H=213`).
+  - Added **`65:24 XPan`** Hasselblad panoramic frame guide (`cfg.guides == 9`) with smart auto-dim (80% / Black) on cinema aspect guides.
+- **Authentic Retail 35mm Film Boxes + Solo Canister w/ 35mm Sprocket Leader (`gate_box.inc`, `gate_g100d.inc`, `tools/lut_box.py`):**
+  - Left picker rows render 15 brand-accurate flat 35mm cardboard retail box fronts (or user-uploaded `48×64` `GBOX` covers in Gate Toolbox); bottom-right displays the solo 35mm canister with protruding film leader (`can_label_leader`).
+  - **Ergonomics:** tap bottom-right canister for instant A/B original comparison, tap right-edge pin badge to favorite/unfavorite into 「片匣」, `sel/cnt` counter, and machined lens-ring dial tape.
+- **Direct SD Root `.CUB` & Panasonic `.VLT` Auto-Read (`cube.c`, `cube.h`, `feat_g100d.c`):**
+  - Drop 8.3 `.CUB` or 12-bit integer Panasonic `.VLT` files directly into SD root (or `\LUTS\`) for automatic background conversion and `TITLE` display without repacking `MYLUTS.BIN`.
+- **Gate Toolbox 1.4:** Bundled 65-LUT calibrated collection + 29 GATE films (all 94 tables precomputed with anti-banding `lut_fit.py`), custom `GBOX` cover uploader, pre-built `Gate0.9-世界大师精选65款完整包.zip` (4.41 MB, dual camera + mobile 「片门 GATE」 import).
+- Image `346,488 B`, `9,856 B` free after scratch/sound buffers; longest tick stretch **`5.8 M` instructions** (< 6.0 M); 0 missing CJK glyphs across all UI strings + 65 world LUTs + 29 GATE films.
 
 ## V0.913 mod 8 / Gate 0.6 (2026-12-28, `standard` only)
 
