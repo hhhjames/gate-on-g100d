@@ -190,6 +190,39 @@ pre { background: var(--rail); border-radius: 10px; padding: 16px; font: 12px/1.
 .pair b { font-weight: 500; font-size: 16px; display: block; color: var(--ink) }
 .pair > :last-child { flex: none }
 
+.card-box { margin: 18px 0 24px; padding: 18px 20px; background: var(--lift); border: 1px solid var(--line); border-radius: 12px }
+.card-box-head { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 10px; margin-bottom: 10px }
+.card-box-head h2 { margin: 0; font-size: 18px }
+.pills { display: flex; flex-wrap: wrap; gap: 8px; margin: 10px 0 14px }
+.pill { display: inline-flex; align-items: center; gap: 6px; padding: 4px 10px; border-radius: 999px; background: var(--lift2); color: var(--mid); font-size: 13px }
+.pill b { color: var(--ink); font-weight: 500 }
+.pill.good { border: 1px solid rgba(215, 255, 62, .35); color: var(--ink) }
+.pill.warn { border: 1px solid rgba(255, 181, 71, .45); color: var(--warn) }
+.card-grp { margin-top: 14px; padding-top: 12px; border-top: 1px solid var(--line) }
+.card-grp-head { display: flex; align-items: center; gap: 12px; margin-bottom: 8px; font-weight: 500; color: var(--ink) }
+.card-grp-head small { color: var(--low); font-weight: 400 }
+.card-box .lut-ops { opacity: .88 }
+.lut-ops .add-btn { font-size: 12px; border: 1px solid rgba(215, 255, 62, .42); color: var(--lime) }
+.lut-ops .add-btn:hover { background: rgba(215, 255, 62, .12); color: var(--lime) }
+
+.guides { margin-top: 24px; display: flex; flex-direction: column; gap: 10px }
+details.guide { background: var(--lift); border: 1px solid var(--line); border-radius: 10px; padding: 0 16px }
+details.guide summary { list-style: none; display: flex; align-items: center; gap: 10px; padding: 13px 0; cursor: pointer; font-weight: 500; color: var(--ink); user-select: none }
+details.guide summary::-webkit-details-marker { display: none }
+details.guide summary::before { content: ""; inline-size: 8px; block-size: 8px; flex-shrink: 0; border-right: 2px solid var(--lime); border-bottom: 2px solid var(--lime); transform: rotate(-45deg); transition: transform .2s }
+details.guide[open] > summary::before { transform: rotate(45deg) }
+details.guide::details-content { interpolate-size: allow-keywords; overflow: clip; contain: layout }
+details.guide:not([open])::details-content { block-size: 0 }
+@media (prefers-reduced-motion: no-preference) {
+  details.guide::details-content { transition: block-size .24s ease-in-out, content-visibility .24s allow-discrete }
+}
+.guide-body { padding: 0 0 15px 18px; color: var(--mid); font-size: 14px; line-height: 1.7 }
+.guide-body ol, .guide-body ul { margin: 4px 0 6px; padding-left: 18px }
+.guide-body li { padding: 3px 0 }
+.cheat { display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 8px 16px; margin-top: 8px }
+.cheat div { background: var(--lift2); border-radius: 8px; padding: 8px 11px; font-size: 13px }
+.cheat b { display: block; color: var(--lime); font-weight: 500; margin-bottom: 2px }
+
 #toast { position: fixed; left: calc(224px + 52px); bottom: 26px; background: var(--ink); color: #14160c; padding: 10px 18px; border-radius: 8px; max-width: 560px; opacity: 0; transform: translateY(8px); transition: .16s; pointer-events: none }
 #toast.show { opacity: 1; transform: none }
 #toast.bad { background: var(--bad) }

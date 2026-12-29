@@ -270,7 +270,7 @@ static void draw_head(void)
 static void menu_paint(int fresh)
 {
     static int page; int p = tab + 8 * mix;
-    if (fresh) { ground(peek); page = p; if (!peek) more = 1; return; }
+    if (fresh) { ground(peek); evf_outer_dirty = 1; page = p; if (!peek) more = 1; return; }
     if (peek) return;
     if (page != p) {                                 /* another page: clean studio left panel */
         if ((page ^ p) & 8) { bar(M_X - 6, 8, M_W - M_X, 47, 0, 0); for (int i = 0; i < M_ROWS; i++) bar(16, M_TOP + i * M_ROW, 558, M_ROW, 0, 0); for (int i = 0; i < Y_HELP; i++) drawn[i] = 0; }
@@ -279,7 +279,7 @@ static void menu_paint(int fresh)
     halo = 0; draw_head(); if (!full()) draw_studio_right(); if (!full()) draw_rows();
     if (!full()) draw_help(say_until ? say : mix ? T("左右键改数值，按 SET 切换饱和/色相列，Fn1 归零，Fn2 返回。", "Left/Right adjust, SET switches column, Fn1 resets, Fn2 goes back.") : row()->help[!q_zh()], say_until ? LIME : SUB);
     if (!full() && changed(Y_FOOT, 1u + (u32)!q_zh() + (u32)cfg.theme * 4u)) {
-        const char *s = T("前拨轮 换页　　上下 选项　　左右 调整　　SET 确认　　DISP 回胶片 · 按住看全屏", "Front dial: page    Up/Down: row    Left/Right: value    SET: ok    DISP: films / hold live");
+        const char *s = T("前拨轮 换页　　上下 选项　　左右 调整　　SET 确认　　Fn2 返回　　DISP 回胶片", "Front dial: page    Up/Down: row    Left/Right: value    SET: ok    Fn2: back    DISP: films");
         int px = text_fit(s, 17, 13, GW - 64, FACE_TEXT);
         text_begin(GW - 56, 28); text_add(s, px, FACE_TEXT, (GW - 56 - text_w(s, px, FACE_TEXT)) / 2, 20); ink = SUB; text_put(28, 604, 175); ink = INK;
     }

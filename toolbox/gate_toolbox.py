@@ -34,13 +34,13 @@ import card  # noqa: E402
 import luts  # noqa: E402
 from card import Stop  # noqa: E402
 
-VERSION = '1.4'
+VERSION = '1.5'
 APP_LINK = ''                                        # where the app GATE can be had; without an address the window shows no button for it
 WEB = {'/': ('index.html', 'text/html; charset=utf-8'), '/app.js': ('app.js', 'text/javascript; charset=utf-8'), '/app.css': ('app.css', 'text/css; charset=utf-8'),
        '/gate_ui.otf': ('gate_ui.otf', 'font/otf'), '/gate_ui_medium.otf': ('gate_ui_medium.otf', 'font/otf'), '/screen.jpg': ('screen.jpg', 'image/jpeg'), '/screen_en.jpg': ('screen_en.jpg', 'image/jpeg'),
        '/icon.png': ('icon.png', 'image/png'), '/poster.jpg': ('poster.jpg', 'image/jpeg')}
 FILMS = HERE / 'films' / 'gate-films.zip'            # the 29 films of the app
-WORLD = HERE / 'films' / 'world-luts.zip'            # the 65 G100D-calibrated global master LUTs with retro box covers
+WORLD = HERE / 'films' / 'world-luts.zip'            # the 73 G100D-calibrated global master LUTs with retro box covers
 
 
 def data_folder():
@@ -71,8 +71,8 @@ def remember(**new):
 
 
 def firmware():
-    """The folder with G100DLDR.BIN and NOVALUTS.BIN: in a release firmware/, in the source tree what was built last, or dist/gate-0.9."""
-    for d in (HERE / 'firmware', TOP / 'port' / 'developer' / 's9_bridge' / 'arm' / 'standard', TOP / 'dist' / 'gate-0.9', TOP / 'dist' / 'gate-0.8', TOP / 'dist' / 'gate-0.7', TOP / 'dist' / 'gate-0.6'):
+    """The folder with G100DLDR.BIN and NOVALUTS.BIN: in a release firmware/, in the source tree what was built last, or dist/gate-1.0."""
+    for d in (HERE / 'firmware', TOP / 'port' / 'developer' / 's9_bridge' / 'arm' / 'standard', TOP / 'dist' / 'gate-1.0', TOP / 'dist' / 'gate-0.9', TOP / 'dist' / 'gate-0.8', TOP / 'dist' / 'gate-0.7', TOP / 'dist' / 'gate-0.6'):
         if card.version_of(d / card.LOADER):
             return d
     raise Stop('工具箱里没有固件。请重新下载完整的发布包。', 'The toolbox has no firmware in it. Please download the whole release again.')
@@ -294,6 +294,94 @@ def pack_luts(job, root):
         card.copy(DATA / 'MYLUTS.BIN', root / 'MYLUTS.BIN')
         remember(pack='')
         job.say('MYLUTS.BIN 已写入并校验', 'MYLUTS.BIN written and checked')
+
+
+def card_luts_get(q, _):
+    return luts.card_inventory(ROOT(q))
+
+
+def card_luts_remove(q, body):
+    root = ROOT(q)
+    d = json.loads(body) if body else {}
+    direct = d.get('direct') or q.get('direct')
+    if direct:
+        target = (root / str(direct)).resolve()
+        allowed_parents = {root.resolve(), (root / 'LUTS').resolve()}
+        if target.parent not in allowed_parents or target.suffix.lower() not in luts.DIRECT_EXT or not target.is_file():
+            raise Stop('找不到要移出的直读 LUT 文件。', 'That direct-read LUT file could not be found.')
+        target.unlink()
+        return luts.card_inventory(root)
+    pack_path = root / 'MYLUTS.BIN'
+    if not pack_path.is_file():
+        raise Stop('SD 卡里没有 MYLUTS.BIN。', 'There is no MYLUTS.BIN on this card.')
+    try:
+        entries = luts.parse_raw(pack_path.read_bytes())
+    except ValueError:
+        raise Stop('卡里的 MYLUTS.BIN 损坏，无法读取。', 'MYLUTS.BIN on this card is damaged and cannot be read.') from None
+    group = d.get('group') if 'group' in d else q.get('group')
+    index = d.get('index') if 'index' in d else (int(q['index']) if 'index' in q and q['index'] != '' else None)
+    if group is not None and group != '':
+        kept = [e for e in entries if e['group'] != group]
+    elif index is not None:
+        idx = int(index)
+        if not 0 <= idx < len(entries):
+            raise Stop('这个 LUT 已经不在卡里了。', 'That LUT is no longer on the card.')
+        kept = [e for i, e in enumerate(entries) if i != idx]
+    else:
+        raise Stop('请指定要移出的 LUT 或系列。', 'Specify which LUT or series to remove.')
+    if len(kept) == len(entries):
+        raise Stop('卡里没有找到这一项。', 'Nothing matching was found on the card.')
+    (DATA / 'packing').mkdir(exist_ok=True)
+    if not kept:
+        (root / card.BACKUP).mkdir(exist_ok=True)
+        card.copy(pack_path, root / card.BACKUP / 'MYLUTS_prev.BIN')
+        pack_path.unlink()
+    else:
+        repacked = luts.build_raw(kept)
+        tmp_bin = DATA / 'packing' / 'MYLUTS_card.BIN'
+        tmp_bin.write_bytes(repacked)
+        card.keep_look(root, 'MYLUTS.BIN', tmp_bin)
+        card.copy(tmp_bin, pack_path)
+    return luts.card_inventory(root)
+
+
+def card_luts_add(job, root, only_files):
+    """Append selected PC shelf LUT(s) into SD:\\MYLUTS.BIN while preserving all existing LUTs on the card."""
+    only = only_files if only_files else None
+    tmp_new = DATA / 'packing' / 'MYLUTS.BIN'
+    done = make_luts(job, tmp_new, only=only)
+    new_entries = luts.parse_raw(tmp_new.read_bytes())
+    existing = []
+    pack_path = root / 'MYLUTS.BIN'
+    if pack_path.is_file():
+        try:
+            existing = luts.parse_raw(pack_path.read_bytes())
+        except ValueError:
+            job.say('原卡 MYLUTS.BIN 格式异常，将用新打包的 LUT 重新写入', 'Existing MYLUTS.BIN was unreadable; writing the new pack fresh', 'warn')
+    # Preserve existing order; replace exact (group, name) matches in place, append genuinely new ones
+    merged = list(existing)
+    by_key = {(e['group'], e['name']): i for i, e in enumerate(merged)}
+    added, updated = 0, 0
+    for e in new_entries:
+        k = (e['group'], e['name'])
+        if k in by_key:
+            merged[by_key[k]] = e
+            updated += 1
+        else:
+            by_key[k] = len(merged)
+            merged.append(e)
+            added += 1
+    out_bytes = luts.build_raw(merged)
+    tmp_merged = DATA / 'packing' / 'MYLUTS_merged.BIN'
+    tmp_merged.write_bytes(out_bytes)
+    card.keep_look(root, 'MYLUTS.BIN', tmp_merged)
+    card.copy(tmp_merged, pack_path)
+    remember(pack='')
+    job.say(
+        f'已追加 {added} 个新 LUT' + (f'、更新 {updated} 个' if updated else '') + f'，SD 卡现有 {len(merged)} 个 LUT（保留了原卡其余胶片）',
+        f'Added {added} new LUTs' + (f', updated {updated}' if updated else '') + f'; card now holds {len(merged)} LUTs (existing ones kept)',
+    )
+    return {'added': added, 'updated': updated, 'total': len(merged), 'done': done}
 
 
 # ---- packages ----
@@ -594,6 +682,9 @@ API = {
     ('GET', 'luts'): lambda q, b: lut_list(), ('POST', 'luts/add'): lut_add, ('POST', 'luts/remove'): lut_remove, ('POST', 'luts/films'): lut_films,
     ('POST', 'luts/world'): lut_world, ('POST', 'luts/box'): lut_box_set,
     ('POST', 'luts/pack'): lambda q, b: Job.start('luts', pack_luts, ROOT(q) if q.get('root') else None),
+    ('GET', 'card/luts'): card_luts_get,
+    ('POST', 'card/luts/remove'): card_luts_remove,
+    ('POST', 'card/luts/add'): lambda q, b: Job.start('cardluts', card_luts_add, ROOT(q), (json.loads(b).get('files') if b else None)),
     ('GET', 'packs'): lambda q, b: {'items': packs().list(firmware() / card.LOADER)}, ('GET', 'packs/view'): lambda q, b: pack_view(q.get('file')),
     ('POST', 'packs/open'): lambda q, b: pack_view(packs().open(b)), ('GET', 'packs/sound'): pack_sound, ('POST', 'packs/take'): pack_take, ('POST', 'packs/remove'): pack_remove,
     ('POST', 'packs/make'): lambda q, b: Job.start('pack', make_pack, json.loads(b)), ('POST', 'packs/install'): lambda q, b: Job.start('packcard', install_pack, ROOT(q), q.get('file')),

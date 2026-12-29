@@ -185,7 +185,17 @@ int feat_grain_level(void)
 /* Armed by a film, by the grain setting, or by restoring saved settings at start-up. */
 static int grain_session;
 void feat_grain_changed(void) { grain_session = 1; }
-int g100d_active_grain(void) { return grain_session ? feat_grain_level() : 0; }
+#ifdef GATE_UI
+extern int gate_grain_all;
+#endif
+int g100d_active_grain(void)
+{
+#ifdef GATE_UI
+    if (gate_grain_all == 1) return 0;
+    if (gate_grain_all >= 2 && gate_grain_all <= 4) return gate_grain_all - 1;
+#endif
+    return grain_session ? feat_grain_level() : 0;
+}
 int hdf_level = 0, hal_level = 0, efc_unlock = 0, livend_mode = 0, still_lut17 = 0;
 extern int quick_first;                              /* the quick bar's switch (quick_g100d.inc) */
 int g100d_active_hdf(void) { return 0; }
@@ -1181,8 +1191,8 @@ extern int og_uv; void og_uv_changed(void);
 /* settings that are not fields of cfg: {key, variable, min, max, default} */
 #ifdef GATE_UI
 #include "sound_g100d.h"
-extern int gate_view, gate_view_key, gate_hint;
-#define GATE_ITEMS(X) X(view, gate_view, 0, 2, 0) X(view_key, gate_view_key, 0, 1, 1) X(hint, gate_hint, 0, 1, 1) X(shutter, gate_shutter, 0, 8, 0)
+extern int gate_view, gate_view_key, gate_hint, gate_grain_all;
+#define GATE_ITEMS(X) X(view, gate_view, 0, 2, 0) X(view_key, gate_view_key, 0, 1, 1) X(hint, gate_hint, 0, 1, 1) X(shutter, gate_shutter, 0, 8, 0) X(grain_all, gate_grain_all, 0, 4, 0)
 #define GATE_CFG 3200                                     /* bytes of NOVA.CFG kept free for the case and the values of the films */
 #else
 #define GATE_ITEMS(X)

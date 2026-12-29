@@ -90,7 +90,28 @@ const VIEW = {
       </ul>
       <div class="line"><button class="go" data-do="update" ${ready() && !working() ? '' : 'disabled'}>${same || done ? t('重新写入', 'Write again') : t('写入 SD 卡', 'Write to the card')}</button>
       ${done && c ? `<button class="act" data-eject>${t('弹出 SD 卡', 'Eject the card')}</button>` : ''}</div>
-      ${logs('update')}</div><figure><img src="${t('screen.jpg', 'screen_en.jpg')}" alt="${t('Gate 在相机上的选片页', 'The film page of Gate on the camera')}"></figure></div>`
+      ${logs('update')}</div><figure><img src="${t('screen.jpg', 'screen_en.jpg')}" alt="${t('Gate 在相机上的选片页', 'The film page of Gate on the camera')}"></figure></div>
+      <section class="guides" aria-label="${t('操作教程与按键速查', 'Quick walkthrough and camera keys')}">
+        <details class="guide"${!on ? ' open' : ''}>
+          <summary>${t('小白 3 步快速上手（第一次用看这里）', '3-step beginner walkthrough (read first)')}</summary>
+          <div class="guide-body"><ol>
+            <li><b>${t('① 确认固件已激活：', '1. Activate Gate once: ')}</b>${t('同一台 G100D 只要在左侧「首次安装」激活一次（选「装进相机」固化后拔电池不掉；或选「先试一次」免刷闪存体验）。以后每次升级、换 LUT 都只需在本页点「写入 SD 卡」。', 'Run First setup once per camera (Flash keeps Gate across battery swaps; RAM try-mode reverts on battery removal). After that, only SD card files change.')}</li>
+            <li><b>${t('② 相机内两项基础设置：', '2. Two camera settings: ')}</b>${t('插卡开机前或开机后，进松下原厂菜单把「照片格调」设为 <b>标准（Standard）</b>（否则色彩会叠双层曲线），并把 <b>Fn4</b> 保持为 <b>AF/AE LOCK</b>。', 'Set Panasonic Photo Style to <b>Standard</b> so colors stay calibrated, and keep <b>Fn4</b> on <b>AF/AE LOCK</b>.')}</li>
+            <li><b>${t('③ 呼出 Gate 拍照：', '3. Open Gate and shoot: ')}</b>${t('正常开机 1 秒内屏幕顶部会轻闪「Gate 已就绪」。随时 <b>长按 DISP 键 0.4 秒</b> 即可弹出复古胶片库，实时取景直出！', 'At power-on the top chip confirms Gate is ready. <b>Hold DISP for 0.4 s</b> anytime to open the film shelf with live preview.')}</li>
+          </ol></div>
+        </details>
+        <details class="guide">
+          <summary>${t('G100D 机身按键速查（Gate 1.0 新交互）', 'Camera button cheat sheet (Gate 1.0)')}</summary>
+          <div class="guide-body"><div class="cheat">
+            <div><b>${t('长按 DISP（0.4 秒）', 'Hold DISP (0.4 s)')}</b>${t('呼出 Gate 胶片选片页（短按仍是松下原厂屏幕切换）', 'Open Gate film shelf (short press remains stock DISP)')}</div>
+            <div><b>${t('后拨轮 / 上下 / 左右', 'Rear dial / Up-Down / Left-Right')}</b>${t('切胶片、切系列，右侧实时取景零延迟预览', 'Switch films & series with instant live-view preview')}</div>
+            <div><b>${t('右下角「＋放进片匣」', 'Bottom-right Touch Favorite Pill')}</b>${t('轻触屏幕把常用胶片收藏进/移出「片匣」，无需记组合键', 'Tap on screen to add/remove the current film in My Case')}</div>
+            <div><b>${t('Fn2（统一返回键）', 'Fn2 (Unified Back)')}</b>${t('任何层级按 Fn2 都是逐层返回：分色→设置→选片页→关闭', 'Always steps back one level: Mixer → Menu → Films → Close')}</div>
+            <div><b>${t('Fn1（对比原图 / 复位）', 'Fn1 (Compare / Reset)')}</b>${t('选片页一键对比原图；微调页将当前参数一键归零', 'Toggle original look on Films; reset current value on Adjust')}</div>
+            <div><b>${t('短按 DISP（进专业菜单）', 'Tap DISP (Studio Menu)')}</b>${t('在「画面 → 全局颗粒」选「全部关闭」可避免连拍写卡变慢；「显示 → 主题皮肤」切 7 款主题', 'Set Picture → Global grain to All Off for fast burst; switch 7 themes under Display')}</div>
+          </div></div>
+        </details>
+      </section>`
   },
 
   sounds() {
@@ -102,13 +123,29 @@ const VIEW = {
   },
 
   luts() {
-    return `<h1>${t('LUT', 'LUTs')}</h1><p>${t('文件夹名就是相机里的系列名，文件名就是 LUT 的名字。松下、富士、索尼、佳能的 Log 会自动识别。点任意 LUT 的“盒面”可传图生成复古低像素胶片盒；想免打包直读，也可以把 8.3 短文件名的 .CUB / .VLT 直接放进 SD 卡根目录或 \\LUTS\\ 文件夹。', 'The folder becomes the series in the camera, the file name becomes the name of the LUT. Log curves of Panasonic, Fujifilm, Sony and Canon are recognised. Click “Box” on any LUT to upload a retro film box cover, or drop 8.3 .CUB / .VLT files straight into the SD root or \\LUTS\\ for zero-repack auto-read.')}</p>
-      <button class="drop" id="drop"><b>${t('添加 LUT', 'Add LUTs')}</b>${t('拖进来，或点一下选。.cube、.vlt、.3dl、文件夹、ZIP 胶片包都可以', 'Drop them here, or click to choose: .cube, .vlt, .3dl, folders, film packs (ZIP)')}</button>
+    return `<h1>${t('LUT 管理与打包', 'LUT Manager & Packer')}</h1><p>${t('插上相机 SD 卡后，上方会直接列出卡里现有的全部 LUT 与胶卷，支持一键移出或追加新 LUT（不丢失原卡内容）；下方是电脑本地 LUT 整理架，支持拖拽 .cube/.vlt/.3dl/ZIP 胶片包，以及上传图片制作复古低像素胶片盒面。', 'When a camera SD card is inserted, the top card shows every LUT currently on the card so you can inspect, remove, or append new ones without wiping existing LUTs. Below is your local PC LUT shelf with drag-and-drop and retro film-box cover art.')}</p>
+      <div id="card-luts"></div>
+      <section class="guides" aria-label="${t('LUT 管理教程', 'LUT walkthrough')}">
+        <details class="guide">
+          <summary>${t('傻瓜式教程：给 G100D 加 / 删 LUT 的 3 种最省心方法', 'Step-by-step guide: 3 easy ways to manage LUTs on G100D')}</summary>
+          <div class="guide-body"><ol>
+            <li><b>${t('方法 1 · 在本页直接增删 SD 卡里的 LUT（最推荐）：', 'Method 1 · Manage your SD card directly here (recommended): ')}</b>${t('插入 SD 卡后，上方「SD 卡里现有的 LUT」会自动读出卡中 MYLUTS.BIN 和根目录直读文件。点「×」或「移出整组」可随时清理不需要的胶片；从下方电脑架点「＋加到卡」或「追加到 SD 卡」即可把新 LUT 合并进卡（原卡旧版本自动备份到 BACKUP_LDR）。', 'Insert the SD card: the card panel above reads MYLUTS.BIN and direct-read root files automatically. Remove single LUTs or whole series in one click, or append new LUTs from the PC shelf below without losing what is already on the card.')}</li>
+            <li><b>${t('方法 2 · 整包重打（最多 96 款 / 16 个系列）：', 'Method 2 · Full pack rebuild (up to 96 LUTs / 16 series): ')}</b>${t('把 .cube / .vlt / 文件夹 / ZIP 拖进下方虚线框，文件夹名就是相机里的系列名，文件名就是胶片名。点任意 LUT 的「盒面」可传图做复古胶片盒。最后点「用电脑库完整写入 SD 卡」。', 'Drop .cube / .vlt / folders / ZIP packs below. Subfolder names become camera series, filenames become LUT names. Click Box to set retro cover art, then click Pack & write to card.')}</li>
+            <li><b>${t('方法 3 · 免打包直读 / 手机直传：', 'Method 3 · Zero-repack direct read / Phone OTG transfer: ')}</b>${t('出门没带电脑？把 8 字符短英文名的 .CUB 或 .VLT 文件（如 KODAK200.CUB）直接放进 SD 卡根目录或 \\LUTS\\ 文件夹，开机自动识别！安卓「片门 GATE」App 也支持用 USB-C 读卡器直接写卡。', 'Away from a PC? Drop an 8.3-named .CUB or .VLT file (e.g. KODAK200.CUB) straight into SD root or \\LUTS\\ and Gate auto-loads it on boot. The Android GATE app also writes directly via USB-C card reader.')}</li>
+          </ol></div>
+        </details>
+      </section>
+      <h2>${t('电脑本地 LUT 整理架', 'Local PC LUT Shelf')}</h2>
+      <button class="drop" id="drop"><b>${t('添加 LUT 到电脑架', 'Add LUTs to PC shelf')}</b>${t('拖进来，或点一下选。.cube、.vlt、.3dl、文件夹、ZIP 胶片包都可以', 'Drop them here, or click to choose: .cube, .vlt, .3dl, folders, film packs (ZIP)')}</button>
       <input type="file" id="file" accept=".cube,.cub,.vlt,.3dl,.zip" multiple hidden>
       <input type="file" id="box-file" accept="image/*" hidden>
       <div id="gift"></div>
-      <div class="line" style="margin:16px 0 26px"><label>${t('单个文件放进系列', 'Single files go to the series')}${t('　', ' ')}<input class="field" id="group" maxlength="20" value="${esc(group)}"></label><button class="quiet" data-folder="luts">${t('打开 LUT 文件夹', 'Open the LUT folder')}</button></div>
-      <button class="go" data-do="pack" ${luts?.count && !working() ? '' : 'disabled'}>${ready() ? t('打包并写入 SD 卡', 'Pack and write to the card') : t('打包', 'Pack')}</button>${logs('luts')}<div id="list"></div>`
+      <div class="line" style="margin:16px 0 20px"><label>${t('单个文件放进系列', 'Single files go to the series')}${t('　', ' ')}<input class="field" id="group" maxlength="20" value="${esc(group)}"></label><button class="quiet" data-folder="luts">${t('打开 LUT 文件夹', 'Open the LUT folder')}</button></div>
+      <div class="line" style="margin-bottom:14px">
+        ${ready() && cardLuts?.hasPack ? `<button class="go" data-do="cardadd" ${luts?.count && !working() ? '' : 'disabled'}>${t('追加到 SD 卡（保留卡内原有）', 'Append to SD card (keep existing)')}</button>` : ''}
+        <button class="${ready() && cardLuts?.hasPack ? 'act' : 'go'}" data-do="pack" ${luts?.count && !working() ? '' : 'disabled'}>${ready() ? (cardLuts?.hasPack ? t('用下方电脑库完整覆盖 SD 卡', 'Overwrite SD card with PC shelf') : t('打包并写入 SD 卡', 'Pack and write to the card')) : t('打包为 MYLUTS.BIN', 'Pack MYLUTS.BIN')}</button>
+      </div>
+      ${logs(['luts', 'cardluts'])}<div id="list"></div>`
   },
 
   install() {
@@ -150,6 +187,7 @@ const VIEW = {
     return `<div class="hero app"><div><h1>${t('片门 GATE', 'GATE, the app')}</h1><p>${t('和这个工具箱同一位作者做的安卓应用。修 RAW、装胶片、写相机手帐。', 'An Android app by the author of this toolbox: RAW developing, films, and a diary for your camera. In Chinese.')}</p>
       <ul class="points"><li><b>${t('同一套胶片', 'The same films')}</b>${t('片门自带的 29 款已经放进工具箱。相机里看着它拍，回到手机用同一款冲 RAW。', 'Its 29 films are in this toolbox. See them in the camera while you shoot, and develop the RAW with the same film on the phone.')}</li>
       <li><b>${t('一个文件，两头都能用', 'One file for both')}</b>${t('做固件包时附上 LUT 原文件，手机上的片门在胶片库里点“导入”，就能收进去。', 'Put the LUT files into a package, and the film library of the app can import the same ZIP.')}</li>
+      <li><b>${t('手机直传 LUT 到 G100D', 'Send LUTs straight from phone to G100D')}</b>${t('出门不带电脑，在片门胶片库选「传给 G100D 相机」，插上 USB-C 读卡器或相机 PC 存储模式，一键写出免打包 .CUB 到 SD 卡根目录。', 'No laptop needed: choose “Send to G100D” in GATE’s film library and write ready-to-load 17³ .CUB files straight to the SD card via USB-C.')}</li>
       <li><b>${t('你的 G100D 也在里面', 'Your G100D is in it')}</b>${t('一台能转着看的三维机身，还能印成这样的海报。', 'As a body in 3D that you can turn, and as a poster like this one.')}</li></ul>
       <div class="line"><button class="go" data-do="films" ${luts && !luts.films ? 'disabled' : ''}>${luts && !luts.films ? t('29 款胶片已经在我的 LUT 里', 'The 29 films are in my LUTs') : t('把 29 款胶片加进我的 LUT', 'Add the 29 films to my LUTs')}</button>${luts && !luts.films ? `<button class="act" data-page="luts">${t('去 LUT 页看看', 'Open LUTs')}</button>` : ''}${st.appLink ? `<button class="act" data-do="app">${t('去看片门', 'See the app')}</button>` : ''}</div>
       <p class="fine">${t('需要 Android 11 以上。品牌与型号仅作客观说明，片门与各厂商无关。', 'Needs Android 11 or later. Brands and models are named for description only; the app has no connection with the makers.')}</p></div>
@@ -179,7 +217,7 @@ function makeView() {
   return `${back()}<h1>${t('做一个固件包', 'Make a package')}</h1>
     <div class="form"><label>${t('名字', 'Name')}<input class="field" id="pk-name" maxlength="30" value="${esc(pk.name)}"></label><label>${t('作者', 'Author')}<input class="field" id="pk-author" maxlength="30" value="${esc(pk.author ?? st.author)}"></label>
     <label class="wide">${t('一句话说明', 'One line about it')}<input class="field" id="pk-note" maxlength="80" value="${esc(pk.note)}"></label></div>
-    <h2>LUT<small>${t(`选了 ${n.length} 个`, `${n.length} chosen`)}</small>${luts.world ? `<button class="quiet" data-do="world">${t('加入世界大师 65 款 LUT', 'Add 65 master LUTs')}</button>` : ''}${luts.films ? `<button class="quiet" data-do="films">${t('加入片门的 29 款胶片', 'Add the 29 films of GATE')}</button>` : ''}</h2>
+    <h2>LUT<small>${t(`选了 ${n.length} 个`, `${n.length} chosen`)}</small>${luts.world ? `<button class="quiet" data-do="world">${t('加入大师精选 73 款 LUT', 'Add 73 master LUTs')}</button>` : ''}${luts.films ? `<button class="quiet" data-do="films">${t('加入片门的 29 款胶片', 'Add the 29 films of GATE')}</button>` : ''}</h2>
     ${many ? `<div class="note">${t(`相机里最多放 ${luts.most} 个 LUT、${luts.mostGroups} 个系列，请去掉一些。`, `The camera has room for ${luts.most} LUTs in ${luts.mostGroups} series. Please leave some out.`)}</div>` : ''}
     ${usable.map(g => { const on = g.luts.filter(l => !pk.off.has(l.file)).length; return `<div class="series"><button data-group="${esc(g.name)}" title="${on === g.luts.length ? t('全不选', 'Choose none') : t('全选', 'Choose all')}">${esc(g.name || t('没有分组', 'No series'))}<small>${on}/${g.luts.length}</small></button><div>${g.luts.map(l => `<button class="pick" data-pick="${esc(l.file)}" aria-pressed="${!pk.off.has(l.file)}">${boxThumb(l.box, measured(g.name, l)?.bands)}<span>${esc(l.name)}</span></button>`).join('')}</div></div>` }).join('')}
     <button class="drop slim" id="drop">${luts.count ? t('还想加别的？把 LUT 文件、文件夹或胶片包拖到这里', 'Something else? Drop LUT files, folders or film packs here') : t('还没有 LUT。把 LUT 文件、文件夹或胶片包拖到这里', 'There are no LUTs yet. Drop LUT files, folders or film packs here')}</button><input type="file" id="file" accept=".cube,.cub,.vlt,.3dl,.zip" multiple hidden>
@@ -230,38 +268,38 @@ const jobDone = (kind, test = () => true) => st.job?.kind === kind && st.job.sta
 
 function steps() {
   const service = [t('进入工程模式，连上电脑', 'Start the service mode and connect the camera'), () => list(
-    t('相机关机，插上 USB 线。', 'Switch the camera off and plug in the USB cable.'),
-    t(`按住 ${keys} 不放，把开关拨到 ON。`, `Hold ${keys} and switch it ON.`),
-    t('第一次用这台电脑时要装驱动：打开 Zadig，选 <b>04DA:2370</b>，装 <b>WinUSB</b>。不要选 04DA:2372，那是读卡器。', 'The first time on this computer it needs a driver: open Zadig, choose <b>04DA:2370</b> and install <b>WinUSB</b>. Do not choose 04DA:2372, that is the card reader.'))
+    t('把相机电源拨到 <b>OFF</b>，用数据线把相机 USB-C 口接到电脑（建议接主板后置 USB 口，避免劣质集线器掉线）。', 'Switch the camera <b>OFF</b> and plug the USB-C cable directly into the PC.'),
+    t(`用左手同时按住 ${keys} 三个键不放，右手把电源开关拨到 <b>ON</b>，等 1 秒松手。此时相机屏幕会保持黑屏或亮绿灯，这正是正常的工程模式。`, `Hold ${keys} together, switch power <b>ON</b>, wait 1 s and release. A blank screen / green LED is normal in service mode.`),
+    t('<b>电脑首次连接需装驱动（仅做一次）：</b>打开 Zadig → 顶部 Options 勾 <i>List All Devices</i> → 下拉选 <b>04DA:2370</b>（注意：切勿选 04DA:2372，那是读卡器模式）→ 右侧选 <b>WinUSB</b> → 点 Install Driver。下方小点变绿并显示「看到相机了」即可下一步。', '<b>First time on Windows only:</b> open Zadig → Options → <i>List All Devices</i> → pick <b>04DA:2370</b> (never 04DA:2372) → choose <b>WinUSB</b> → Install Driver. Proceed once the dot below turns green.'))
     + `<p><i class="dot" id="usb"></i><span id="usb-text">${t('还没看到相机', 'The camera is not there yet')}</span></p>${next()}`]
   const write = (what, rounds) => () => {
     const r = st.job?.kind === 'usb' && st.job.at === step ? st.job : null, wait = r?.part?.wait, more = r?.state === 'done' && r.result.state === 'reboot_required', ok = r?.state === 'done' && r.result.state === 'installed'
-    return list(t(`分 ${rounds} 轮写，每轮前等 90 秒，让连接稳定下来。`, `It takes ${rounds} rounds, with a wait of 90 seconds before each so that the connection settles.`), t('写的是内存，不是闪存；写坏了拔电池就好。', 'This is written to memory, not to flash: taking the battery out undoes it.'))
-      + (more ? `<div class="note good">${t(`还有下一轮。开关拨到 OFF，<b>不要拔电池</b>，按住 ${keys} 再拨到 ON，然后继续。`, `One more round. Switch OFF, <b>leave the battery in</b>, hold ${keys}, switch ON again, then go on.`)}</div>` : '')
-      + (r?.state === 'failed' ? `<div class="note">${t(`开关拨到 OFF（不拔电池），按住 ${keys} 再拨到 ON，然后重试。已经写好的不用重来。`, `Switch OFF (battery stays in), hold ${keys}, switch ON, then try again. What is written already stays.`)}</div>` : '')
+    return list(t(`工具箱会自动分 ${rounds} 轮写入内存，每轮前会安静倒计时 90 秒让 USB 连接稳下来（倒计时期间请勿碰相机）。`, `The toolbox writes to RAM in ${rounds} rounds with a 90 s settle countdown before each (do not touch the camera during the countdown).`), t('这里只写临时内存（RAM），不碰闪存芯片；任何异常只需拔下电池就会 100% 恢复原厂。', 'This touches volatile RAM only, never Flash; removing the battery always restores factory state.'))
+      + (more ? `<div class="note good">${t(`本轮完成！请做这 3 步进入下一轮：① 电源拨到 OFF（<b>绝对不要拔电池</b>）；② 重新按住 ${keys} 不放把电源拨回 ON；③ 回到这里点「继续下一轮」。`, `Round done! ① Switch OFF (<b>keep battery in</b>); ② hold ${keys} and switch ON again; ③ click Next round.`)}</div>` : '')
+      + (r?.state === 'failed' ? `<div class="note">${t(`连接中断没关系，已写入的进度都还在！请把开关拨到 OFF（<b>不拔电池</b>），重新按住 ${keys} 拨到 ON，再点「重试」。`, `Safe to retry — progress is preserved! Switch OFF (<b>keep battery in</b>), hold ${keys} and switch ON, then click Try again.`)}</div>` : '')
       + `<div class="line">${ok ? next() : `<button class="go" data-usb="${what}" ${working() ? 'disabled' : ''}>${wait ? t(`等待 ${wait} 秒`, `Waiting ${wait} s`) : r?.state === 'running' ? t('正在写', 'Writing') : more ? t('继续下一轮', 'Next round') : r?.state === 'failed' ? t('重试', 'Try again') : t('开始', 'Start')}</button>`}${wait ? `<button class="act" data-do="cancel">${t('取消', 'Cancel')}</button>` : ''}</div>` + (r ? logs('usb') : '')
   }
-  const make = (id, version) => () => list(t('把相机的 SD 卡插进读卡器。', 'Put the card of the camera in the card reader.'), t('相机只认根目录里唯一的升级文件，其他 .bin 会先移进卡里的 BACKUP_GATE。照片不动。', 'The camera wants its updater file to be the only one in the root: other .bin files move to BACKUP_GATE on the card. Photos stay.'))
+  const make = (id, version) => () => list(t('把相机的 SD 卡从机身取出，插进电脑读卡器（确保左侧卡片栏已显示你的 SD 卡盘符）。', 'Put the camera SD card into a PC card reader until it appears in the left sidebar.'), t('松下升级程序只认根目录里唯一的升级文件，工具箱会自动把原有的 .bin 暂存到 BACKUP_GATE，你的照片和录像绝对不会动。', 'Panasonic requires a single updater .bin in the root: other .bin files are safely moved to BACKUP_GATE. Photos are untouched.'))
     + `<div class="line"><button class="go" data-flash="${id}" ${ready() && st.assets && !working() ? '' : 'disabled'}>${t(`写入 ${version} 升级文件`, `Write the ${version} file`)}</button>${jobDone('flash') ? next() : ''}</div>${st.job?.kind === 'flash' && st.job.at === step ? logs('flash') : ''}`
-  const gate = [t('写入 Gate', 'Put Gate on the card'), () => list(t('卡插进读卡器，把 Gate 写进去。', 'Put the card in the reader and write Gate to it.'))
+  const gate = [t('写入 Gate 固件与 LUT', 'Put Gate on the card'), () => list(t('把 SD 卡插回电脑读卡器，点下方按钮把 Gate 1.0 固件（含 43 款内置经典胶片）写进 SD 卡。写完后点左下角「弹出」。', 'Insert the SD card into the card reader, click below to write Gate 1.0 (plus built-in films), then eject safely.'))
     + `<div class="line"><button class="go" data-do="update" ${ready() && !working() ? '' : 'disabled'}>${t('写入 SD 卡', 'Write to the card')}</button>${jobDone('update') ? next() : ''}</div>${st.job?.kind === 'update' && st.job.at === step ? logs('update') : ''}`]
-  const ends = text => [t('完成', 'Done'), () => `<p>${text}</p>`]
-  const prepare = (...more) => [t('检查相机', 'Check the camera'), () => list(t('型号是 DC-G100D，菜单里的固件版本是 V1.5。', 'The model is DC-G100D and the menu shows firmware V1.5.'), t('菜单里把 Fn4 设为 AF/AE LOCK，照片格调选“标准”，休眠关掉。', 'In the menu: set Fn4 to AF/AE LOCK, Photo Style to Standard, and switch sleep off.'), ...more) + next()]
-  if (way === 'try') return [prepare(), gate, service, [t('写入内存', 'Write to memory'), write('ram', 4)],
-    ends(t('拔掉 USB，开关拨到 OFF 再拨到 ON，<b>不要拔电池</b>。屏幕顶部显示“Gate 已就绪”就成了。喜欢的话，再装进相机。', 'Unplug the cable, switch OFF and ON, and <b>leave the battery in</b>. The top of the screen says that Gate is ready. If you like it, install it.'))]
-  const update = (version, start) => [t(`在相机里更新到 ${version}`, `Update the camera to ${version}`), () => list(...start, t(`屏幕问要不要更新到 ${version}，选“是”。`, `Confirm the update to ${version}.`), t('等它自己重启。<b>中途不要碰开关、电池和卡。</b>', 'Wait until it restarts by itself. <b>Do not touch the switch, the battery or the card.</b>'), t('没有问？说明根目录还有别的 .bin，或者卡不是在相机里格式化的。', 'No question? Then there is another .bin in the root, or the card was not formatted in the camera.')) + next(t('相机已经重启，一切正常', 'It has restarted and works'))]
-  return [prepare(t('电池充满，卡在相机里格式化过。', 'The battery is full and the card was formatted in the camera.'), tick('risk', risk, t('我知道写入时断电可能让相机开不了机', 'I know that a power loss while it writes can leave the camera dead'))),
-    [t('准备 SD 卡（1.51）', 'Prepare the card (1.51)'), make('key', '1.51')], service, [t('写入临时公钥', 'Write the key to memory'), write('key', 2)],
-    update('1.51', [t('拔掉 USB。<b>不要关机，不要拔电池。</b>', 'Unplug the cable. <b>Do not switch off, leave the battery in.</b>'), t('直接按回放键。', 'Press the playback key.')]),
-    [t('准备 SD 卡（1.52）', 'Prepare the card (1.52)'), make('loader', '1.52')],
-    update('1.52', [t('卡插回相机，正常开机，不用进工程模式。', 'Put the card back and switch on as usual, not in the service mode.'), t('按回放键。', 'Press the playback key.')]), gate,
-    ends(t('卡插回相机开机，屏幕顶部显示“Gate 已就绪”就成了。以后更新、换 LUT、换快门声都只写卡，不再动相机。', 'Put the card back and switch on: the top of the screen says that Gate is ready. From now on updates, LUTs and sounds only go to the card.'))]
+  const ends = text => [t('完成！开始拍照', 'Done! Start shooting'), () => `<p>${text}</p>`]
+  const prepare = (...more) => [t('第 1 步 · 核对相机状态', 'Step 1 · Check the camera'), () => list(t('开机进松下原厂菜单 → 扳手设置 → 版本显示，确认机身型号为 <b>DC-G100D</b> 且机身固件为 <b>Ver 1.5</b>。', 'Verify in Panasonic Menu → Wrench → Version Display: model <b>DC-G100D</b>, body firmware <b>Ver 1.5</b>.'), t('顺手改好 3 项原厂设置：① 照片格调选 <b>标准（Standard）</b>；② 自定义 → Fn 按钮设置 → <b>Fn4 设为 AF/AE LOCK</b>；③ 经济模式 / 休眠设为 <b>关闭</b>。', 'Set 3 stock options: ① Photo Style = <b>Standard</b>; ② Custom → Fn4 = <b>AF/AE LOCK</b>; ③ Economy / Sleep = <b>OFF</b>.'), ...more) + next()]
+  if (way === 'try') return [prepare(), gate, service, [t('写入内存（免刷闪存）', 'Write to memory'), write('ram', 4)],
+    ends(t('全部写完！请拔掉 USB 线，电源开关拨到 OFF 再拨回 ON（<b>不要拔电池</b>）。屏幕顶部闪出「Gate 已就绪」后，<b>长按 DISP 键 0.4 秒</b> 即可弹出胶片库！体验满意后可随时切到「装进相机」固化。', 'Unplug USB, switch OFF then ON (<b>keep battery in</b>). Once the top chip shows Gate is ready, <b>hold DISP 0.4 s</b> to open the film shelf!'))]
+  const update = (version, start) => [t(`在相机里更新到 ${version}`, `Update the camera to ${version}`), () => list(...start, t(`屏幕会弹出「是否要将固件版本更新到 Ver.${version}？」，选 <b>是</b> 并按 MENU/SET 确认。`, `When prompted to update to Ver.${version}, select <b>Yes</b> and press MENU/SET.`), t('等待进度条走完并自动重启（约 1–2 分钟）。<b>期间绝对不要关机、拔电池或拔卡！</b>', 'Wait for the progress bar and automatic reboot (~1–2 min). <b>Never power off or pull battery/card!</b>'), t('<b>常见排查：按回放键没弹窗怎么办？</b>① 先半按一下快门退出提示再按回放；② 检查卡是否在相机里格式化过且根目录没有多余 .bin；③ 确认电池满格。', '<b>Troubleshooting: no prompt on Playback?</b> ① Half-press shutter once then press Playback again; ② ensure only G100DV15.bin is in SD root and card was formatted in-camera; ③ check full battery.')) + next(t('相机已经重启，一切正常', 'It has restarted and works'))]
+  return [prepare(t('电池必须<b>满电 4 格</b>，SD 卡提前在相机内格式化并拍 1 张测试照片。', 'Battery must be <b>full (4 bars)</b>; format the SD card in-camera and take 1 test shot.'), tick('risk', risk, t('我已确认电量满格，并知晓刷写闪存期间断电可能导致相机无法开机', 'I confirmed a full battery and understand power loss during Flash write can brick the camera'))),
+    [t('准备 SD 卡（1.51 钥匙包）', 'Prepare the card (1.51)'), make('key', '1.51')], service, [t('写入临时公钥（2 轮）', 'Write the key to memory'), write('key', 2)],
+    update('1.51', [t('先在电脑安全弹出（无需拔卡，卡本来就在相机里），然后拔掉 USB 线。<b>注意：不要关机，不要拔电池！</b>', 'Unplug the USB cable. <b>Do not switch off and do not remove the battery!</b>'), t('直接按机身背后的 <b>▶ 回放键</b>。', 'Press the <b>Playback (▶)</b> button directly.')]),
+    [t('准备 SD 卡（1.52 引导包）', 'Prepare the card (1.52)'), make('loader', '1.52')],
+    update('1.52', [t('把写好 1.52 的 SD 卡插回相机，<b>正常拨到 ON 开机</b>（这次不用按组合键进工程模式）。', 'Insert the 1.52 SD card and <b>power ON normally</b> (no service key combo).'), t('按机身背后的 <b>▶ 回放键</b>。', 'Press the <b>Playback (▶)</b> button.')]), gate,
+    ends(t('大功告成！把写好 Gate 的 SD 卡插回相机正常开机，顶部闪出「Gate 已就绪」后<b>长按 DISP 0.4 秒</b>即可呼出胶片库！以后升级、换 LUT、换快门声只需在电脑改 SD 卡文件，永远不用再动机身。', 'All set! Put the card back and power on normally: hold DISP 0.4 s to open Gate. From now on, only SD card files ever change.'))]
 }
 let risk = false
 
 // ---- sounds ----
 
-let sound = null, clip = null, group = '我的 LUT', luts = null
+let sound = null, clip = null, group = '我的 LUT', luts = null, cardLuts = null
 const audio = { ctx: null, src: null }
 async function play(data) {
   audio.ctx ||= new AudioContext({ sampleRate: 48000 })
@@ -384,16 +422,41 @@ let boxTarget = ''
 const TINT = [['', ''], ['暖调', 'warm'], ['冷调', 'cool'], ['偏绿', 'green'], ['偏品红', 'magenta'], ['暗冷亮暖', 'cool shadows, warm lights']]
 const COLOUR = [['黑白', 'black and white'], ['淡彩', 'muted'], ['自然色', 'natural'], ['浓彩', 'vivid']], CONTRAST = [['低反差', 'soft'], ['', ''], ['高反差', 'high contrast'], ['', '']]
 const words = c => c === null || c === undefined ? '' : [TINT[c >> 2 & 7] || ['', ''], COLOUR[c >> 5 & 3], CONTRAST[c & 3]].map(w => t(...w)).filter(Boolean).slice(0, 2).join(t(' · ', ', '))
+function drawCardLuts() {
+  const e = $('#card-luts')
+  if (!e) return
+  if (!ready()) {
+    e.innerHTML = `<div class="card-box"><div class="card-box-head"><h2>${t('SD 卡里现有的 LUT 与胶卷', 'LUTs & Films on SD Card')}</h2></div><p style="margin:0">${t('把相机 SD 卡插进读卡器，这里会自动识别卡里已经装好的全部 LUT、胶片系列和根目录直读文件，支持随时移除或追加，不需要每次重新打包。', 'Insert your camera SD card with a card reader to inspect, remove, or append LUTs directly on the card without repacking from scratch.')}</p></div>`
+    return
+  }
+  if (!cardLuts || cardLuts.root !== root) {
+    e.innerHTML = `<div class="card-box"><div class="card-box-head"><h2>${t('正在读取 SD 卡里的 LUT…', 'Reading LUTs on SD card…')}</h2></div></div>`
+    return
+  }
+  const cl = cardLuts
+  const pills = `<div class="pills">
+    <span class="pill${cl.hasNovaluts ? ' good' : ' warn'}"><b>${t('内置经典胶片', 'Built-in films')}</b>${cl.hasNovaluts ? t(`${cl.builtInCount} 款（NOVALUTS.BIN 已就绪）`, `${cl.builtInCount} icons (NOVALUTS.BIN ready)`) : t('缺少 NOVALUTS.BIN（去「更新」页一键补齐）', 'NOVALUTS.BIN missing (use Update tab)')}</span>
+    <span class="pill${cl.count ? ' good' : ''}"><b>MYLUTS.BIN</b>${cl.count ? t(`${cl.count} / ${cl.most} 款 · ${cl.groupCount} / ${cl.mostGroups} 系列`, `${cl.count}/${cl.most} LUTs · ${cl.groupCount}/${cl.mostGroups} series`) : cl.packError ? t('文件损坏', 'Damaged') : t('未安装', 'None yet')}</span>
+    ${cl.direct.length ? `<span class="pill good"><b>${t('卡上直读', 'Direct read')}</b>${t(`${cl.direct.length} 个 .CUB/.VLT`, `${cl.direct.length} .CUB/.VLT`)}</span>` : ''}
+  </div>`
+  const groupsHtml = cl.groups.map(g => `<div class="card-grp"><div class="card-grp-head"><span>${esc(g.name)}</span><small>${g.luts.length}</small><button class="quiet" data-card-rm-grp="${esc(g.name)}">${t('移出整组', 'Remove series')}</button></div><div class="luts">${g.luts.map(l => `<article class="lut">${boxThumb(l.box, l.bands)}<span>${esc(l.name)}<small>${words(l.code) || t('SD 卡已有', 'On SD card')}</small></span><span class="lut-ops"><button data-card-rm-idx="${l.index}" aria-label="${esc(t(`从 SD 卡移出 ${l.name}`, `Remove ${l.name} from SD card`))}">×</button></span></article>`).join('')}</div></div>`).join('')
+  const directHtml = cl.direct.length ? `<div class="card-grp"><div class="card-grp-head"><span>${t('根目录 / \\LUTS\\ 免打包直读文件', 'Direct-read files (root / \\LUTS\\)')}</span><small>${cl.direct.length}</small></div><div class="luts">${cl.direct.map(f => `<article class="lut">${can(['#5c8d89', '#d7ff3e', '#d6b87a'])}<span>${esc(f.name)}<small>${esc(f.rel)} · ${Math.max(1, Math.round(f.size / 1024))} KB</small></span><span class="lut-ops"><button data-card-rm-direct="${esc(f.rel)}" aria-label="${esc(t(`删除 ${f.rel}`, `Delete ${f.rel}`))}">×</button></span></article>`).join('')}</div></div>` : ''
+  const emptyNote = !cl.count && !cl.direct.length ? `<p style="margin:6px 0 0">${t('SD 卡里目前只有内置经典胶片，还没有安装自定义 LUT。可以在下方一键加入「大师精选 73 款 LUT」或拖入自己的 .cube 文件后写入。', 'Only built-in films are on the card right now. Add the 73 Master LUTs or drop your own .cube files below to install.')}</p>` : ''
+  e.innerHTML = `<div class="card-box"><div class="card-box-head"><h2>${t(`SD 卡中已有的胶片与 LUT（${esc(cl.root)}）`, `Installed on SD Card (${esc(cl.root)})`)}</h2><button class="quiet" data-do="cardrefresh">${t('刷新读取', 'Refresh')}</button></div>${pills}${emptyNote}${groupsHtml}${directHtml}</div>`
+}
 function drawLuts() {
+  drawCardLuts()
   const e = $('#list')
   if (!e || !luts) return
+  const canAppend = ready() && !working()
   e.innerHTML = luts.groups.map(g => `<h2>${esc(g.name || t('没有分组', 'No series'))}${g.name ? `<button class="quiet" data-series="${esc(g.name)}">${t('移走这一组', 'Remove series')}</button>` : ''}</h2><div class="luts">${g.luts.map(l => {
     const p = measured(g.name, l)
-    return `<article class="lut">${boxThumb(l.box, p?.bands)}<span>${esc(l.name)}<small>${l.unfit ? t('相机用不了这种 Log', 'The camera has no use for this log') : p ? words(p.code) : t('还没打包', 'Not packed yet')}</small></span><span class="lut-ops"><button class="box-btn" data-box="${esc(l.file)}" aria-label="${esc(t(`为 ${l.name} 设置复古盒面`, `Set retro box cover for ${l.name}`))}">${l.box ? t('换图', 'Art') : t('盒面', 'Box')}</button>${l.box ? `<button class="box-btn" data-unbox="${esc(l.file)}" aria-label="${esc(t(`清除 ${l.name} 的盒面`, `Clear box cover for ${l.name}`))}">${t('清', 'Def')}</button>` : ''}<button data-lut="${esc(l.file)}" aria-label="${esc(t(`移除 ${l.name}`, `Remove ${l.name}`))}">×</button></span></article>`
+    return `<article class="lut">${boxThumb(l.box, p?.bands)}<span>${esc(l.name)}<small>${l.unfit ? t('相机用不了这种 Log', 'The camera has no use for this log') : p ? words(p.code) : t('还没打包', 'Not packed yet')}</small></span><span class="lut-ops">${canAppend && !l.unfit ? `<button class="add-btn" data-card-add-one="${esc(l.file)}" aria-label="${esc(t(`将 ${l.name} 追加到 SD 卡`, `Append ${l.name} to SD card`))}">${t('+卡', '+SD')}</button>` : ''}<button class="box-btn" data-box="${esc(l.file)}" aria-label="${esc(t(`为 ${l.name} 设置复古盒面`, `Set retro box cover for ${l.name}`))}">${l.box ? t('换图', 'Art') : t('盒面', 'Box')}</button>${l.box ? `<button class="box-btn" data-unbox="${esc(l.file)}" aria-label="${esc(t(`清除 ${l.name} 的盒面`, `Clear box cover for ${l.name}`))}">${t('清', 'Def')}</button>` : ''}<button data-lut="${esc(l.file)}" aria-label="${esc(t(`移除 ${l.name}`, `Remove ${l.name}`))}">×</button></span></article>`
   }).join('')}</div>`).join('') || ''
-  const go = $('[data-do=pack]'), many = luts.count > luts.most || luts.groups.length > luts.mostGroups
+  const go = $('[data-do=pack]'), addBtn = $('[data-do=cardadd]'), many = luts.count > luts.most || luts.groups.length > luts.mostGroups
   if (go) go.disabled = !luts.count || many || working()
-  $('#gift').innerHTML = (luts.world ? `<div class="gift"><span class="strip">${WORLD_FILM.map(c => can(c)).join('')}</span><span><b>${t('世界大师精选 65 款 LUT（G100D 防断层校对版）', '65 Master LUTs (G100D Anti-Banding Calibrated)')}</b>${t('10 大分类：哈苏中画幅（HNCS/人像/XPan/飞思）、徕卡德味（M9/永恒/当代/黄铜/硒调）、富士神配方、理光 GR、森山大道、索尼/尼康RED/佳能/松下S9/适马直出色、电影工业（2383/16mm/王家卫）、大师摄影（莱特/艾格尔斯顿/肖尔/哈斯/希多/何藩）、日系空气与传奇胶卷', '10 curated series: Hasselblad HNCS & XPan, Leica Looks, Fujifilm recipes, Ricoh GR, Moriyama, Sony/Nikon RED/Canon/Lumix/Sigma, Cinema 2383/16mm, Master Photographers, Japanese Airy & Cult Film Stocks')}</span><button class="act" data-do="world">${t('加入', 'Add')}</button></div>` : '')
+  if (addBtn) addBtn.disabled = !luts.count || !ready() || working()
+  $('#gift').innerHTML = (luts.world ? `<div class="gift"><span class="strip">${WORLD_FILM.map(c => can(c)).join('')}</span><span><b>${t('Gate 1.0 大师精选 73 款 LUT（G100D 防断层校对版）', '73 Master LUTs (G100D Anti-Banding Calibrated)')}</b>${t('10 大系列：哈苏影调（HNCS/人像/XPan/飞思）、徕卡色彩（M9/经典/永恒/当代/黄铜/硒调）、富士胶片（NC/NN/CC/Reala Ace/Eterna/Acros红/雷吉人像/古巴负片）、理光 GR（含跨冲）、森山大道、机型色彩（索尼电影感/FL/IN、尼康RED、佳能人像、松下S9、适马粉蓝）、电影色调（2383/ARRI/16mm/德州巴黎/王家卫）、摄影大师（含韦伯/何藩）、日系清透与经典胶卷（含柯达金200）', '10 curated series: Hasselblad, Leica, Fujifilm (incl. Eterna/Acros/Reggie Portra), Ricoh GR (incl. Cross Process), Moriyama, Camera Makers (Sony/Nikon RED/Canon/Lumix/Sigma), Cinema (2383/ARRI/Paris Texas/WKW), Master Photographers, Japanese Airy & Classic Films (incl. Kodak Gold 200)')}</span><button class="act" data-do="world">${t('加入', 'Add')}</button></div>` : '')
     + (luts.films ? `<div class="gift"><span class="strip">${FILM.map(c => can(c)).join('')}</span><span><b>${t('片门的 29 款胶片', 'The 29 films of GATE')}</b>${t('手机 app“片门 GATE”自带的那一套，相机里也能用', 'The set that comes with the phone app, for the camera too')}</span><button class="act" data-do="films">${t('加入', 'Add')}</button></div>` : '')
     + (many ? `<div class="note">${t(`相机里最多放 ${luts.most} 个 LUT、${luts.mostGroups} 个系列，现在有 ${luts.count} 个、${luts.groups.length} 个系列。移走一些，或者到“固件包”里挑着装。`, `The camera has room for ${luts.most} LUTs in ${luts.mostGroups} series; there are ${luts.count} in ${luts.groups.length}. Take some out, or choose some for a package.`)}</div>` : '')
 }
@@ -488,7 +551,10 @@ function show(keep) {
   const top = $('#main').scrollTop
   $('#main').innerHTML = VIEW[page]()
   if (page === 'sounds') sound ? (drawSounds(), drawClip()) : load()
-  if (page === 'luts') luts ? drawLuts() : load()
+  if (page === 'luts') {
+    if (luts && (!ready() || cardLuts?.root === root)) drawLuts()
+    else load()
+  }
   if (page === 'app' && !luts) load()
   if (page === 'packs') {
     if (pk.view === 'list') pk.list ? drawPacks() : load()
@@ -499,7 +565,14 @@ function show(keep) {
 }
 const load = run(async () => {
   if (page === 'sounds') { sound = await ask('sounds'); drawSounds(); drawClip() }
-  if (page === 'luts') { luts = await ask('luts'); drawLuts() }
+  if (page === 'luts') {
+    const reqs = [ask('luts')]
+    if (ready()) reqs.push(ask('card/luts', { root }).catch(() => null))
+    const [lu, cl] = await Promise.all(reqs)
+    luts = lu
+    cardLuts = ready() ? cl : null
+    show(true)
+  }
   if (page === 'app') { luts = await ask('luts'); show(true) }
   if (page === 'packs' && pk.view === 'list') { pk.list = (await ask('packs')).items; drawPacks() }
   if (page === 'packs' && pk.view === 'make') { [luts, sound] = await Promise.all([ask('luts'), ask('sounds')]); show(true) }
@@ -510,7 +583,10 @@ async function settle() {
   const j = st.job
   if (!j || j.state === 'running' || j.id === ended) return
   ended = j.id
-  if (j.kind === 'luts' && luts) luts = await ask('luts')
+  if ((j.kind === 'luts' || j.kind === 'cardluts' || j.kind === 'update' || j.kind === 'packcard') && page === 'luts') {
+    luts = await ask('luts')
+    cardLuts = ready() ? await ask('card/luts', { root }).catch(() => null) : null
+  } else if (j.kind === 'luts' && luts) luts = await ask('luts')
   if (j.kind === 'packcard' && j.state === 'done') want.luts = want.sounds = false
   if (j.kind === 'pack' && j.state === 'done') await openPack(await ask('packs/view', { file: j.result.file }))
 }
@@ -553,7 +629,11 @@ function redraw() {
     const a = $(`#main button[data-do=${b.dataset.do}]`)
     if (a) { a.disabled = b.disabled; a.textContent = b.textContent }
   }
-  if (page === 'luts') drawLuts()
+  if (page === 'luts') {
+    if (ready() && cardLuts?.root !== root) load()
+    else if (!ready() && cardLuts) { cardLuts = null; show(true) }
+    else drawLuts()
+  }
 }
 async function start(path, query, more) {
   await call(path, query, more)
@@ -578,6 +658,8 @@ const DO = {
   update: () => start('update', { root, files: ['gate', want.luts && 'luts', want.sounds && 'sounds'].filter(Boolean).join(), probe: want.probe ? 1 : 0 }),
   sounds: () => start('update', { root, files: 'sounds' }),
   pack: () => start('luts/pack', { root: ready() ? root : '' }),
+  cardadd: () => start('card/luts/add', { root }, { body: JSON.stringify({}) }),
+  cardrefresh: async () => { cardLuts = ready() ? await ask('card/luts', { root }) : null; show(true); toast(t('已重新读取 SD 卡', 'SD card refreshed')) },
   swap: async () => { const v = await call('swap', { root }); toast(t(`换回了 ${v.name}`, `${v.name} is back`)) },
   looks: async () => { await call('swap', { root, looks: 1 }); toast(t('换回来了', 'They are back')) },
   pause: async () => { await call('pause', { root, on: 1 }); toast(t('已停用，插回相机就是原厂系统', 'Switched off')) },
@@ -627,6 +709,10 @@ document.addEventListener('click', run(async ev => {
   else if (d.move) { sound = await call('sounds/change', { id, move: d.move }); drawSounds() }
   else if ('remove' in d) twice(b, async () => { sound = await call('sounds/change', { id, remove: 1 }); drawSounds() })
   else if (d.more) { sound = await call('sounds/more', { n: d.more }); drawSounds() }
+  else if (d.cardRmGrp) twice(b, async () => { cardLuts = await call('card/luts/remove', { root }, { body: JSON.stringify({ group: d.cardRmGrp }) }); show(true); toast(t('已从 SD 卡移出该系列（旧版已备份在 BACKUP_LDR）', 'Removed series from SD card (previous pack backed up in BACKUP_LDR)')) })
+  else if (d.cardRmIdx !== undefined) { cardLuts = await call('card/luts/remove', { root }, { body: JSON.stringify({ index: +d.cardRmIdx }) }); show(true); toast(t('已从 SD 卡移出（旧版已备份在 BACKUP_LDR）', 'Removed from SD card (previous pack backed up in BACKUP_LDR)')) }
+  else if (d.cardRmDirect) { cardLuts = await call('card/luts/remove', { root }, { body: JSON.stringify({ direct: d.cardRmDirect }) }); show(true); toast(t('已删除该直读 LUT 文件', 'Direct-read LUT removed')) }
+  else if (d.cardAddOne) await start('card/luts/add', { root }, { body: JSON.stringify({ files: [d.cardAddOne] }) })
   else if (d.series) twice(b, async () => { luts = await call('luts/remove', { file: d.series }); drawLuts(); toast(t('移走了，文件还在工具箱的 data/removed 里', 'Taken out; the files are in data/removed of the toolbox')) })
   else if (d.pk) { pk.view = d.pk; pk.list = null; show() }
   else if (d.open) await openPack(await ask('packs/view', { file: d.open }))

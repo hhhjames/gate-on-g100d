@@ -2,7 +2,7 @@
 #include "gate.h"
 #include "sound_g100d.h"
 
-int gate_view, gate_view_key, gate_hint;
+int gate_view, gate_view_key, gate_hint, gate_grain_all;
 
 #define ON_OFF { OFF_ON_ZH, OFF_ON_EN }
 static const char *const OFF_ON_ZH[] = { "关", "开" }, *const OFF_ON_EN[] = { "Off", "On" };
@@ -16,9 +16,12 @@ static const char *const SHOW_ZH[] = { "不显示", "显示" }, *const SHOW_EN[]
 static const char *const OPEN_ZH[] = { "长按 MENU", "长按 DISP", "长按 Fn1" }, *const OPEN_EN[] = { "Hold MENU", "Hold DISP", "Hold Fn1" };
 static const char *const THEME_ZH[] = { "经典青柠", "皮口袋", "摄影包", "点阵", "首饰盒", "草编篮", "小蛋糕" };
 static const char *const THEME_EN[] = { "Gate Lime", "Leather", "Camera Bag", "Dot Matrix", "Jewelry", "Straw Bag", "Cake Box" };
+static const char *const GRAIN_ALL_ZH[] = { "按胶片", "全部关闭", "全部弱", "全部中", "全部强" };
+static const char *const GRAIN_ALL_EN[] = { "Per film", "All off", "All low", "All mid", "All high" };
 static const char *const LANG[] = { "中文", "English" };
 extern void gate_theme_changed(void);
 static void gate_skin_changed(item *it) { (void)it; gate_theme_changed(); }
+static void grain_all_changed(item *it) { (void)it; feat_grain_changed(); }
 static void guide_changed(item *it) { (void)it; if (cfg.guides > 0 && cfg.guide_dim == 0) cfg.guide_dim = 4; }
 static const char *txt_mixer(item *it)
 {
@@ -41,6 +44,7 @@ static const gate_row ROW_PICTURE[] = {
  { {"白位", "White level"}, {"压低最亮处，高光更柔。", "Lowers the brightest tones for softer highlights."}, {0, 0}, {&cfg.t_white, 0, 30, 1, "%", look_changed} },
  { {"胶片自带白平衡", "Film white balance"}, {"每款胶片自带的冷暖偏向。关掉后颜色更中性。", "The colour cast that belongs to each film. Off is more neutral."}, ON_OFF, {&film_wb_on, 0, 1, 0, 0, look_changed} },
  { {"分色", "Eight colours"}, {"八种颜色分别调饱和度和色相。按 SET 进入。", "Saturation and hue of eight colours. Press SET."}, {0, 0}, {0}, txt_mixer, 0, 0, 1 },
+ { {"全局颗粒", "Global grain"}, {"统一控制所有胶片的颗粒；选全部关闭可避免连拍写卡变慢。", "Master grain switch for all films; All off keeps burst writing fast."}, {GRAIN_ALL_ZH, GRAIN_ALL_EN}, {&gate_grain_all, 0, 4, 0, 0, grain_all_changed} },
 };
 static const gate_row ROW_SHOOT[] = {
  { {"实时减光", "LiveND"}, {"在实时视图合成里连拍多张再平均，像加了减光镜。用 M 档，要上三脚架。", "Averages many frames in Live View Composite, like an ND filter. M mode, on a tripod."}, {ND_ZH, ND_EN}, {&livend_mode, 0, 6, 0, 0, livend_changed} },

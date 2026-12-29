@@ -8,6 +8,27 @@ Base: SodaPromise/nova-on-g100d V0.913, MIT + Commons Clause. The untouched sour
 
 New files: `src/key_scan.inc` (keys), `s9_bridge/sim/quick_g100d.inc` (quick bar), `lut_math.h`, `lut_bake.h`, `vlog_g100d.inc` (colour), `my_luts.inc`, `gate_box.inc` (real 35mm film-box fronts), `gate_bag.inc` / `gate_bag_art.inc` (6 tactile 「片门 GATE」 pixel-art camera-bag themes).
 
+## V0.913 mod 12 / Gate 1.0 + Gate Toolbox 1.5 (2026-12-29, `standard` only)
+
+Community 1.0 milestone incorporating real-user camera ergonomics feedback, EVF `1024×768` fullscreen support, refined 73-LUT master catalog, live SD card LUT management, and companion mobile USB-C transfer — verified across **136 / 136 automated tests** (87 ARM Unicorn Cortex-A7 emulation + 32 Gate Toolbox 1.5 + 17 Installer).
+
+- **EVF `1024×768` Full-Screen Adaptation (`gate_port.py`, `gate_main.c`, `hud_g100d.h`, `probe_g100d.c`):**
+  - Automatically detects EVF (`1024×768`) vs LCD (`960×640`) directly from the verified shared OSD surface (`MGR` dimensions + stock EVF outer strips), centers Gate's `960×640` canvas cleanly at `(32, 64)` (maintaining 64-byte cache-line and `32×32` theme-tile phase alignment), seamlessly extends all 7 tactile themes edge-to-edge across `1024×768`, adapts live-view frame guides and boot/switch toast chips to `1024×768`, and restores all `768` rows cleanly on menu close. Logs `EVFM=<mode>,<hits>` on its own line in `PROBE.TXT`.
+- **Global Grain Master Switch for Fast Burst Shooting (`gate_rows.inc`, `feat_g100d.c`, `gate_g100d.inc`):**
+  - Added `DISP → 画面 → 全局颗粒` (`Global grain`: `按胶片 / 全部关闭 / 全部弱 / 全部中 / 全部强`, saved as `grain_all=` in `NOVA.CFG`). Setting **`全部关闭`** overrides all per-film and built-in OEM grain unconditionally so continuous burst shooting never slows down.
+- **Unified `Fn2` Back Key + Dedicated Touch Favorite Pill (`gate_g100d.inc`, `gate_menu.inc`):**
+  - `Fn2` is now strictly unified **Back / Close** across every single level (`Mixer → Studio Menu → Film Picker → Close`, and `Adjust → Film Picker` without resetting values).
+  - Adding/removing films in **My Case (片匣)** now uses a dedicated bottom-right **touch pill (`+ 放进片匣` / `已在片匣`)** beside the 35mm canister (`FAV_X=616..780, FAV_Y=510..552`), leaving the live-view zone 100% clear.
+- **Tasteful Naming & Expanded 73-LUT Master Library (`tools/gen_world_luts.py`, `toolbox/films/world-luts.zip`, `dist/gate-1.0/MYLUTS.BIN`):**
+  - Replaced colloquial/cheesy category names with clean descriptive titles: `哈苏影调 (6)`, `徕卡色彩 (6)`, `富士胶片 (10)`, `理光 GR (6)`, `森山大道 (4)`, `机型色彩 (7)`, `电影色调 (9)`, `摄影大师 (8)`, `日系清透 (7)`, `经典胶卷 (10)`.
+  - Curated & added 8 globally acclaimed SOOC icons (**富士 Eterna**, **富士 Acros 红**, **富士 雷吉人像 (Reggie's Portra)**, **GR 跨冲**, **索尼 IN 日系**, **德州 巴黎**, **亚历克斯 韦伯**, **柯达 金 200**) calibrated through the OKLab + G100D anti-banding engine (avg `0.95 ΔE`, 0 highlight reversals, median pairwise Lab RMS `9.22`).
+- **Gate Toolbox 1.5 — Live SD Card LUT Manager & Foolproof Walkthroughs (`toolbox/luts.py`, `toolbox/gate_toolbox.py`, `toolbox/web/app.js`, `toolbox/web/app.css`):**
+  - Added lossless `MYLUTS.BIN` round-trip (`parse_raw` / `build_raw`) and live SD card inventory endpoints (`/api/card/luts`, `/api/card/luts/remove`, `/api/card/luts/add`) — inspect existing `MYLUTS.BIN` LUTs, standalone `.CUB`/`.VLT`/`.GX3` files, and `NOVALUTS.BIN` built-in films right on the card, remove single LUTs or whole series (with automatic `BACKUP_LDR` backup), or append new LUTs from PC without wiping existing card LUTs or GBOX covers.
+  - Added collapsible native `<details>` beginner tutorials ("小白 3 步快速上手", Gate 1.0 button cheat sheet, 3 ways to manage LUTs, enriched RAM & Flash first-setup troubleshooting).
+- **Companion Android 「片门 GATE」 USB-C OTG / Card-Reader LUT Transfer:**
+  - Confirmed G100D V1.5 stock Wi-Fi (`cam.cgi` / UPnP) is strictly read-only; implemented direct USB-C / SD card reader LUT export (`G100dCardLutTransfer.kt` + `G100dCardTransferSheet.kt` via Android SAF `OpenDocumentTree`) writing `17³` FAT 8.3 `.CUB` files straight to `SD:\LUTS\` with UTF-8 `TITLE` and V-Log marker preservation.
+- Image `353,260 B`, `3,072 B` free after scratch/sound buffers; longest tick stretch **`5.8 M` instructions** (< 6.0 M); 0 missing CJK glyphs across all UI strings + 73 world LUTs + 29 GATE films.
+
 ## V0.913 mod 11 / Gate 0.9 + Gate Toolbox 1.4 (2026-12-29, `standard` only)
 
 Major leap over Gate 0.6 (`v0.6.0`), verified across **132 automated tests** (84 ARM Unicorn Cortex-A7 emulation + 31 Gate Toolbox 1.4 + 17 RAM/Flash Installer).

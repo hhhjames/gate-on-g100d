@@ -125,7 +125,10 @@ u32 nova_raw_keys(void);
 static int s_len(const char *s) { int n = 0; while (s[n]) n++; return n; }
 
 /* ---- what both screens share ---- */
+extern volatile u32 g_evf_mode;
+extern u32 g_fb_h;
 static int in_menu, stale;                           /* the menu is shown, not the panel; the whole layer has to be drawn */
+static int evf_ox, evf_oy, evf_outer_dirty;          /* EVF (1024x768) centering offset (32,64) and outer-bezel repaint flag */
 static u32 disp_at; static int peek;                 /* DISP went down at; it is held: the picture alone */
 static char say[80]; static u32 say_until;           /* a message */
 static void tell(const char *m, u32 ms) { int i = 0; for (; m[i] && i < 79; i++) say[i] = m[i]; say[i] = 0; say_until = p_ticks() + ms; if (!say_until) say_until = 1; }
@@ -168,6 +171,7 @@ int menu_animating(void)
 void menu_touch(int x, int y, int state)
 {
     x = x * 4 / 3; y = y * 4 / 3;                    /* 720 x 480 -> pixels */
+    if (evf_ox) { x = clampi(x - evf_ox, 0, GW - 1); y = clampi(y - evf_oy, 0, GH - 1); }
     if (!g_open || peek) return;
     if (in_menu) menu_finger(x, y, state); else finger(x, y, state);
 }
@@ -191,14 +195,129 @@ void g100d_menu_key(u32 pressed, u32 held)
     if (pressed & K_DISP) { disp_at = p_ticks() | 1u; return; }      /* decided when it is let go, see menu_tick */
     if (in_menu) menu_keys(pressed); else key(pressed);
 }
+/* Paint outer 1024x768 EVF margins seamlessly around the centered (32, 64) 960x640 canvas,
+ * or clear off-screen margin pixels when on 960x640 LCD over a 1024x768 surface. */
+static void evf_fill_rect(u32 *base, int x0, int y0, int w, int h, u32 px)
+{
+    for (int y = y0; y < y0 + h; y++) {
+        u32 *d = base + y * 1024 + x0;
+        for (int x = 0; x < w; x++) d[x] = px;
+    }
+    p_osd_clean(base + y0 * 1024 + x0, w, h);
+}
+static void evf_trim_seg(u32 *base, const bag_sprite *sp, int x0, int y0, int w, int phase_x)
+{
+    if (!sp) return;
+    u32 pal[16];
+    for (int k = 0; k < 16; k++) pal[k] = (bag_565(sp->pal[k]) << 8) | 0xFFu;
+    int sw = sp->w, sh = sp->h, tr = sp->transp;
+    for (int j = 0; j < sh; j++) {
+        u32 *d = base + (y0 + j) * 1024 + x0;
+        const u8 *row = sp->pix + (j * sw) / 2;
+        for (int i = 0; i < w; i++) {
+            int sx = (phase_x + i) % sw; if (sx < 0) sx += sw;
+            u8 b = row[sx >> 1];
+            int ci = (sx & 1) ? (b >> 4) : (b & 15);
+            if (tr && !ci) continue;
+            d[i] = pal[ci];
+        }
+    }
+    p_osd_clean(base + y0 * 1024 + x0, w, sh);
+}
+static void evf_paint_outer(u32 *base, int is_menu, int is_list, int is_peek)
+{
+    if (!g_evf_mode) {
+        if (g_fb_h >= 768u) {
+            evf_fill_rect(base, 960, 0, 64, 640, 0u);
+            evf_fill_rect(base, 0, 640, 1024, 128, 0u);
+        }
+        return;
+    }
+    if (is_peek) {
+        evf_fill_rect(base, 0, 0, 1024, 64, 0u);
+        evf_fill_rect(base, 0, 704, 1024, 64, 0u);
+        evf_fill_rect(base, 0, 64, 32, 640, 0u);
+        evf_fill_rect(base, 992, 64, 32, 640, 0u);
+        return;
+    }
+    if (is_menu) {
+        u32 bg = bg_osd(M_SHADE);
+        if (g_style != BAG_CLASSIC && g_cur_skin->tile && g_cur_skin->tile->w == 32 && g_cur_skin->tile->h == 32) {
+            u32 slen; u32 *tile = (u32 *)p_scratch(&slen);
+            u32 pal[16];
+            for (int k = 0; k < 16; k++) pal[k] = (bag_565(g_cur_skin->tile->pal[k]) << 8) | 0xFFu;
+            for (int i = 0; i < 512; i++) { u8 b = g_cur_skin->tile->pix[i]; tile[2 * i] = pal[b & 15]; tile[2 * i + 1] = pal[b >> 4]; }
+            /* Top & bottom 64px bezels + side strips tiled seamlessly at exact (x&31, y&31) phase! */
+            for (int y = 0; y < 64; y++) { const u32 *tr = tile + ((y & 31) << 5); u32 *d = base + y * 1024; for (int x = 0; x < 1024; x++) d[x] = tr[x & 31]; }
+            for (int y = 704; y < 768; y++) { const u32 *tr = tile + ((y & 31) << 5); u32 *d = base + y * 1024; for (int x = 0; x < 1024; x++) d[x] = tr[x & 31]; }
+            for (int y = 64; y < 704; y++) {
+                const u32 *tr = tile + ((y & 31) << 5); u32 *d = base + y * 1024;
+                int flat = (y < 64 + 56) || (y >= 64 + 596);
+                for (int x = 0; x < 32; x++) d[x] = flat ? bg : tr[x & 31];
+                for (int x = 992; x < 1024; x++) d[x] = flat ? bg : tr[x & 31];
+            }
+            p_osd_clean(base, 1024, 64);
+            p_osd_clean(base + 704 * 1024, 1024, 64);
+            p_osd_clean(base + 64 * 1024, 32, 640);
+            p_osd_clean(base + 64 * 1024 + 992, 32, 640);
+            if (g_cur_skin->trim) {
+                int ty1 = 64 + 56, ty2 = 64 + 596 - g_cur_skin->trim->h;
+                evf_trim_seg(base, g_cur_skin->trim, 0, ty1, 32, 0);
+                evf_trim_seg(base, g_cur_skin->trim, 992, ty1, 32, 960);
+                evf_trim_seg(base, g_cur_skin->trim, 0, ty2, 32, 0);
+                evf_trim_seg(base, g_cur_skin->trim, 992, ty2, 32, 960);
+            }
+        } else {
+            evf_fill_rect(base, 0, 0, 1024, 64, bg);
+            evf_fill_rect(base, 0, 704, 1024, 64, bg);
+            evf_fill_rect(base, 0, 64, 32, 640, bg);
+            evf_fill_rect(base, 992, 64, 32, 640, bg);
+        }
+        return;
+    }
+    /* Film Picker / Value Adjust: seamlessly extend top bar, bottom dock, left glass & live-view right edge to 1024x768 */
+    evf_fill_rect(base, 0, 0, 1024, 64, bg_osd(shade[0]));
+    evf_fill_rect(base, 0, 704, 1024, 64, bg_osd(shade[GH - 1]));
+    for (int y = 0; y < GH; y++) {
+        u32 lc = bg_osd(at_x(0, shade[y])), rc = bg_osd(shade[y]);
+        u32 *d = base + (64 + y) * 1024;
+        for (int x = 0; x < 32; x++) d[x] = lc;
+        for (int x = 992; x < 1024; x++) d[x] = rc;
+    }
+    p_osd_clean(base + 64 * 1024, 32, 640);
+    p_osd_clean(base + 64 * 1024 + 992, 32, 640);
+    if (g_style != BAG_CLASSIC) {
+        if (is_list && g_cur_skin->tile && g_cur_skin->tile->w == 32 && g_cur_skin->tile->h == 32) {
+            u32 slen; u32 *tile = (u32 *)p_scratch(&slen);
+            u32 pal[16];
+            for (int k = 0; k < 16; k++) pal[k] = (bag_565(g_cur_skin->tile->pal[k]) << 8) | 0xFFu;
+            for (int i = 0; i < 512; i++) { u8 b = g_cur_skin->tile->pix[i]; tile[2 * i] = pal[b & 15]; tile[2 * i + 1] = pal[b >> 4]; }
+            for (int y = 0; y < 8; y++) {
+                const u32 *tr = tile + ((y & 31) << 5); u32 *d = base + (64 + y) * 1024;
+                for (int x = 0; x < 32; x++) d[x] = tr[x & 31];
+                for (int x = 992; x < 1024; x++) d[x] = tr[x & 31];
+            }
+            p_osd_clean(base + 64 * 1024, 32, 8);
+            p_osd_clean(base + 64 * 1024 + 992, 32, 8);
+        }
+        if (g_cur_skin->trim) {
+            int ty = 64 + 572 - g_cur_skin->trim->h;
+            evf_trim_seg(base, g_cur_skin->trim, 0, ty, 32, 0);
+            evf_trim_seg(base, g_cur_skin->trim, 992, ty, 32, 960);
+        }
+    }
+}
 /* plat: draw what changed since the last call; fresh = the layer holds something else */
 void gate_paint(u32 *front, int fresh)
 {
     skin_sync();
-    osd = front; gstride = 1024; ink = INK; more = 0; spent = 0;
+    int ox = g_evf_mode ? 32 : 0, oy = g_evf_mode ? 64 : 0;
+    if (ox != evf_ox || oy != evf_oy) { evf_ox = ox; evf_oy = oy; fresh = 1; }
+    osd = front + oy * 1024 + ox; gstride = 1024; ink = INK; more = 0; spent = 0;
     fresh |= stale; stale = 0;
-    if (fresh) for (int i = 0; i < ZONES; i++) drawn[i] = 0;
+    if (fresh) { for (int i = 0; i < ZONES; i++) drawn[i] = 0; evf_outer_dirty = 1; }
     if (in_menu) menu_paint(fresh); else panel_paint(fresh);
+    if (evf_outer_dirty) { evf_outer_dirty = 0; evf_paint_outer(front, in_menu, !in_menu && word == W_FILM, peek); }
 }
 
 /* ---- the line in the live view: the film in the camera, or a message ---- */

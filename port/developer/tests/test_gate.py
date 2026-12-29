@@ -138,11 +138,17 @@ def test_the_picture_stays_whole(target):
     clear('after the menu and a note over the picture', True)
 
 
+def fav_tap(cam):
+    """Tap the dedicated bottom-right touch Favorite pill (FAV_X=616..780, FAV_Y=510..552)."""
+    cam.press(698 * 3 // 4, 531 * 3 // 4)
+    cam.run(400)
+
+
 def test_a_redraw_from_nothing_shows_the_same(target):
     """What is drawn piece by piece equals the page drawn at once: nothing old is left behind."""
     cam = opened(target)
     for word, key, n in ((FILM, DOWN, 2), (FILM, DOWN, 1), (FILM, UP, 2), (FILM, RIGHT, 3), (FILM, DOWN, 5), (FILM, DOWN, 1), (FILM, UP, 4), (WARM, RIGHT, 2),
-                         (CONTRAST, LEFT, 3), (GRAIN, RIGHT, 2), (FILM, LEFT, 1), (FILM, LEFT, 2), (FILM, FN2, 1), (FILM, FN1, 1), (FILM, FN1, 1), (AMOUNT, FN2, 1), (FILM, RIGHT, 1)):
+                         (CONTRAST, LEFT, 3), (GRAIN, RIGHT, 2), (FILM, LEFT, 1), (FILM, LEFT, 2), (FILM, FN1, 1), (FILM, FN1, 1), (AMOUNT, FN2, 1), (FILM, RIGHT, 1)):
         to(cam, word)
         for _ in range(n):
             cam.tap(key, 20, 15)
@@ -152,6 +158,14 @@ def test_a_redraw_from_nothing_shows_the_same(target):
         cam.set('g_ui_dirty', 1)
         cam.run(900)
         assert steps == cam.raw(0xA000000, 640 * 4096), (word, key, n)
+    # Also verify tapping the bottom-right touch Favorite pill redraws bit-identically
+    fav_tap(cam)
+    cam.run(2500)
+    steps = cam.raw(0xA000000, 640 * 4096)
+    cam.set('g_hash_valid', 0)
+    cam.set('g_ui_dirty', 1)
+    cam.run(900)
+    assert steps == cam.raw(0xA000000, 640 * 4096), 'touch favorite pill redraw'
 
 
 def test_every_line_has_its_can(target):
@@ -170,8 +184,8 @@ def test_every_line_has_its_can(target):
         cyl = a[410:530, 800:884] == 255
         left, right = cyl[20:100].argmax(1), cyl[20:100, ::-1].argmax(1)
         assert np.ptp(left) <= 1 and (a[450:500, 888:922] == 255).any(), 'hero canister and protruding 35mm film leader stand free'
-        # Area to the left of the solo canister (where no 3D box lives) stays clear of opaque objects
-        assert not (a[410:530, 700:785] == 255).any(), 'no 3D box beside hero canister'
+        # Area above the compact bottom-right Favorite pill (y=510..552) stays clear of any 3D box beside hero canister
+        assert not (a[410:506, 700:785] == 255).any(), 'no 3D box beside hero canister'
         cam.dial(1)
         cam.run(700)
 
@@ -308,27 +322,51 @@ def test_a_lut_that_cannot_be_read(target):
     assert loaded(cam) == PORTRA and cam.num('gal_g') == 0 and cam.num('gal_sel') == 1 and cam.num('say_until'), 'it says so and stays'
 
 
-# ---- the user's case ----
+# ---- the user's case (touch Favorite pill) & unified Fn2 Back ----
 
-def test_fn2_puts_a_film_into_the_case_and_out_of_it(target):
+def test_touch_fav_pill_puts_a_film_into_the_case_and_out_of_it(target):
     cam = opened(target)
     assert films(cam) == [*FIRST]
     lut = step(cam, RIGHT)
-    cam.tap(FN2)
+    fav_tap(cam)
     assert case(cam)[5] == (0, '自然') and cam.num('say_until') and cam.num('gal_g') == 1, 'it stays where it is'
-    cam.tap(FN2)
+    fav_tap(cam)
     assert len(case(cam)) == 5
-    cam.tap(FN2)
+    fav_tap(cam)
     step(cam, LEFT)
     assert cam.num('gal_g') == 0 and loaded(cam) == lut and cam.num('gal_sel') == 6
     step(cam, UP)
-    cam.tap(FN2)
-    cam.run(300)
+    fav_tap(cam)
     assert films(cam) == [PORTRA, KODACHROME, CINESTILL, TRI_X, 0] and loaded(cam) == CLASSIC_NEG
     assert cam.num('gal_g') > 0, 'out of the case: the shelf goes where the film stands'
     step(cam, FN1)
-    cam.tap(FN2)
+    fav_tap(cam)
     assert len(case(cam)) == 5, 'the original has no place of its own'
+
+
+def test_fn2_is_unified_back_everywhere(target):
+    """Fn2 strictly steps back one level everywhere: 8-color mixer -> studio menu -> film panel -> closed; adjust -> film picker -> closed."""
+    cam = opened(target)
+    step(cam, DOWN)                                  # load Portra
+    to(cam, WARM)
+    cam.dial(1, 3)
+    assert cam.num('word') == WARM and cam.num('wb_shift_ab') == 3
+    # From adjust strip: Fn2 goes back to film list WITHOUT resetting values!
+    cam.tap(FN2)
+    cam.run(200)
+    assert in_panel(cam) and cam.num('word') == FILM and cam.num('wb_shift_ab') == 3
+    # Enter studio menu -> 8-color mixer, then unwind strictly one level per Fn2 press
+    menu(cam, 0, 5)                                  # 8-color mixer row
+    cam.tap(SET)
+    assert in_menu(cam) and cam.num('mix') == 1
+    cam.tap(FN2)
+    assert in_menu(cam) and cam.num('mix') == 0, 'mixer -> studio menu'
+    cam.tap(FN2)
+    assert in_panel(cam) and cam.num('word') == FILM, 'studio menu -> film panel'
+    cam.tap(FN2)
+    cam.run(200)
+    assert not is_open(cam), 'film panel -> closed'
+    assert films(cam) == [*FIRST], 'Fn2 never mutates My Case'
 
 
 def test_the_case_holds_eleven(target):
@@ -336,7 +374,7 @@ def test_the_case_holds_eleven(target):
     to_films(cam)
     for _ in range(20):
         if loaded(cam) not in films(cam):
-            cam.tap(FN2)
+            fav_tap(cam)
         step(cam, DOWN)
     assert cam.num('mine_n') == 11
     cam.tap(SET)
@@ -382,10 +420,12 @@ def test_every_film_keeps_its_own_values(target):
     assert now() == (PORTRA, 3, 4)
     to(cam, WARM)
     cam.tap(FN1)
-    assert now() == (PORTRA, 0, 4), 'Fn1: this value'
-    cam.dial(1, 2)
+    assert now() == (PORTRA, 0, 4), 'Fn1: resets this value'
+    to(cam, GRAIN)
+    cam.tap(FN1)
+    assert now() == (PORTRA, 0, 0), 'Fn1 on Grain resets grain too'
     cam.tap(FN2)
-    assert now() == (PORTRA, 0, 0), 'Fn2: all of this film'
+    assert cam.num('word') == FILM, 'Fn2 returns to film list'
     cam.tap(SET)
     assert not saved(cam, 'tune'), 'nothing is written for films as they are'
 
@@ -423,7 +463,7 @@ def test_case_and_values_survive_a_restart(target):
     cam = opened(target)
     step(cam, RIGHT)
     lut = loaded(cam)
-    cam.tap(FN2)
+    fav_tap(cam)
     to(cam, CONTRAST)
     cam.dial(-1, 2)
     to(cam, FILM)
@@ -448,8 +488,7 @@ def test_an_empty_case_stays_empty(target):
         cam.set('gal_g', 0)
         cam.set('gal_sel', 0)
         step(cam, DOWN)
-        cam.tap(FN2)
-        cam.run(200)
+        fav_tap(cam)
         step(cam, FN1)
         if loaded(cam):
             step(cam, FN1)
@@ -511,7 +550,7 @@ def test_a_film_changed_elsewhere_is_shown(target):
 def test_reset_all_brings_the_first_case_back(target):
     cam = opened(target)
     step(cam, DOWN)
-    cam.tap(FN2)
+    fav_tap(cam)
     to(cam, WARM)
     cam.dial(1, 2)
     cam.tap(SET)
@@ -717,7 +756,7 @@ def menu(cam, page=0, row=0):
 def test_every_row_of_the_menu_can_be_read_and_changed(target):
     cam = opened(target)
     all_rows = pages(cam)
-    assert [len(p) for p in all_rows] == [6, 6, 4, 5, 8] and all_rows[3][0][0] == '胶片名' and all_rows[3][4][0] == '主题皮肤'
+    assert [len(p) for p in all_rows] == [7, 6, 4, 5, 8] and all_rows[0][6][0] == '全局颗粒' and all_rows[3][0][0] == '胶片名' and all_rows[3][4][0] == '主题皮肤'
     for t, rows in enumerate(all_rows):
         for r, (label, addr, lo, hi, step, act) in enumerate(rows):
             if not addr or label in ('语言', '框外压暗', '快门声'):
@@ -1050,8 +1089,8 @@ def test_hero_tap_ab_and_pin_badge_touch(target):
     assert is_open(cam) and loaded(cam) == lut
 
 
-def test_gate09_xpan_guide_and_65_world_luts(target):
-    """Gate 0.9: 65:24 Hasselblad XPan frame guide + full 65-LUT calibrated pack loads with zero missing CJK glyphs."""
+def test_gate10_xpan_guide_and_73_world_luts(target):
+    """Gate 1.0: 65:24 Hasselblad XPan frame guide + full 73-LUT curated master pack loads with zero missing CJK glyphs."""
     import subprocess
     import sys
     import tempfile
@@ -1065,18 +1104,93 @@ def test_gate09_xpan_guide_and_65_world_luts(target):
         out_bin = Path(td) / 'MYLUTS.BIN'
         subprocess.run([sys.executable, '-B', str(root / 'tools' / 'make_luts.py'), str(zdir), '-o', str(out_bin),
                         '--no-hi17', '--cache', str(root / 'toolbox' / 'films' / 'tables')], check=True, stdout=subprocess.DEVNULL)
-        pack65 = out_bin.read_bytes()
-    cam = opened(target, **{'A:\\MYLUTS.BIN': pack65})
-    assert cam.num('n_my') == 65 and cam.num('n_my_groups') == 10, (cam.num('n_my'), cam.num('n_my_groups'))
+        pack73 = out_bin.read_bytes()
+    cam = opened(target, **{'A:\\MYLUTS.BIN': pack73})
+    assert cam.num('n_my') == 73 and cam.num('n_my_groups') == 10, (cam.num('n_my'), cam.num('n_my_groups'))
     # Walk all 10 world series tabs & check every series title and selected LUT uses Gate's vector font (zero missing CJK!)
     texts(cam)
     for _ in range(10):
         step(cam, RIGHT)
         cam.run(250)
-    assert not cam.asked, f'missing CJK glyphs in 65-LUT world pack: {cam.asked}'
+    assert not cam.asked, f'missing CJK glyphs in 73-LUT world pack: {cam.asked}'
     # Select 65:24 XPan frame guide (index 9) -> auto-enables 80% outer dim and computes exact letterbox lines!
     menu(cam, 1, 3)                                  # Shoot -> Frame guide
     cam.cfg('guide_dim', 0)
     for _ in range(9):
         cam.tap(RIGHT)
     assert cam.cfg('guides') == 9 and cam.cfg('guide_dim') == 4, (cam.cfg('guides'), cam.cfg('guide_dim'))
+
+
+def test_global_grain_master_switch(target):
+    """Gate 1.0: Global grain master switch overrides per-film grain unconditionally for fast burst shooting and persists in NOVA.CFG."""
+    cam = opened(target)
+    # Load Tri-X 400 (index 4 in My Case) which has built-in film grain > 0 by default
+    step(cam, DOWN, 4)
+    assert loaded(cam) == TRI_X and cam.num('gate_grain_all') == 0
+    assert cam.call('g100d_active_grain') > 0, 'Tri-X 400 has default film grain when Global grain is Per-film'
+    # Also set explicit per-film grain = High (4) to verify global Off overrides it too
+    to(cam, GRAIN)
+    cam.dial(1, 4)
+    assert cam.cfg('grain') == 4 and cam.call('g100d_active_grain') == 3
+    # Switch Global grain -> All Off (1) in Picture -> Row 6
+    menu(cam, 0, 6)
+    cam.tap(RIGHT)
+    assert cam.num('gate_grain_all') == 1 and cam.call('g100d_active_grain') == 0, 'All Off kills grain across all films'
+    # Switch Global grain -> All High (4), then go to Original (0) -> still forces High (3)
+    cam.tap(RIGHT)
+    cam.tap(RIGHT)
+    cam.tap(RIGHT)
+    assert cam.num('gate_grain_all') == 4 and cam.call('g100d_active_grain') == 3
+    # Back to All Off (1), close & persist in NOVA.CFG
+    cam.tap(LEFT)
+    cam.tap(LEFT)
+    cam.tap(LEFT)
+    assert cam.num('gate_grain_all') == 1
+    cam.tap(PLAY)
+    cam.run(6000)
+    assert cam.config()['grain_all'] == '1'
+    again = Camera(target, {**DISK, 'A:\\NOVA.CFG': cam.files['A:\\NOVA.CFG']}).boot(1500)
+    assert again.num('gate_grain_all') == 1 and again.call('g100d_active_grain') == 0
+
+
+def test_evf_1024x768_fullscreen_and_restore(target):
+    """Gate 1.0: On the 1024x768 OLED EVF, Gate detects EVF layout, fills the entire 1024x768 screen cleanly centered at (32,64), and restores all 768 rows on close."""
+    import struct
+    from camera import FB, MGR
+    cam = Camera(target, DISK).boot(1500)
+    # Configure hardware OSD manager to real DC-G100D 1024x768 stride 4096 dimensions
+    cam.u.mem_write(MGR + 8, struct.pack('<3H', 1024, 768, 4096))
+    # Simulate Panasonic stock EVF HUD indicators drawn in both front and back buffers (EVF-only bottom & right strips)
+    stock_px = struct.pack('<I', 0xFFFFFFE0)
+    for buf in (FB, FB + 0x400000):
+        for y in range(680, 720, 4):
+            cam.u.mem_write(buf + y * 4096 + 200 * 4, stock_px * 32)
+        for y in range(200, 320, 4):
+            cam.u.mem_write(buf + y * 4096 + 980 * 4, stock_px * 12)
+    cam.run(400)                                     # idle loop polls detect_evf_from_fb
+    assert cam.num('g_fb_w') == 1024 and cam.num('g_fb_h') == 768 and cam.num('g_evf_mode') == 1
+    # Open Gate Film Picker in EVF mode
+    reopen(cam)
+    fb768 = np.frombuffer(cam.raw(FB, 768 * 4096), np.uint32).reshape(768, 1024)
+    a768 = fb768 & 255
+    # Entire 1024x768 outer frame filled seamlessly (not stuck top-left!)
+    assert a768[:60, :].min() >= 140 and a768[708:, :].min() >= 160, 'EVF top/bottom outer bands must be filled'
+    assert a768[64:704, :30].min() >= 140, 'EVF left outer band must be filled'
+    # Live view region centered at (ox=32, oy=64) stays completely transparent
+    assert not a768[64 + 104:64 + 380, 32 + 500:32 + 960].any(), 'EVF Film Picker live view must stay unobstructed'
+    # Switch to Studio Menu in EVF mode -> full 1024x768 theme fill + centered 3:2 live cutout at (640..956, 170..379)
+    cam.tap(DISP)
+    cam.run(500)
+    a_menu = np.frombuffer(cam.raw(FB, 768 * 4096), np.uint32).reshape(768, 1024) & 255
+    assert a_menu[:60, :].min() >= 230 and a_menu[708:, :].min() >= 230, 'EVF Studio Menu outer bands solid'
+    assert a_menu[:, :30].min() >= 230 and a_menu[:, 994:].min() >= 230, 'EVF Studio Menu left/right borders solid'
+    assert not a_menu[64 + 106:64 + 315, 32 + 610:32 + 926].any(), 'EVF Studio Menu 3:2 live cutout clear'
+    # Close Gate with unified Fn2 (menu -> panel -> close) -> all 768 rows cleanly restored!
+    cam.tap(FN2)
+    cam.run(200)
+    cam.tap(FN2)
+    cam.run(300)
+    assert not is_open(cam)
+    restored = np.frombuffer(cam.raw(FB, 768 * 4096), np.uint32).reshape(768, 1024)
+    assert restored[680, 200] == 0xFFFFFFE0 and restored[200, 980] == 0xFFFFFFE0, 'stock EVF outer pixels restored'
+    assert restored[10, 10] == 0, 'Gate EVF outer chrome cleaned completely on close'

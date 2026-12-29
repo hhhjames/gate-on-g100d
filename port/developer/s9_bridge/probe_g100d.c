@@ -130,7 +130,8 @@ static int probe_write(int phase, u32 hook_mask, int (*alloc_fn)(u32, u32 *, u32
 #endif
 
 #ifdef GATE_UI
-    { u32 s[18]; g100d_sound_probe(s); pf(&b, "SND=%x,%u", s[0], s[1]); for (int i = 2; i < 14; i++) pf(&b, ",%h", s[i]); pf_arr(&b, " REF=", s + 14, 4, 1); pf(&b, "\n"); }
+    extern volatile u32 g_evf_mode, g_evf_outer_hits;
+    { u32 s[18]; g100d_sound_probe(s); pf(&b, "SND=%x,%u", s[0], s[1]); for (int i = 2; i < 14; i++) pf(&b, ",%h", s[i]); pf_arr(&b, " REF=", s + 14, 4, 1); pf(&b, "\nEVFM=%u,%u\n", g_evf_mode, g_evf_outer_hits); }
 #endif
     static const u32 CRCS[8] = { 0x04F5BB18u, 125u * 0x74u, 0x050357BCu, 180u * 0x3Cu, 0x0528F1B4u, 256u, 0x0528CA3Cu, 1280u };
     pf(&b, "VCRC=");

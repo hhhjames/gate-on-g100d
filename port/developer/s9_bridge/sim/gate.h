@@ -22,3 +22,4 @@ extern const gate_tab gate_tabs[GATE_TABS];
 enum { VIEW_FULL, VIEW_ROW, VIEW_PICTURE };          /* how much of the camera's display stays in the live view */
 extern int gate_view, gate_view_key;                 /* the setting; 1 = a short DISP switches it */
 extern int gate_hint;                                /* the line that tells what the keys do */
+extern int gate_grain_all;                           /* global grain master switch: 0 per-film, 1 all off, 2..4 all low..high */

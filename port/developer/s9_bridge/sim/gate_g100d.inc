@@ -9,11 +9,13 @@
  *   < >                next series                             turn it
  *   front dial         next word                               next word
  *   Fn1                the original picture, and back          back to its default
- *   Fn2                into the user's case, or out of it      every value of this film back to its default
+ *   Fn2                close Gate (unified Back everywhere)    back to the films
+ *   Touch pill         into/out of My Case (bottom-right)      —
  *   SET, PLAY, picture done          DISP  menu; held: the original picture          half press  done, and focuses
  *
  * Every film keeps the values that were set for it. Both are kept in NOVA.CFG (film=, tune=). */
 enum { SETTLE = 120, RISE = 150, FRAME = 14, LOW = 156, HIGH = 188, FLOOR = 554, TALL = 160, HERO_X = 796, HERO_W = 152, HERO_CX = 46, ROWS = 7, G_MAX = 32, TABS = 12 };
+enum { FAV_X = 616, FAV_Y = 510, FAV_W = 164, FAV_H = 42 };
 enum { LIST_Y = 80, ROW_H = 62, NAME_X = 80, NAME_W = 272, CAN_X = 50, TOP_Y = 376, DOCK_Y = 568, TEXT_X = 32, TEXT_W = 396, SIDE_X = 436, TAPE_X = 688, MENU_X = 880, ENOUGH = 30000 };
 enum { W_FILM, W_AMOUNT, W_WARM, W_CONTRAST, W_HIGH, W_SHADOW, W_SAT, W_GRAIN, W_N };
 static const char *const WORD_ZH[W_N] = { "胶片", "浓度", "冷暖", "对比", "高光", "阴影", "饱和", "颗粒" };
@@ -294,16 +296,11 @@ static void in_or_out(void)                          /* the film goes into the u
     gal_locate(id);
 }
 static void reset_value(void) { say_until = 0; const knob *it = value_of(word); turn(it, preset(it)); tape_aim(0); }
-static void reset_film(void)
-{
-    int id = now_id(); for (int t = T_AMOUNT; t < T_N; t++) *t_live(t, id) = t_default(t);
-    feat_state_set(cfg.look, cfg.film_var, cfg.lut); tape_aim(0); tell(T("这卷的调校已全部归零", "All values of this film are back"), 1500);
-}
 static void unpeek(void) { disp_at = 0; if (peek) { peek = 0; say_until = 0; if (!in_menu) feat_peek(0); else stale = 1; } }
 
 /* ---- drawing ---- */
 enum { Z_WORDS, Z_MENU = Z_WORDS + W_N, Z_HINT, Z_BODY, Z_GROUP = Z_BODY, Z_NAME, Z_LINE, Z_TAPE, Z_ENDS,
-       Z_TABS = Z_BODY, Z_ROWS = Z_TABS + TABS, Z_CANS = Z_ROWS + ROWS, Z_HERO = Z_CANS + ROWS, Z_NOTE, Z_BAR, Z_COUNT, Z_N };
+       Z_TABS = Z_BODY, Z_ROWS = Z_TABS + TABS, Z_CANS = Z_ROWS + ROWS, Z_HERO = Z_CANS + ROWS, Z_NOTE, Z_BAR, Z_COUNT, Z_FAV, Z_N };
 static int drawn_page;
 void gate_theme_changed(void) { stale = 1; }
 static void put_box(const char *s, int px, int least, int x, int y, int w, int h, int base, u32 al, u32 colour)      /* one line in a box of its own: it covers what was there */
@@ -338,13 +335,12 @@ static void draw_menu_word(void)
 }
 static void draw_hint(void)
 {
-    int own = word == W_FILM && mine_find(now_id()) >= 0, none = word == W_FILM && !now_id();
-    if (!changed(Z_HINT, 1u | (u32)(word == W_FILM) << 1 | (u32)own << 2 | (u32)none << 3 | (u32)q_zh() << 4 | (u32)gate_hint << 5 | (u32)cfg.theme << 6)) return;
+    int none = word == W_FILM && !now_id();
+    if (!changed(Z_HINT, 1u | (u32)(word == W_FILM) << 1 | (u32)none << 2 | (u32)q_zh() << 3 | (u32)gate_hint << 4 | (u32)cfg.theme << 5)) return;
     const char *s = !gate_hint ? "" : word != W_FILM
-        ? T("左右 调整　　上下 换一项　　Fn1 归零　　Fn2 全部归零　　SET 完成", "Left/Right: adjust     Up/Down: next     Fn1: reset     Fn2: reset all     SET: done")
-        : none ? T("上下 选片　　左右 换系列　　前拨轮 调校　　DISP 菜单　　SET 完成", "Up/Down: film     Left/Right: series     Front dial: adjust     DISP: menu     SET: done")
-        : own ? T("上下 选片　　左右 换系列　　前拨轮 调校　　Fn1 原图　　Fn2 从片匣取出　　DISP 菜单", "Up/Down: film     Left/Right: series     Front dial: adjust     Fn1: original     Fn2: out of my case     DISP: menu")
-        : T("上下 选片　　左右 换系列　　前拨轮 调校　　Fn1 原图　　Fn2 放进片匣　　DISP 菜单", "Up/Down: film     Left/Right: series     Front dial: adjust     Fn1: original     Fn2: into my case     DISP: menu");
+        ? T("左右 调整　　上下 换一项　　Fn1 归零　　Fn2 返回　　SET 完成", "Left/Right: adjust     Up/Down: next     Fn1: reset     Fn2: back     SET: done")
+        : none ? T("上下 选片　　左右 换系列　　前拨轮 调校　　Fn2 返回　　DISP 菜单", "Up/Down: film     Left/Right: series     Front dial: adjust     Fn2: back     DISP: menu")
+        : T("上下 选片　　左右 换系列　　前拨轮 调校　　Fn1 原图　　Fn2 返回　　DISP 菜单", "Up/Down: film     Left/Right: series     Front dial: adjust     Fn1: original     Fn2: back     DISP: menu");
     int px = text_fit(s, 16, 13, GW - 80, FACE_TEXT);
     text_begin(GW - 64, 24); text_add(s, px, FACE_TEXT, (GW - 64 - text_w(s, px, FACE_TEXT)) / 2, 17); text_put(32, 615, 140);
 }
@@ -520,6 +516,38 @@ static int draw_tabs(void)                           /* 1: more to do */
     for (int i = 0; i < 6; i++) { if (tab_from) bar(12 + i, 29 - i - 1, 1, 2 * i + 2, INK, 165); if (tab_to < gal_ng) bar(947 - i, 29 - i - 1, 1, 2 * i + 2, INK, 165); }
     return 0;
 }
+static void draw_fav_btn(int id)                     /* dedicated touch favorite pill beside bottom-right canister */
+{
+    int own = id > 0 && mine_find(id) >= 0;
+    if (!changed(Z_FAV, 1u | (u32)(id > 0) << 1 | (u32)own << 2 | (u32)q_zh() << 3 | (u32)cfg.theme << 4)) return;
+    wipe(FAV_X, FAV_Y, FAV_W, FAV_H);
+    if (id <= 0) return;
+    if (own) {
+        /* Solid 2px theme-accent pill border + crisp filled bookmark/star tab on left */
+        bar(FAV_X, FAV_Y, FAV_W, 2, LIME, 250);
+        bar(FAV_X, FAV_Y + FAV_H - 2, FAV_W, 2, LIME, 250);
+        bar(FAV_X, FAV_Y + 2, 2, FAV_H - 4, LIME, 250);
+        bar(FAV_X + FAV_W - 2, FAV_Y + 2, 2, FAV_H - 4, LIME, 250);
+        bar(FAV_X + 2, FAV_Y + 2, 32, FAV_H - 4, LIME, 245);
+        /* High-contrast geometric 4-point star inside left accent tab */
+        u32 sc = g_light ? 0xFFFDF8u : 0x101210u;
+        int cx = FAV_X + 18, cy = FAV_Y + FAV_H / 2;
+        bar(cx - 1, cy - 6, 2, 12, sc, 255);
+        bar(cx - 6, cy - 1, 12, 2, sc, 255);
+        bar(cx - 3, cy - 3, 6, 6, sc, 255);
+        put_box(T("已在片匣", "In case"), 20, 15, FAV_X + 40, FAV_Y + 5, FAV_W - 44, FAV_H - 10, 23, 255, LIME);
+    } else {
+        /* Crisp translucent darkroom glass button + '+' icon */
+        bar(FAV_X, FAV_Y, FAV_W, 1, BORDER, 225);
+        bar(FAV_X, FAV_Y + FAV_H - 1, FAV_W, 1, BORDER, 225);
+        bar(FAV_X, FAV_Y + 1, 1, FAV_H - 2, BORDER, 225);
+        bar(FAV_X + FAV_W - 1, FAV_Y + 1, 1, FAV_H - 2, BORDER, 225);
+        int cx = FAV_X + 18, cy = FAV_Y + FAV_H / 2;
+        bar(cx - 5, cy - 1, 10, 2, LIME, 245);
+        bar(cx - 1, cy - 5, 2, 10, LIME, 245);
+        put_box(T("放进片匣", "Add case"), 20, 15, FAV_X + 36, FAV_Y + 5, FAV_W - 40, FAV_H - 10, 23, 235, INK);
+    }
+}
 static void draw_list(void)
 {
     if (!gal_ng) gal_locate(now_id());
@@ -528,6 +556,7 @@ static void draw_list(void)
     if (draw_tabs()) return;
     for (int i = 0; i < ROWS; i++) if (first + i != gal_sel) { draw_row(i, first + i < cnt ? gal_item(gal_g, first + i) : -1, 0); if (enough()) return; }
     draw_hero(); if (enough()) return;
+    draw_fav_btn(id); if (enough()) return;
     if (say_until) { b[0] = 0; s_cat(b, say); } else {
         about_values(id, b);
         const char *sn = g100d_sound_name();
@@ -576,8 +605,12 @@ static void draw_adjust(void)
     if (changed(Z_NAME, key_of(HASH + (u32)word, b))) put_box(b, it->step || en ? 78 : 66, 40, TEXT_X, 410, TEXT_W, 88, it->step || en ? 72 : 70, 255, INK);
     if (enough()) return;
     if (changed(Z_GROUP, key_of(HASH, name_of(now_id())))) put_box(name_of(now_id()), 21, 15, TEXT_X, 380, TEXT_W, 30, 23, 235, INK);
-    const char *s = say_until ? say : word == W_GRAIN ? T("只写进照片，取景里看不到", "In the photo only, not in the live view") : "";
-    if (changed(Z_LINE, key_of(HASH + (say_until != 0), s))) put_box(s, 20, 15, TEXT_X, 500, TEXT_W, 34, 24, say_until ? 255 : 200, say_until ? LIME : INK);
+    const char *s = say_until ? say : word == W_GRAIN
+        ? (gate_grain_all == 1 ? T("全局颗粒已关闭（菜单 → 画面可改回）", "Global grain is Off (Menu -> Picture)")
+           : gate_grain_all >= 2 ? T("全局颗粒生效中（菜单 → 画面可改回）", "Global grain active (Menu -> Picture)")
+           : T("只写进照片，取景里看不到", "In the photo only, not in the live view"))
+        : "";
+    if (changed(Z_LINE, key_of(HASH + (say_until != 0) + (u32)gate_grain_all * 5u, s))) put_box(s, 20, 15, TEXT_X, 500, TEXT_W, 34, 24, (say_until || (word == W_GRAIN && gate_grain_all)) ? 255 : 200, (say_until || (word == W_GRAIN && gate_grain_all)) ? LIME : INK);
     if (changed(Z_ENDS, 1u | (u32)word << 1 | (u32)en << 5)) for (int i = 0; i < 2; i++) {
         s = ENDS[word][i + 2 * en]; if (!s) s = "";
         text_begin(80, 32); text_add(s, 20, FACE_TEXT, i ? 74 - text_w(s, 20, FACE_TEXT) : 6, 23); text_put(i ? TAPE_X + HALF - 80 : TAPE_X - HALF, 486, 190);
@@ -596,6 +629,7 @@ static void panel_paint(int fresh)
             if (g_cur_skin->trim) bag_trim_h(g_cur_skin->trim, 0, 572 - g_cur_skin->trim->h, GW);
             else if (g_style == BAG_DOT) for (int ix = 10; ix < GW - 10; ix += 8) bar(ix, 564, 4, 4, LIME, ((ix / 8) % 3 == 0) ? 245u : 95u);
         }
+        evf_outer_dirty = 1;
         for (int i = 0; i < Z_N; i++) drawn[i] = 0;
         drawn_page = page; more = 1; return;
     }
@@ -610,8 +644,8 @@ static void panel_paint(int fresh)
 static void key(u32 k)
 {
     if (k & K_MENU) { menu_close(); return; }
+    if (k & K_FN2) { if (word != W_FILM) go(W_FILM); else menu_close(); return; }
     if (k & K_FN1) { if (word == W_FILM) original(); else reset_value(); }
-    if (k & K_FN2) { if (word == W_FILM) in_or_out(); else reset_film(); }
     if (k & K_GROUP_PREV) go_by(-1);
     if (k & K_GROUP_NEXT) go_by(1);
     if (k & (K_UP | K_DOWN)) { int d = k & K_UP ? -1 : 1; if (word == W_FILM) gal_move(d); else go_by(d); }
@@ -629,6 +663,7 @@ static void list_finger(int x, int y, int state)
     }
     if (y < LIST_Y - 16) { for (int i = 0; i < tab_to - tab_from; i++) if (x < tab_x[i + 1] - TAB_GAP / 2) { gal_show(tab_from + i); return; } if (tab_to < gal_ng) gal_show(tab_to); return; }
     if (!left) {
+        if (gal_item(gal_g, gal_sel) > 0 && x >= FAV_X - 8 && x < FAV_X + FAV_W + 8 && y >= FAV_Y - 8 && y < FAV_Y + FAV_H + 8) { in_or_out(); return; } /* tap favorite pill: into/out of My Case! */
         if (x >= HERO_X - 8 && y >= FLOOR - TALL && y < DOCK_Y) { original(); return; } /* tap bottom-right canister: instant A/B original toggle! */
         menu_close(); return;
     }

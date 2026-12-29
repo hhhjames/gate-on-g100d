@@ -361,7 +361,7 @@ class Luts(Base):
     def test_world_curated_luts_and_custom_box_covers(self):
         self.assertTrue(call('luts', 'GET')['world'])
         r = call('luts/world')
-        self.assertEqual((r['added'], r['there'], r['count'], r['world']), (65, 0, 65, False))
+        self.assertEqual((r['added'], r['there'], r['count'], r['world']), (73, 0, 73, False))
         all_ = [l for g in r['groups'] for l in g['luts']]
         self.assertEqual(len(r['groups']), 10)
         self.assertTrue(all(len(l['bands']) == 3 and not l['private'] and l.get('box', '').startswith('data:image/png;base64,') for l in all_))
@@ -369,7 +369,7 @@ class Luts(Base):
         self.assertEqual(job('luts/pack')['state'], 'done')
         self.assertLess(time.time() - t, 10)
         parsed = luts.parse((TMP / 'data' / 'MYLUTS.BIN').read_bytes())
-        self.assertEqual(len(parsed), 65)
+        self.assertEqual(len(parsed), 73)
         self.assertTrue(all(p.get('box', '').startswith('data:image/png;base64,') for p in parsed))
         # Custom upload & clear on one LUT
         target = all_[0]['file']
@@ -652,6 +652,69 @@ class Window(Base):
             (CARD / 'PROBE.REQ').write_bytes(b'')
             self.assertIs(call('probe', 'GET', root=CARD)['sound'], want)
             self.assertFalse((CARD / 'PROBE.REQ').exists())                                   # or the camera would write it at every start
+
+
+class CardLutManager(Base):
+    def setUp(self):
+        super().setUp()
+        empty_shelf()
+        (CARD / 'MYLUTS.BIN').unlink(missing_ok=True)
+        shutil.rmtree(CARD / 'LUTS', ignore_errors=True)
+        for f in CARD.glob('*.CUB'):
+            f.unlink(missing_ok=True)
+
+    def test_inspect_append_and_remove_preserving_card_only_luts(self):
+        import lut_box
+        # Seed SD card with two LUTs + a custom GBOX cover, then wipe PC shelf so these LUTs exist ONLY on SD card!
+        call('luts/add', body=WARM, name='暖阳.cube', group='旧系列')
+        call('luts/add', body=GREY, name='银盐.cube', group='旧系列')
+        rgb = np.full((lut_box.H, lut_box.W, 3), (220, 60, 40), np.uint8)
+        call('luts/box', body=rgb.tobytes(), file='旧系列/暖阳.cube')
+        self.assertEqual(job('luts/pack', root=CARD)['state'], 'done')
+        # Add standalone direct-read root .CUB and \LUTS\ .VLT
+        (CARD / 'FAST01.CUB').write_text('TITLE "Quick Street"\nLUT_3D_SIZE 2\n' + '0 0 0\n' * 8, 'utf8')
+        (CARD / 'LUTS').mkdir(exist_ok=True)
+        (CARD / 'LUTS' / 'NIGHT01.VLT').write_text('# Panasonic VLT\nVLT_3D_SIZE 2\n' + '0 0 0\n' * 8, 'utf8')
+        empty_shelf()
+
+        inv = call('card/luts', 'GET', root=CARD)
+        self.assertEqual((inv['count'], inv['groupCount']), (2, 1))
+        self.assertTrue(inv['groups'][0]['luts'][0].get('box') or inv['groups'][0]['luts'][1].get('box'))
+        self.assertEqual([d['rel'] for d in inv['direct']], ['FAST01.CUB', 'LUTS/NIGHT01.VLT'])
+        self.assertEqual(inv['direct'][0]['name'], 'Quick Street')
+
+        # Append a brand-new LUT from PC shelf -> MUST preserve the card-only '旧系列' LUTs AND their GBOX cover!
+        call('luts/add', body=COLD, name='新蓝.cube', group='新系列')
+        j = job('card/luts/add', root=CARD, body=json.dumps({'files': ['新系列/新蓝.cube']}).encode())
+        self.assertEqual(j['state'], 'done', j)
+        inv2 = call('card/luts', 'GET', root=CARD)
+        self.assertEqual((inv2['count'], inv2['groupCount']), (3, 2))
+        self.assertEqual([g['name'] for g in inv2['groups']], ['旧系列', '新系列'])
+        warm_item = next(l for l in inv2['groups'][0]['luts'] if l['name'] == '暖阳')
+        self.assertTrue(warm_item.get('box'), 'card-only GBOX cover must survive append')
+
+        # Remove single LUT by index -> old pack backed up in BACKUP_LDR, remaining 2 survive cleanly
+        inv3 = call('card/luts/remove', root=CARD, body=json.dumps({'index': warm_item['index']}).encode())
+        self.assertEqual(inv3['count'], 2)
+        self.assertTrue((CARD / card.BACKUP / 'MYLUTS_prev.BIN').is_file())
+
+        # Remove whole series -> only 1 LUT left
+        inv4 = call('card/luts/remove', root=CARD, body=json.dumps({'group': '旧系列'}).encode())
+        self.assertEqual((inv4['count'], inv4['groupCount']), (1, 1))
+        self.assertEqual(inv4['groups'][0]['name'], '新系列')
+
+        # Remove standalone direct-read .CUB
+        inv5 = call('card/luts/remove', root=CARD, body=json.dumps({'direct': 'FAST01.CUB'}).encode())
+        self.assertEqual([d['rel'] for d in inv5['direct']], ['LUTS/NIGHT01.VLT'])
+        self.assertFalse((CARD / 'FAST01.CUB').exists())
+
+        # Path traversal attempt on direct remove must fail cleanly
+        self.assertFalse(call('card/luts/remove', root=CARD, body=json.dumps({'direct': '../outside.cub'}).encode())['ok'])
+
+        # Remove final MYLUTS.BIN entry -> removes MYLUTS.BIN cleanly while keeping backup
+        inv6 = call('card/luts/remove', root=CARD, body=json.dumps({'index': 0}).encode())
+        self.assertEqual((inv6['count'], inv6['hasPack']), (0, False))
+        self.assertFalse((CARD / 'MYLUTS.BIN').exists())
 
 
 if __name__ == '__main__':

@@ -307,9 +307,9 @@ def box_data_uri(rec):
     return 'data:image/png;base64,' + base64.b64encode(lut_box.to_png(rec, scale=1)).decode('ascii')
 
 
-def parse(d):
-    """MYLUTS.BIN -> [{name, group, bands, code, box?}], with measured colours and optional GBOX covers. ValueError unless
-    every part of it is inside the file and every number in its range: this is what the camera is going to read."""
+def parse_raw(d):
+    """Losslessly parse MYLUTS.BIN (v1 or v2) into raw entries so LUTs can be inspected, removed, or merged
+    without needing the original .cube files on the PC."""
     try:
         magic, version, n, g, _, start = struct.unpack_from('<4s4HI', d)
     except struct.error:
@@ -330,12 +330,86 @@ def parse(d):
         a, b = start + 2188 * tab, start + 2188 * (tab + need)
         if group >= g or flags > 7 or b > end or max(d[a:b]) > 63:
             raise ValueError('table')
-        if flags & 4 and (version != 2 or hi < b or hi + need * 14740 > end):
-            raise ValueError('fine table')
-        x = struct.unpack_from('<4H', d, tail + 8 * i) if toned else None
-        out.append({'name': label(d[at:at + 20]), 'group': groups[group], **(colours(x) if x else {'bands': [], 'code': None}),
-                    **({'box': box_data_uri(box_recs[i])} if box_recs[i] else {})})
+        hi_tables = []
+        if flags & 4:
+            if version != 2 or hi < b or hi + need * 14740 > end:
+                raise ValueError('fine table')
+            for k in range(need):
+                hi_tables.append(d[hi + k * 14740:hi + (k + 1) * 14740])
+        tables = [d[start + 2188 * (tab + k):start + 2188 * (tab + k + 1)] for k in range(need)]
+        tone_raw = d[tail + 8 * i:tail + 8 * (i + 1)] if toned else None
+        x = struct.unpack('<4H', tone_raw) if tone_raw else None
+        out.append({
+            'name': label(d[at:at + 20]), 'group': groups[group], 'flags': flags,
+            'tables': tables, 'hi17': hi_tables, 'tone': tone_raw, 'box': box_recs[i],
+            **(colours(x) if x else {'bands': [], 'code': None}),
+            **({'boxUri': box_data_uri(box_recs[i])} if box_recs[i] else {}),
+        })
     return out
+
+
+def build_raw(entries):
+    """Repack parsed MYLUTS.BIN entries losslessly back into a verified camera-ready MYLUTS.BIN."""
+    if not entries:
+        return b''
+    if len(entries) > MOST:
+        raise Stop(f'SD 卡上的 LUT 最多放 {MOST} 个，当前会达到 {len(entries)} 个。请先移出一些。',
+                   f'The camera holds at most {MOST} LUTs; this would be {len(entries)}. Remove some first.')
+    groups, gmap = [], {}
+    for e in entries:
+        g = e['group']
+        if g not in gmap:
+            gmap[g] = len(groups)
+            groups.append(g)
+    if len(groups) > GROUPS:
+        raise Stop(f'SD 卡上的 LUT 最多放 {GROUPS} 个系列，当前会达到 {len(groups)} 个。请先移出一组。',
+                   f'The camera holds at most {GROUPS} series; this would be {len(groups)}. Remove one first.')
+    has_hi17 = any(e['flags'] & 4 and e['hi17'] for e in entries)
+    ver = 2 if has_hi17 else 1
+    start = 16 + 20 * len(groups) + 32 * len(entries)
+    tab_blobs = []
+    tab_offsets = []
+    for e in entries:
+        tab_offsets.append(len(tab_blobs))
+        tab_blobs.extend(e['tables'])
+    hi_base = start + 2188 * len(tab_blobs)
+    hi_blobs, hi_offsets = [], []
+    cur_hi = hi_base
+    for e in entries:
+        if e['flags'] & 4 and e['hi17']:
+            hi_offsets.append(cur_hi)
+            for h in e['hi17']:
+                hi_blobs.append(h)
+                cur_hi += len(h)
+        else:
+            hi_offsets.append(0)
+    out = bytearray(struct.pack('<4s4HI', b'NMLT', ver, len(entries), len(groups), 1 if has_hi17 else 0, start))
+    for g in groups:
+        raw_g = g.encode('utf8')[:19]
+        out += raw_g + b'\0' * (20 - len(raw_g))
+    for i, e in enumerate(entries):
+        raw_n = e['name'].encode('utf8')[:19]
+        fl = e['flags'] if (e['flags'] & 4 and e['hi17']) else (e['flags'] & ~4)
+        out += raw_n + b'\0' * (20 - len(raw_n))
+        out += struct.pack('<2BHII', gmap[e['group']], fl, tab_offsets[i], hi_offsets[i], 0)
+    for tb in tab_blobs:
+        out += tb
+    for hb in hi_blobs:
+        out += hb
+    box_list = [e.get('box') for e in entries]
+    if any(box_list):
+        out += lut_box.pack_block(box_list)
+    tones = [e['tone'] if e.get('tone') else lut_tone.record(e['tables'][0]) for e in entries]
+    out += b''.join(tones) + b'GTON' + struct.pack('<I', len(entries))
+    raw = bytes(out)
+    parse(raw)                                       # self-verify every offset and table bound before touching the SD card
+    return raw
+
+
+def parse(d):
+    """MYLUTS.BIN -> [{name, group, bands, code, box?}], with measured colours and optional GBOX covers."""
+    return [{k: v for k, v in (('name', e['name']), ('group', e['group']), ('bands', e['bands']), ('code', e['code']),
+                               ('box', e.get('boxUri'))) if v is not None} for e in parse_raw(d)]
 
 
 def packed(path):
@@ -343,3 +417,67 @@ def packed(path):
         return parse(path.read_bytes())
     except (OSError, ValueError):
         return []
+
+
+DIRECT_EXT = {'.cub', '.vlt', '.gx3'}
+
+
+def _direct_title(path):
+    try:
+        head = path.read_bytes()[:512].decode('utf-8-sig', 'ignore')
+        m = re.search(r'^\s*TITLE\s+"([^"]{1,32})"', head, re.M)
+        if m:
+            return line(m[1], 30)
+    except OSError:
+        pass
+    return path.stem
+
+
+def card_direct_luts(root):
+    """Scan standalone direct-read .CUB / .VLT / .GX3 files in SD root and SD:\\LUTS\\."""
+    root = Path(root)
+    out = []
+    for folder, prefix in ((root, ''), (root / 'LUTS', 'LUTS/')):
+        if not folder.is_dir():
+            continue
+        for p in sorted(folder.iterdir(), key=lambda x: x.name.lower()):
+            if p.is_file() and p.suffix.lower() in DIRECT_EXT:
+                try:
+                    sz = p.stat().st_size
+                except OSError:
+                    continue
+                out.append({'rel': prefix + p.name, 'file': p.name, 'name': _direct_title(p), 'ext': p.suffix.upper(), 'size': sz})
+    return out
+
+
+def card_inventory(root):
+    """Everything LUT- and film-related currently on a camera SD card: MYLUTS.BIN + standalone direct-read LUTs + NOVALUTS.BIN."""
+    root = Path(root)
+    pack_path = root / 'MYLUTS.BIN'
+    groups, ordered, count, pack_err = {}, [], 0, False
+    if pack_path.is_file():
+        try:
+            items = parse(pack_path.read_bytes())
+            count = len(items)
+            for idx, it in enumerate(items):
+                g = it['group']
+                if g not in groups:
+                    groups[g] = []
+                    ordered.append(g)
+                groups[g].append({**it, 'index': idx})
+        except (OSError, ValueError):
+            pack_err = True
+    return {
+        'root': str(root),
+        'hasPack': pack_path.is_file(),
+        'packSize': pack_path.stat().st_size if pack_path.is_file() else 0,
+        'packError': pack_err,
+        'hasNovaluts': (root / 'NOVALUTS.BIN').is_file(),
+        'builtInCount': 43,
+        'groups': [{'name': g, 'luts': groups[g]} for g in ordered],
+        'count': count,
+        'groupCount': len(ordered),
+        'direct': card_direct_luts(root),
+        'most': MOST,
+        'mostGroups': GROUPS,
+    }
