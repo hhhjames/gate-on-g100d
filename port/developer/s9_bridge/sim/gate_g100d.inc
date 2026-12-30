@@ -305,7 +305,7 @@ static void unpeek(void) { disp_at = 0; if (peek) { peek = 0; say_until = 0; if 
 
 /* ---- drawing ---- */
 enum { Z_WORDS, Z_MENU = Z_WORDS + W_N, Z_HINT, Z_BODY, Z_GROUP = Z_BODY, Z_NAME, Z_LINE, Z_TAPE, Z_ENDS,
-       Z_TABS = Z_BODY, Z_ROWS = Z_TABS + TABS, Z_CANS = Z_ROWS + ROWS, Z_HERO = Z_CANS + ROWS, Z_NOTE, Z_BAR, Z_COUNT, Z_FAV, Z_N };
+       Z_TABS = Z_BODY, Z_ROWS = Z_TABS + TABS, Z_CANS = Z_ROWS + ROWS, Z_HERO = Z_CANS + ROWS, Z_NOTE, Z_COUNT, Z_FAV, Z_N };
 static int drawn_page;
 void gate_theme_changed(void) { stale = 1; }
 void gate_shelves_changed(void) { gal_locate(now_id()); stale = 1; }
@@ -487,8 +487,6 @@ static void draw_row(int i, int id, int on)
         wipe(4, y + 18, 22, 26);
         if (on && id >= 0) bag_draw_here(14, y + 31);     /* Brass Stud / Orange Pull / 3x3 Cells / Pearl / Daisy / Cherry! */
     }
-    bar(30, y + 1, 302, 1, BORDER, on ? 175 : 0);
-    bar(30, y + ROW_H - 2, 302, 1, BORDER, on ? 175 : 0);
     if (id < 0) { wipe(NAME_X, y + 2, NAME_W, ROW_H - 4); return; }
     if (!on) put_box(name_of(id), 24, 16, NAME_X, y + 2, NAME_W - 18, ROW_H - 4, 37, 205, INK);
     else { put_box(name_of(id), 28, 18, NAME_X, y + 2, NAME_W - 18, 34, 26, 255, INK); about(id, b); put_box(b, 17, 13, NAME_X, y + 36, NAME_W, ROW_H - 38, 18, 220, SUB); }
@@ -579,10 +577,6 @@ static void draw_list(void)
         char cb[16]; cb[0] = 0; fmt_int(cb, gal_sel + 1); s_cat(cb, "/"); fmt_int(cb + s_len(cb), cnt);
         put_box(cb, 15, 13, 28, 522, 48, 26, 18, 175, SUB); if (enough()) return;
     }
-    if (changed(Z_BAR, 1u | (u32)first << 1 | (u32)cnt << 16 | (u32)cfg.theme << 28)) {
-        int h = ROWS * ROW_H, n = cnt - first < ROWS ? cnt - first : ROWS; wipe(340, LIST_Y, 3, h);
-        if (cnt > ROWS) { bar(341, LIST_Y, 1, h, BORDER, 120); bar(340, LIST_Y + h * first / cnt, 3, h * n / cnt, LIME, 220); }
-    }
     for (int i = 0; i < ROWS; i++) { draw_mini_box(i, first + i < cnt ? gal_item(gal_g, first + i) : -1, first + i == gal_sel); if (enough()) return; }
 }
 static FAST void draw_tape(int n, int gap, int zero, int half)
@@ -648,7 +642,7 @@ static void panel_paint(int fresh)
         for (int i = 0; i < Z_N; i++) drawn[i] = 0;
         drawn_page = page; more = 1; return;
     }
-    halo = g_light ? 0 : 150;
+    halo = g_light ? 0 : 165;
     for (int i = 0; i < W_N; i++) draw_word(i);
     draw_menu_word();
     if (spent >= ENOUGH) { more = 1; halo = 118; return; }

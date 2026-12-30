@@ -236,7 +236,7 @@ def test_the_shade_has_no_seams(target):
     cam.run(500)
     a = layer(cam)
     edge = a[:, 2]
-    assert (np.diff(edge.astype(int)) >= 0).all() and edge[375] == 0 and edge[639] >= 170
+    assert (np.diff(edge.astype(int)) >= 0).all() and edge[375] == 0 and edge[639] >= 120
     for x in (6, 429, 956):                          # left of all, between the text and the scale, right of all
         seam = np.flatnonzero(a[:568, x] != edge[:568])
         assert not len(seam), (x, seam[:5])
@@ -244,12 +244,47 @@ def test_the_shade_has_no_seams(target):
     to(cam, FILM)
     cam.run(700)
     a = layer(cam).astype(int)
-    empty = a[110:500, 344:396]                      # tightened fade edge between list and clear center
-    assert (empty == empty[0]).all() and (np.diff(empty[0]) <= 0).all() and empty[0, 0] > 40 and empty[0, -1] <= 1
+    empty = a[110:500, 332:388]                      # silky fade edge between list and clear center
+    assert (empty == empty[0]).all() and (np.diff(empty[0]) <= 0).all() and empty[0, 0] >= 10 and empty[0, -1] <= 1
+    assert np.abs(np.diff(a[141, 80:388])).max() <= 1 and (a[141, 80:388] == a[142, 80:388]).all()
     for x in (6, 700):
         jump = np.abs(np.diff(a[60:568, x]))
         assert jump.max() <= 6, (x, jump.argmax(), jump.max())
-    assert a[100:540, 6].min() >= 100 and not a[74:542, 396:610].any() and not a[74:390, 396:960].any()
+    assert a[100:540, 6].min() >= 75 and not a[74:542, 388:610].any() and not a[74:390, 388:960].any()
+
+
+def test_no_scrollbar_and_no_row_hairlines(target):
+    """Gate 1.1 polish: zero green scrollbar on >7 LUT series, zero row hairline borders, and zero daylight box seams."""
+    cam = opened(target)
+    found = False
+    for _ in range(cam.num('gal_ng')):
+        if series(cam)[3] > 7:
+            found = True
+            break
+        step(cam, RIGHT)
+    assert found, 'test pack must contain a series with >7 LUTs'
+    cam.run(700)
+    px = np.frombuffer(cam.raw(0xA000000, 640 * 4096), np.uint32).reshape(640, 1024)[:, :960]
+    a = (px & 255).astype(int)
+    # 1. Zero green/border scrollbar at x=340..343 across entire list height y=80..514
+    bar_px = px[80:514, 340:344]
+    assert int((bar_px >> 8).max()) == 0, 'scrollbar RGB must be zero on >7 LUT series'
+    assert (a[80:514, 340:344] == a[110, 340:344]).all(), 'scrollbar zone must match smooth scrim'
+    # 2. Zero horizontal hairline border lines above/below EVERY row (selected and unselected)
+    ref_row = a[76, 80:328]  # pure vertical scrim row right above row 0 (shade[74..541] == 0)
+    for k in range(7):
+        for ry in (80 + 62 * k, 80 + 62 * k + 1, 80 + 62 * k + 60, 80 + 62 * k + 61):
+            strip = px[ry, 30:332]
+            assert int((strip >> 8).max()) == 0, (k, ry)
+            if 0 < ry < 514:
+                assert (a[ry, 80:328] == ref_row).all(), (k, ry)
+    # 3. Daylight pastel theme (Straw Bag = 5, g_light=1, halo=0): zero box-edge seam across sloping side[]
+    cam.cfg('theme', 5)
+    cam.set('stale', 1)
+    cam.run(900)
+    al = layer(cam).astype(int)
+    assert (al[141, 80:388] == al[142, 80:388]).all(), 'daylight put_box row seam detected'
+    assert (np.diff(al[141, 80:388]) <= 0).all() and np.abs(np.diff(al[141, 80:388])).max() <= 2
 
 
 # ---- choosing a film ----
@@ -1171,9 +1206,9 @@ def test_evf_1024x768_fullscreen_and_restore(target):
     reopen(cam)
     fb768 = np.frombuffer(cam.raw(FB, 768 * 4096), np.uint32).reshape(768, 1024)
     a768 = fb768 & 255
-    assert a768[:60, :].min() >= 100 and a768[708:, :].min() >= 130, 'EVF top/bottom outer bands must be filled'
-    assert a768[64:704, :30].min() >= 100, 'EVF left outer band must be filled'
-    assert not a768[64 + 74:64 + 542, 32 + 396:32 + 610].any() and not a768[64 + 74:64 + 390, 32 + 396:32 + 960].any(), 'EVF Film Picker center & right stay unobstructed'
+    assert a768[:60, :].min() >= 80 and a768[708:, :].min() >= 110, 'EVF top/bottom outer bands must be filled'
+    assert a768[64:704, :30].min() >= 80, 'EVF left outer band must be filled'
+    assert not a768[64 + 74:64 + 542, 32 + 388:32 + 610].any() and not a768[64 + 74:64 + 390, 32 + 388:32 + 960].any(), 'EVF Film Picker center & right stay unobstructed'
     cam.tap(DISP)
     cam.run(500)
     a_menu = np.frombuffer(cam.raw(FB, 768 * 4096), np.uint32).reshape(768, 1024) & 255
@@ -1232,13 +1267,13 @@ def test_evf_live_hotswitch_both_menus_full_and_half(target):
     cam.run(350)
     assert cam.num('evf_dm') == 1 and cam.num('evf_ox') == 32 and cam.num('evf_oy') == 64 and cam.num('g_half_y') == 0
     a1 = np.frombuffer(cam.raw(FB, 768 * 4096), np.uint32).reshape(768, 1024) & 255
-    assert a1[:60, :].min() >= 100 and not a1[64 + 74:64 + 542, 32 + 396:32 + 610].any() and not a1[64 + 74:64 + 390, 32 + 396:32 + 960].any()
+    assert a1[:60, :].min() >= 80 and not a1[64 + 74:64 + 542, 32 + 388:32 + 610].any() and not a1[64 + 74:64 + 390, 32 + 388:32 + 960].any()
     cam.put(0x084753F4, 12)
     cam.run(350)
     assert cam.num('evf_dm') == 12 and cam.num('evf_ox') == 32 and cam.num('evf_oy') == 32 and cam.num('g_half_y') == 1
     a12 = np.frombuffer(cam.raw(FB, 384 * 4096), np.uint32).reshape(384, 1024) & 255
-    assert a12[:30, :].min() >= 100 and a12[354:, :].min() >= 130
-    assert not a12[32 + 37:32 + 271, 32 + 396:32 + 610].any() and not a12[32 + 37:32 + 195, 32 + 396:32 + 960].any()
+    assert a12[:30, :].min() >= 80 and a12[354:, :].min() >= 110
+    assert not a12[32 + 37:32 + 271, 32 + 388:32 + 610].any() and not a12[32 + 37:32 + 195, 32 + 388:32 + 960].any()
     # 2nd-level Studio Menu in half-height EVF 1024x384 -> switch live to 1024x768 -> switch back to LCD
     cam.tap(DISP)
     cam.run(450)

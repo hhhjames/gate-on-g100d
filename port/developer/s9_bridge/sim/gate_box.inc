@@ -449,7 +449,7 @@ static FAST void draw_mini_box(int i, int id, int on)
 {
     int y = LIST_Y + i * ROW_H + 4, x = CAN_X - MBOX_W / 2;
     if (!changed(Z_CANS + i, id < 0 ? 1u + (u32)cfg.theme : ((u32)(id + 2) << 4) | (u32)on | ((u32)cfg.theme << 1))) return;
-    if (id < 0) { wipe(x - 1, y - 1, MBOX_W + 2, MBOX_H + 3); return; }
+    if (id < 0) { wipe(x - 1, y - 1, MBOX_W + 2, MBOX_H + 2); return; }
 
     u32 slen; u8 *scratch = (u8 *)p_scratch(&slen), *gbox = 0; u32 gpal[16];
     if (id >= CAN_LUT && g100d_my_box_load(id - CAN_LUT, scratch)) {
@@ -469,7 +469,7 @@ static FAST void draw_mini_box(int i, int id, int on)
     int dim = on ? 256 : 198;
     spent += (u32)(MBOX_W * MBOX_H) + (gbox ? 3000u : 2200u);
 
-    wipe(x - 1, y - 1, MBOX_W + 2, MBOX_H + 3);
+    wipe(x - 1, y - 1, MBOX_W + 2, MBOX_H + 2);
     for (int j = 0; j < MBOX_H; j++) {
         int sy = y + j, by = 0;
         if (g_half_y && (sy & 1)) continue;
@@ -482,12 +482,6 @@ static FAST void draw_mini_box(int i, int id, int on)
             else if (u == MBOX_W - 1 || j == MBOX_H - 1) c = box_scale(c, 192);
             d[u] = (c << 8) | 0xFFu;
         }
-    }
-    for (int sj = 0; sj < 2; sj++) {
-        int sy = y + MBOX_H + sj;
-        if (g_half_y && (sy & 1)) continue;
-        u32 *d = osd + (g_half_y ? (sy >> 1) : sy) * GSTRIDE + x; u32 s = shade[sy], sa = sj ? 55u : 115u;
-        for (int u = 1; u < MBOX_W - 1; u++) d[u] = over(0x000000, sa, at_x(x + u, s));
     }
 
     /* Crisp two-tier authentic retail typography stamped onto procedural boxes (custom GBOX covers carry their own artwork!) */
@@ -513,6 +507,6 @@ static FAST void draw_mini_box(int i, int id, int on)
                 box_badge_text(L.line2, s_len(L.line2) <= 3 ? 13 : 11, 8, ours(L.line2, FACE_LABEL) ? FACE_LABEL : FACE_TEXT, x + MBOX_W / 2, y2, MBOX_W - 6, f2, a2);
         }
     }
-    if (g_half_y) p_osd_clean(osd + ((y - 1) >> 1) * GSTRIDE + (x - 1), MBOX_W + 2, (MBOX_H + 5) >> 1);
-    else p_osd_clean(osd + (y - 1) * GSTRIDE + (x - 1), MBOX_W + 2, MBOX_H + 3);
+    if (g_half_y) p_osd_clean(osd + ((y - 1) >> 1) * GSTRIDE + (x - 1), MBOX_W + 2, (MBOX_H + 4) >> 1);
+    else p_osd_clean(osd + (y - 1) * GSTRIDE + (x - 1), MBOX_W + 2, MBOX_H + 2);
 }

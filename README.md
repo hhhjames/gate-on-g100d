@@ -23,7 +23,7 @@
   <img alt="Camera" src="https://img.shields.io/badge/Camera-LUMIX%20DC--G100D%20(V1.5)-14160c?style=flat-square" />
   <img alt="Release" src="https://img.shields.io/badge/Gate-1.1%20(V0.914%20mod%2013)-c8ff2e?style=flat-square&labelColor=141612" />
   <img alt="Toolbox" src="https://img.shields.io/badge/Toolbox-1.6%20Portable-232521?style=flat-square" />
-  <img alt="Tests" src="https://img.shields.io/badge/Tests-146%2F146%20PASS-2ea043?style=flat-square" />
+  <img alt="Tests" src="https://img.shields.io/badge/Tests-147%2F147%20PASS-2ea043?style=flat-square" />
   <img alt="RAM Boot" src="https://img.shields.io/badge/RAM%20Boot-1--Session%20Write-2ea043?style=flat-square" />
   <img alt="License" src="https://img.shields.io/badge/License-MIT%20%2B%20Commons%20Clause-555?style=flat-square" />
 </p>
@@ -53,7 +53,7 @@
 
 **Gate on G100D** (`Gate 1.1` / internal `V0.914 mod 13`, paired with **Gate Toolbox 1.6**) is a refined community film-emulation firmware & desktop toolkit for the **Panasonic LUMIX DC-G100D (MC3231, stock firmware V1.5)**, built on [`frxncyyy/nova`](https://github.com/frxncyyy/nova) and [`SodaPromise/nova-on-g100d`](https://github.com/SodaPromise/nova-on-g100d) (**V0.914**).
 
-> **Verification Status:** Base hardware routes (**Temporary RAM** & **Persistent Flash `1.51 → 1.52`, reversible via `1.53`**) are verified on a real DC-G100D V1.5 body (`HK=01FF`, `SND=050300C0`). **Gate 1.1** passes **146 / 146 automated tests** (93 ARM Cortex-A7 Unicorn emulation + 34 Gate Toolbox 1.6 + 19 Installer), frees **11,136 B** of LDR headroom after scratch/sound buffers (`51,192 B` raw image slack), cuts worst-case frame latency from `5.8 M` to **`5.1 M` instructions**, and has **0 missing CJK glyphs** across the entire UI, all 96 global master LUTs, and 29 GATE films.
+> **Verification Status:** Base hardware routes (**Temporary RAM** & **Persistent Flash `1.51 → 1.52`, reversible via `1.53`**) are verified on a real DC-G100D V1.5 body (`HK=01FF`, `SND=050300C0`). **Gate 1.1** passes **147 / 147 automated tests** (94 ARM Cortex-A7 Unicorn emulation + 34 Gate Toolbox 1.6 + 19 Installer), frees **11,008 B** of LDR headroom after scratch/sound buffers (`51,064 B` raw image slack), cuts worst-case frame latency from `5.8 M` to **`5.0 M` instructions**, and has **0 missing CJK glyphs** across the entire UI, all 96 global master LUTs, and 29 GATE films.
 
 ---
 
@@ -67,7 +67,7 @@
 | **Single-Session RAM & `flash-key` Injection** | Mirrors upstream V0.914 (`setup_delay=0.03` pre-`_setup(1)`): all **62 halfwords (`ram`)** and **32 halfwords (`flash-key`)** complete in **1 USB session** instead of 4 / 2 reboots! Partial-write resume stays built in if a session ever times out. |
 | **Lighter Scrim · Clear Center Focus Subject** | Reduced both horizontal (`SIDE_FLAT=300`, fading to `0` by `x=396`, max alpha `118`) and vertical gradients (`y=74..542` completely `alpha=0` on Film Picker; `y=0..376` completely `alpha=0` on Adjust; max alpha `168–174`). Your central focus subject stays 100% sharp and unobstructed! |
 | **Upstream V0.914 Core Parity** | Descending `cre_tsk` (`0x04BA50B4`, ceiling `0x06A4C51C`) with `acre_tsk` fallback; shutdown transition guard (`0x06A41D94 == 6`); expanded shortcuts **`Fn1 / Fn2 / Fn3 (LVF) / Fn4 (AF/AE)`** + **Hold / Short-press trigger mode** (`< 380 ms` opens Gate, `≥ 380 ms` or combo hands off to stock); `1024`-wide `lut_bake.h` row buffer; `grain` re-arm guard when `cfg_load_result > 0`. |
-| **Performance & Memory Headroom** | Moved `can` column scratch into `.bss`, tuned `bitmap.inc` RLE cache (`48` slots / `8 KiB`) and picker render budget: **`11,136 B` free** after scratch/sound buffers (`128 B` in Gate 1.0) and peak frame latency dropped to **`5.1 M` instructions**. |
+| **Performance & Memory Headroom** | Moved `can` column scratch into `.bss`, tuned `bitmap.inc` RLE cache (`48` slots / `8 KiB`) and picker render budget: **`11,008 B` free** after scratch/sound buffers (`128 B` in Gate 1.0) and peak frame latency dropped to **`5.0 M` instructions**. |
 | **Studio Menu Live Preview Window (Honest Technical Note)** | On DC-G100D (`MC3231`), **Video Plane Layer 0** and **OSD Layer 1** are independent hardware planes. Neither upstream repo maps an AVIO PiP scaler or live YUV DMA address, and unverified MMIO writes are unsafe — so the right-side box remains a **100% transparent 3:2 live cutout** (never a fake cropped copy), now labeled **`取景窗口 · 长按 DISP 全屏` / `LIVE · Hold DISP full`**. Holding **`DISP`** instantly gives a full-screen unobstructed preview; **`PROBE.TXT`** now logs read-only **`DM=`** and **`AVIO=`** fields for future research. |
 | **All Gate 1.0 Pillars Preserved** | 96/96 G100D-calibrated global master LUTs (incl. Velvia 50, Provia 100F, LUMIX Lab), 7 tactile 「片门 GATE」 camera-bag themes, 65:24 XPan guide, Global Grain burst-safe master switch, unified `Fn2` Back + Touch Favorite Pill, toggleable built-in film shelves, silent `GATE_LOG.TXT` shot logger → lossless tagged export for mobile 「片门 GATE」, real CC0 shutter sounds & direct SD `.CUB`/`.VLT` auto-read. |
 
@@ -167,7 +167,7 @@ Default trigger: **Long-press `DISP` (~0.4 s)**. Configurable in **`DISP → Dis
 ```powershell
 python -B port/developer/s9_bridge/gate_font.py
 python -B port/developer/s9_bridge/arm.py standard
-python -B port/developer/tests/run.py standard        # 93/93 PASS (peak 5.1 M)
+python -B port/developer/tests/run.py standard        # 94/94 PASS (peak 5.0 M)
 python -B toolbox/tests/test_toolbox.py               # 34/34 PASS
 python -B port/installer/tests/test_installer.py      # 19/19 PASS
 python -B toolbox/make_release.py dist_toolbox --name "Gate Toolbox"
@@ -184,7 +184,7 @@ python -B toolbox/make_release.py dist_toolbox --name "Gate Toolbox"
 
 **Gate on G100D**（`Gate 1.1` / 内部版本 `V0.914 mod 13`，配套 **Gate 工具箱 1.6**）是面向 **松下 LUMIX DC-G100D（内部型号 MC3231，机身固件 V1.5）** 的社区胶片实时 LUT 固件与桌面工具箱，基于 [`frxncyyy/nova`](https://github.com/frxncyyy/nova) 与 [`SodaPromise/nova-on-g100d`](https://github.com/SodaPromise/nova-on-g100d)（**V0.914**）持续演进。
 
-> **验证状态：** **RAM 临时启动** 与 **Flash 固化（`1.51 → 1.52`，可 `1.53` 恢复原厂）** 基础路线已在真实 DC-G100D V1.5 机身上验证跑通（`HK=01FF`、`SND=050300C0`）。**Gate 1.1** 全量通过 **146 / 146 项自动化测试**（93 项 ARM Unicorn 仿真 + 34 项工具箱 1.6 + 19 项安装器），LDR 缓冲后余量提升至 **11,136 B**，峰值单步指令从 `5.8 M` 降至 **`5.1 M`**，全部 UI + 96 款全球好评 LUT + 29 款片门胶片中文字形 **0 缺失**。
+> **验证状态：** **RAM 临时启动** 与 **Flash 固化（`1.51 → 1.52`，可 `1.53` 恢复原厂）** 基础路线已在真实 DC-G100D V1.5 机身上验证跑通（`HK=01FF`、`SND=050300C0`）。**Gate 1.1** 全量通过 **147 / 147 项自动化测试**（94 项 ARM Unicorn 仿真 + 34 项工具箱 1.6 + 19 项安装器），LDR 缓冲后余量提升至 **11,008 B**，峰值单步指令从 `5.8 M` 降至 **`5.0 M`**，全部 UI + 96 款全球好评 LUT + 29 款片门胶片中文字形 **0 缺失**。
 
 ---
 
@@ -196,7 +196,7 @@ python -B toolbox/make_release.py dist_toolbox --name "Gate Toolbox"
 | **单轮一次写入 RAM 注入（跟进 V0.914）** | 新增 `_setup(1)` 前 `setup_delay=0.03` 延迟：**`ram`（62 半字）与 `flash-key`（32 半字）均可一次 USB 会话直接写完**，告别 4 轮 / 2 轮反复开关机！若偶发超时仍自动保留断点支持续写。 |
 | **选片渐变轻透化 · 屏幕中心对焦主体零遮挡** | 同步收窄并减淡上下及左右渐变遮罩（左侧 `SIDE_FLAT=300`、`x=396` 处归零，最大 alpha `118`；选片页 `y=74..542` 中心区与调校页 `y=0..376` 全程 `alpha=0`；底部暗场降至 `168–174`）。选 LUT 时屏幕中心主体清晰通透、毫不遮挡！ |
 | **上游 V0.914 架构全面跟进** | 倒序安全 `cre_tsk`（`0x04BA50B4`，上限 `0x06A4C51C`）失败回退 `acre_tsk`；关机过渡保护（`0x06A41D94 == 6`）；快捷键扩展至 **`Fn1 / Fn2 / Fn3 (LVF) / Fn4 (AF/AE)`** + **长按 / 短按触发模式**（短按仅实时取景 `<380ms` 生效，长按 `≥380ms` 或组合键交回原厂）；`lut_bake.h` 1024 宽行缓冲；颗粒仅在成功读取配置后自动重武装。 |
-| **体积与性能大幅优化** | 调整 `.bss.cols` 与备份位图 RLE 缓存（`48` 槽 / `8 KiB`），释放 **`11,136 B` LDR 余量**（1.0 仅 `128 B`），峰值指令耗时降至 **`5.1 M`**（远低于 `6.0 M` 响应红线）。 |
+| **体积与性能大幅优化** | 调整 `.bss.cols` 与备份位图 RLE 缓存（`48` 槽 / `8 KiB`），释放 **`11,008 B` LDR 余量**（1.0 仅 `128 B`），峰值指令耗时降至 **`5.0 M`**（远低于 `6.0 M` 响应红线）。 |
 | **二级菜单右侧取景窗说明（如实披露）** | DC-G100D（`MC3231`）的**视频层（Layer 0）**与**OSD 图形层（Layer 1）**是两套独立硬件平面；目前任何上游仓库都未映射 AVIO 缩放器或实时 YUV DMA 地址，严禁写入未验证的 MMIO 寄存器。因此右侧保留 **100% 透明的 3:2 实时取景窗口**（不做伪造裁切），并更新标题为 **`取景窗口 · 长按 DISP 全屏`**；**长按 `DISP`** 即可瞬间全屏无遮挡预览。`PROBE.TXT` 新增只读 **`DM=`** 与 **`AVIO=`** 字段便于后续研究。 |
 | **完整保留 Gate 1.0 特色优势** | 12 系列 96/96 满载防断层全球好评 LUT（含富士 Velvia 50 / Provia 100F / LUMIX 精选）、片门六大相机包像素材质主题、哈苏 65:24 XPan 构图框、全局颗粒连拍救星、Fn2 统一返回 + 触屏片匣收藏、内置胶卷按组开关、`GATE_LOG.TXT` 静默记录 + 工具箱无损导出供手机「片门 GATE」自动识别、真机 CC0 快门声与根目录 `.CUB`/`.VLT` 直读。 |
 

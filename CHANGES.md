@@ -10,20 +10,22 @@ New files: `src/key_scan.inc` (keys), `s9_bridge/sim/quick_g100d.inc` (quick bar
 
 ## V0.914 mod 13 / Gate 1.1 + Gate Toolbox 1.6 (2026-12-30, `standard` only)
 
-Upstream `SodaPromise/nova-on-g100d` V0.914 (`cb248b6f`) parity + EVF 3-mode alignment fix + single-session RAM boot + unobstructed center LUT scrim — verified across **146 / 146 automated tests** (93 ARM Unicorn Cortex-A7 emulation + 34 Gate Toolbox 1.6 + 19 Installer).
+Upstream `SodaPromise/nova-on-g100d` V0.914 (`cb248b6f`) parity + EVF 3-mode alignment fix + single-session RAM boot + unobstructed center LUT scrim — verified across **147 / 147 automated tests** (94 ARM Unicorn Cortex-A7 emulation + 34 Gate Toolbox 1.6 + 19 Installer).
 
 - **3-Mode Authoritative EVF/LCD Alignment + Live Hot-Switch (`gate_port.py`, `gate_main.c`, `gate_text.inc`, `gate_bag.inc`, `gate_box.inc`, `gate_g100d.inc`, `gate_menu.inc`, `hud_g100d.h`):**
   - Replaced pixel heuristics with hardware display register `0x084753F4`: `0` = LCD `960×640`, `1` = EVF `1024×768`, `12` = EVF half-height `1024×384` (hardware 2× vertical stretch).
   - Polls live while either 1st-level Film Picker or 2nd-level Studio Menu is open, renders exact 2:1 vertical scaling (`g_half_y`) in mode `12`, extends all 7 themes edge-to-edge, and restores all `768` rows cleanly on close.
 - **Single-Session RAM & `flash-key` Injection (`port/installer/service.py`, `g100d_installer.py`, `toolbox/`):**
   - Added `setup_delay = 0.03` pre-`_setup(1)` and raised per-session caps (`62` RAM / `32` flash-key) so injection completes in **1 USB session** while keeping automatic resume if interrupted.
-- **Lighter, Tighter LUT Scrim (`gate_text.inc`, `gate_g100d.inc`):**
-  - Narrowed horizontal gradient (`SIDE_FLAT=300`, fading to `0` at `x=396`, max alpha `118`), lightened vertical gradient (max alpha `168–174`), and guaranteed `alpha=0` over the entire center focus zone (`x=396..610, y=74..542` on Film Picker; `y=0..376` on Adjust).
+- **Lighter, Feather-Smooth LUT Scrim & Minimalist LUT List (version unchanged, `gate_text.inc`, `gate_g100d.inc`, `gate_box.inc`):**
+  - Removed the green vertical scrollbar (`Z_BAR`) on series with `> 7` LUTs.
+  - Removed horizontal `BORDER` row hairlines above/below both selected and unselected rows and removed the 2-row black drop shadow beneath mini film-boxes, leaving only the left-edge selection mark.
+  - Fixed the `SIDE_FLAT` / `!halo` slope seam bug across both dark and daylight themes and replaced the scrim with a lighter, wider 7-knot horizontal / 9-knot vertical feather-smooth gradient keeping the center focus zone completely clear (`alpha=0` at `x >= 388, y = 74..542` on Film Picker; `y = 0..376` on Adjust). Raised dark-theme text halo slightly (`150 → 165`) for razor-sharp legibility over bright skies.
 - **Studio Menu Right Preview Window (Item 4):**
   - Relabeled right pill to `取景窗口 · 长按 DISP 全屏` / `LIVE · Hold DISP full` (MC3231 Video Layer 0 and OSD Layer 1 are separate hardware planes with no mapped AVIO scaler/DMA address; unverified MMIO writes avoided). Added read-only `DM=` and `AVIO=` telemetry to `probe_g100d.c`.
 - **Upstream V0.914 Parity (`task_port.py`, `key_scan.inc`, `feat_g100d.c`, `gate_rows.inc`, `lut_bake.h`, `sd_probe.py`, `arm.py`, `bitmap.inc`):**
   - Descending `cre_tsk` (`0x04BA50B4`, ceiling `0x06A4C51C`) with `acre_tsk` fallback; shutdown guard (`0x06A41D94 == 6`); `Fn1 / Fn2 / Fn3 (LVF) / Fn4 (AF/AE)` entry keys + Hold / Short-press trigger (`< 380 ms` open, `≥ 380 ms` or combo hands off to stock); `1024`-wide `scale_row`; grain re-arm guard on `cfg_load_result > 0`.
-  - Moved `*can_g100d_generated.o(.bss.cols)` into `.bss` and tuned RLE cache (`48` slots / `8 KiB`) + `ENOUGH=22000`: image `362,696 B`, **`11,136 B` free after scratch/sound**, `.bss` `16,128 B` free, `FARPOOL` `5,504 B` free, peak stretch **`5.1 M` instructions** (< 6.0 M).
+  - Moved `*can_g100d_generated.o(.bss.cols)` into `.bss` and tuned RLE cache (`48` slots / `8 KiB`) + `ENOUGH=22000`: image `362,824 B`, **`11,008 B` free after scratch/sound**, `.bss` `16,128 B` free, `FARPOOL` `5,504 B` free, peak stretch **`5.0 M` instructions** (< 6.0 M).
 - **Brand Identity (`tools/gen_brand_assets.py`, `toolbox/make_icon.py`):**
   - Added reproducible font-independent `<path>` SVGs (`docs/images/logo-dark.svg`, `docs/images/logo-light.svg`) and refreshed Dark EVF `片门 GATE` toolbox icon.
 - **Repository Cleanup:**

@@ -19,7 +19,6 @@ void p_osd_clean(const u32 *p, int w, int h);        /* plat: write w x h pixels
 int g_cam_text(const char *s, int px, u8 *plane, int w, int h, int x, int y);   /* bitmap.inc: the camera's own font */
 
 static u32 *osd;
-enum { SIDE_FLAT = 300 };                            /* the shade of the columns is the same up to here, and none from side_end on */
 static u8 shade[GH], side[GW]; static int side_end;
 static u8 *cov; static int cov_w, cov_h;
 static short *acc; static int acc_w;
@@ -57,16 +56,16 @@ static void ramp(u8 *to, const short *at, const u8 *a, int n)      /* n points; 
 {
     for (int i = 0; i < n - 1; i++) for (int k = at[i]; k < at[i + 1]; k++) to[k] = (u8)(a[i] + (a[i + 1] - a[i]) * (k - at[i]) / (at[i + 1] - at[i]));
 }
-static void shade_init(int list)                     /* lighter, tighter scrim: screen center stays completely clear (alpha=0) */
+static void shade_init(int list)                     /* light, feather-smooth scrim: screen center stays completely clear (alpha=0) */
 {
-    static const short Y[]  = { 0, 376, 412, 468, 558, 600, 640 };          static const u8 A[]    = { 0, 0, 44, 108, 138, 158, 174 };
-    static const u8 A_L[]   = { 0, 0, 68, 148, 194, 214, 224 };
-    static const short LY[] = { 0, 38, 56, 74, 542, 566, 594, 640 };        static const u8 LA[]   = { 132, 104, 34, 0, 0, 68, 136, 168 };
-    static const u8 LA_L[]  = { 210, 186, 62, 0, 0, 88, 196, 218 };         /* crisp silk/linen/cream glass for pastel daylight themes */
-    static const short LX[] = { 0, SIDE_FLAT, 336, 368, 396 };              static const u8 LB[]   = { 118, 108, 68, 18, 0 };
-    static const u8 LB_L[]  = { 188, 176, 102, 24, 0 };
-    ramp(shade, list ? LY : Y, list ? (g_light ? LA_L : LA) : (g_light ? A_L : A), list ? 8 : 7);
-    ramp(side, LX, g_light ? LB_L : LB, 5); side_end = list ? LX[4] : 0;
+    static const short Y[]  = { 0, 376, 420, 476, 544, 596, 640 };          static const u8 A[]    = { 0, 0, 26, 72, 104, 122, 134 };
+    static const u8 A_L[]   = { 0, 0, 44, 114, 162, 184, 198 };
+    static const short LY[] = { 0, 22, 42, 60, 74, 542, 564, 592, 640 };    static const u8 LA[]   = { 94, 82, 56, 22, 0, 0, 32, 86, 122 };
+    static const u8 LA_L[]  = { 172, 152, 104, 40, 0, 0, 52, 146, 190 };    /* crisp silk/linen/cream glass for pastel daylight themes */
+    static const short LX[] = { 0, 80, 160, 232, 296, 348, 388 };           static const u8 LB[]   = { 86, 80, 68, 50, 28, 10, 0 };
+    static const u8 LB_L[]  = { 156, 146, 124, 90, 50, 18, 0 };
+    ramp(shade, list ? LY : Y, list ? (g_light ? LA_L : LA) : (g_light ? A_L : A), list ? 9 : 7);
+    ramp(side, LX, g_light ? LB_L : LB, 7); side_end = list ? LX[6] : 0;
 }
 static FAST void bar(int x, int y, int w, int h, u32 c, u32 a)
 {
@@ -79,20 +78,36 @@ static FAST void bar(int x, int y, int w, int h, u32 c, u32 a)
         for (int py = py0; py <= py1; py++) {
             int j = py << 1; if (j < y) j = y; if (j >= GH) j = GH - 1;
             u32 *p = osd + py * GSTRIDE + x, s = shade[j], v = 0, was = 256; int i = 0;
-            if (x < SIDE_FLAT && side_end) for (v = a ? over_g(c, a, at_x(0, s), g) : bg_osd_g(at_x(0, s), g); i < w && x + i < SIDE_FLAT; i++) p[i] = v;
-            if (!a) for (; i < w && x + i < side_end; i++) p[i] = bg_osd_g(at_x(x + i, s), g);
-            else for (; i < w && x + i < side_end; i++) { u32 k = side[x + i]; if (k != was) { v = over_g(c, a, at_x(x + i, s), g); was = k; } p[i] = v; }
-            for (v = a ? over_g(c, a, s, g) : bg_osd_g(s, g); i < w; i++) p[i] = v;
+            if (side_end && x < side_end) {
+                int se = w < side_end - x ? w : side_end - x;
+                if (!a) {
+                    if (!g && !s) for (; i < se; i++) p[i] = side[x + i];
+                    else for (; i < se; i++) p[i] = bg_osd_g(at_x(x + i, s), g);
+                } else {
+                    for (; i < se; i++) { u32 k = side[x + i]; if (k != was) { v = over_g(c, a, at_x(x + i, s), g); was = k; } p[i] = v; }
+                }
+            }
+            v = a ? over_g(c, a, s, g) : bg_osd_g(s, g);
+            while (i + 8 <= w) { p[i] = p[i+1] = p[i+2] = p[i+3] = p[i+4] = p[i+5] = p[i+6] = p[i+7] = v; i += 8; }
+            while (i < w) p[i++] = v;
         }
         p_osd_clean(osd + py0 * GSTRIDE + x, w, py1 - py0 + 1);
         return;
     }
     for (int j = y; j < y + h; j++) {
         u32 *p = osd + j * GSTRIDE + x, s = shade[j], v = 0, was = 256; int i = 0;
-        if (x < SIDE_FLAT && side_end) for (v = a ? over_g(c, a, at_x(0, s), g) : bg_osd_g(at_x(0, s), g); i < w && x + i < SIDE_FLAT; i++) p[i] = v;
-        if (!a) for (; i < w && x + i < side_end; i++) p[i] = bg_osd_g(at_x(x + i, s), g);
-        else for (; i < w && x + i < side_end; i++) { u32 k = side[x + i]; if (k != was) { v = over_g(c, a, at_x(x + i, s), g); was = k; } p[i] = v; }
-        for (v = a ? over_g(c, a, s, g) : bg_osd_g(s, g); i < w; i++) p[i] = v;
+        if (side_end && x < side_end) {
+            int se = w < side_end - x ? w : side_end - x;
+            if (!a) {
+                if (!g && !s) for (; i < se; i++) p[i] = side[x + i];
+                else for (; i < se; i++) p[i] = bg_osd_g(at_x(x + i, s), g);
+            } else {
+                for (; i < se; i++) { u32 k = side[x + i]; if (k != was) { v = over_g(c, a, at_x(x + i, s), g); was = k; } p[i] = v; }
+            }
+        }
+        v = a ? over_g(c, a, s, g) : bg_osd_g(s, g);
+        while (i + 8 <= w) { p[i] = p[i+1] = p[i+2] = p[i+3] = p[i+4] = p[i+5] = p[i+6] = p[i+7] = v; i += 8; }
+        while (i < w) p[i++] = v;
     }
     p_osd_clean(osd + y * GSTRIDE + x, w, h);
 }
@@ -207,8 +222,13 @@ static FAST void text_put(int x, int y, u32 al)           /* the plane over the 
                 if (j1 >= h) j1 = h - 1;
                 const u8 *c0 = cov + j0 * w, *c_1 = cov + j1 * w;
                 int sy = y + j0; if (sy >= GH) sy = GH - 1;
-                u32 *d = osd + py * GSTRIDE + x, s = at_x(x, shade[sy]), flat = bg_osd_g(s, g);
-                for (int i = 0; i < w; i++) { u32 cv = ((u32)c0[i] + (u32)c_1[i]) >> 1; d[i] = cv ? over_g(c1, mul255(cv, al), s, g) : flat; }
+                u32 *d = osd + py * GSTRIDE + x, row = shade[sy];
+                if (slope) {
+                    for (int i = 0; i < w; i++) { u32 s = at_x(x + i, row), cv = ((u32)c0[i] + (u32)c_1[i]) >> 1; d[i] = cv ? over_g(c1, mul255(cv, al), s, g) : bg_osd_g(s, g); }
+                } else {
+                    u32 s = at_x(x, row), flat = bg_osd_g(s, g);
+                    for (int i = 0; i < w; i++) { u32 cv = ((u32)c0[i] + (u32)c_1[i]) >> 1; d[i] = cv ? over_g(c1, mul255(cv, al), s, g) : flat; }
+                }
             }
             p_osd_clean(osd + py0 * GSTRIDE + x, w, py1 - py0 + 1); return;
         }
@@ -236,9 +256,14 @@ static FAST void text_put(int x, int y, u32 al)           /* the plane over the 
     }
     if (!halo) {                                     /* on the dark ground of the menu: no shadow needed */
         for (int j = 0; j < h; j++) {
-            const u8 *c = cov + j * w; u32 *d = osd + (y + j) * GSTRIDE + x, s = at_x(x, shade[y + j]), flat = bg_osd_g(s, g);
-            if (!g) for (int i = 0; i < w; i++) d[i] = c[i] ? over_g(c1, mul255(c[i], al), s, 0u) : flat;
-            else    for (int i = 0; i < w; i++) d[i] = c[i] ? over_g(c1, mul255(c[i], al), s, g)  : flat;
+            const u8 *c = cov + j * w; u32 *d = osd + (y + j) * GSTRIDE + x, row = shade[y + j];
+            if (slope) {
+                for (int i = 0; i < w; i++) { u32 s = at_x(x + i, row); d[i] = c[i] ? over_g(c1, mul255(c[i], al), s, g) : bg_osd_g(s, g); }
+            } else {
+                u32 s = at_x(x, row), flat = bg_osd_g(s, g);
+                if (!g) for (int i = 0; i < w; i++) d[i] = c[i] ? over_g(c1, mul255(c[i], al), s, 0u) : flat;
+                else    for (int i = 0; i < w; i++) d[i] = c[i] ? over_g(c1, mul255(c[i], al), s, g)  : flat;
+            }
         }
         p_osd_clean(osd + y * GSTRIDE + x, w, h); return;
     }
