@@ -8,8 +8,8 @@
  */
 
 #ifdef GATE_UI                       /* only for names on the user's own files, everything else has outlines */
-#define RLE_SLOTS 96
-#define RLE_ARENA 16384
+#define RLE_SLOTS 48
+#define RLE_ARENA 8192
 #elif SLOTS >= 32
 #define RLE_SLOTS 448
 #define RLE_ARENA 61440

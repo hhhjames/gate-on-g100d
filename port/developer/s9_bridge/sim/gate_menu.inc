@@ -43,14 +43,27 @@ static void ground(int clear)                        /* full-screen themed studi
     for (int i = 0; i < GH; i++) shade[i] = clear ? 0 : M_SHADE;
     u32 bg = clear ? 0u : bg_osd(M_SHADE);
     if (clear || g_style == BAG_CLASSIC) {
-        for (int y = 0; y < GH; y++) {
-            u32 *p = osd + y * GSTRIDE;
-            if (!clear && y >= VP_Y && y < VP_Y + VP_H) {
-                for (int x = 0; x < VP_X; x++) p[x] = bg;
-                for (int x = VP_X; x < VP_X + VP_W; x++) p[x] = 0u;       /* 100% clear live sensor + real-time LUT cutout! */
-                for (int x = VP_X + VP_W; x < GW; x++) p[x] = bg;
-            } else {
-                for (int x = 0; x < GW; x++) p[x] = bg;
+        if (g_half_y) {
+            for (int py = 0; py < GH / 2; py++) {
+                u32 *p = osd + py * GSTRIDE;
+                if (!clear && py >= VP_Y / 2 && py < (VP_Y + VP_H) / 2) {
+                    for (int x = 0; x < VP_X; x++) p[x] = bg;
+                    for (int x = VP_X; x < VP_X + VP_W; x++) p[x] = 0u;
+                    for (int x = VP_X + VP_W; x < GW; x++) p[x] = bg;
+                } else {
+                    for (int x = 0; x < GW; x++) p[x] = bg;
+                }
+            }
+        } else {
+            for (int y = 0; y < GH; y++) {
+                u32 *p = osd + y * GSTRIDE;
+                if (!clear && y >= VP_Y && y < VP_Y + VP_H) {
+                    for (int x = 0; x < VP_X; x++) p[x] = bg;
+                    for (int x = VP_X; x < VP_X + VP_W; x++) p[x] = 0u;       /* 100% clear live sensor + real-time LUT cutout! */
+                    for (int x = VP_X + VP_W; x < GW; x++) p[x] = bg;
+                } else {
+                    for (int x = 0; x < GW; x++) p[x] = bg;
+                }
             }
         }
         if (!clear) {
@@ -70,21 +83,34 @@ static void ground(int clear)                        /* full-screen themed studi
             bar(VP_X + VP_W + 2 - CL, VP_Y + VP_H, CL, 2, ac, 255); bar(VP_X + VP_W, VP_Y + VP_H + 2 - CL, 2, CL, ac, 255);
             bar(VP_X, 84, 6, 6, ac, 255);
         }
-        p_osd_clean(osd, GW, GH);
+        p_osd_clean(osd, GW, g_half_y ? GH / 2 : GH);
         return;
     }
     /* Tactile 「片门 GATE」 camera-bag themes (Leather / Camera Bag / Dot Matrix / Jewelry Box / Straw Bag / Cake Box) */
     if (g_cur_skin->tile) {
         bag_tile_rect(g_cur_skin->tile, 0, 0, GW, GH, VP_X, VP_Y, VP_X + VP_W, VP_Y + VP_H);
     } else {
-        for (int y = 0; y < GH; y++) {
-            u32 *p = osd + y * GSTRIDE;
-            if (y >= VP_Y && y < VP_Y + VP_H) {
-                for (int x = 0; x < VP_X; x++) p[x] = bg;
-                for (int x = VP_X; x < VP_X + VP_W; x++) p[x] = 0u;
-                for (int x = VP_X + VP_W; x < GW; x++) p[x] = bg;
-            } else {
-                for (int x = 0; x < GW; x++) p[x] = bg;
+        if (g_half_y) {
+            for (int py = 0; py < GH / 2; py++) {
+                u32 *p = osd + py * GSTRIDE;
+                if (py >= VP_Y / 2 && py < (VP_Y + VP_H) / 2) {
+                    for (int x = 0; x < VP_X; x++) p[x] = bg;
+                    for (int x = VP_X; x < VP_X + VP_W; x++) p[x] = 0u;
+                    for (int x = VP_X + VP_W; x < GW; x++) p[x] = bg;
+                } else {
+                    for (int x = 0; x < GW; x++) p[x] = bg;
+                }
+            }
+        } else {
+            for (int y = 0; y < GH; y++) {
+                u32 *p = osd + y * GSTRIDE;
+                if (y >= VP_Y && y < VP_Y + VP_H) {
+                    for (int x = 0; x < VP_X; x++) p[x] = bg;
+                    for (int x = VP_X; x < VP_X + VP_W; x++) p[x] = 0u;
+                    for (int x = VP_X + VP_W; x < GW; x++) p[x] = bg;
+                } else {
+                    for (int x = 0; x < GW; x++) p[x] = bg;
+                }
             }
         }
         bag_dot_backdrop(VP_X, VP_Y, VP_X + VP_W, VP_Y + VP_H);
@@ -127,7 +153,7 @@ static void ground(int clear)                        /* full-screen themed studi
     /* Live indicator dot + signature theme emblem in top-right header */
     bar(VP_X + 2, 84, 6, 6, ac, 255);
     bag_draw_here(782, 28);
-    p_osd_clean(osd, GW, GH);
+    p_osd_clean(osd, GW, g_half_y ? GH / 2 : GH);
 }
 /* one line of text in a box of its own; right: x is its right end. The box stays as wide as the zone. */
 static void put_line(const char *s, int px, int x, int w, int y, int right, u32 al, u32 colour)
@@ -165,9 +191,9 @@ static void draw_studio_right(void)
 {
     int en = !q_zh();
     if (changed(Y_LIVE, 1u | (u32)en << 1 | (u32)cfg.theme << 2)) {
-        const char *lv = T("实时取景 · LIVE", "LIVE VIEW · LUT");
-        int px = text_fit(lv, 17, 14, 200, FACE_TEXT);
-        text_begin(208, 24); text_add(lv, px, FACE_TEXT, 2, 18); ink = SUB; text_put(VP_X + 12, 75, 220); ink = INK;
+        const char *lv = T("取景窗口 · 长按 DISP 全屏", "LIVE · Hold DISP full");
+        int px = text_fit(lv, 16, 13, 212, FACE_TEXT);
+        text_begin(216, 24); text_add(lv, px, FACE_TEXT, 2, 18); ink = SUB; text_put(VP_X + 12, 75, 220); ink = INK;
         put_line(SHOWN_VERSION, 18, VP_X + VP_W, 130, 8, 1, 215, LIME);
     }
     int id = now_id(); char b[96]; about_values(id, b);

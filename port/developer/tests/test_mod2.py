@@ -178,7 +178,7 @@ def test_livend_tripod_autostop_zero_keys(target):
 
 
 def test_evf_guard_does_not_swallow_keys(target):
-    """When EVF is actively swapping and LCD is asleep, NOVA must never freeze EVF or swallow keys."""
+    """Gate 1.1 supports native EVF UI: EVF swaps stay tracked and Gate opens cleanly on EVF mode."""
     cam = Camera(target).boot(1500)
     evf_mgr = MGR + 0x100
     cam.put(MGR + 4, 0x11111111)
@@ -186,18 +186,18 @@ def test_evf_guard_does_not_swallow_keys(target):
     cam.put(evf_mgr + 4, 0x22222222)
     cam.put(evf_mgr + 0x10, FB + 0x200000)
     cam.put(evf_mgr + 0x14, FB + 0x300000)
+    cam.put(0x084753F4, 1)
 
-    # Simulate LCD swap first, then >600ms of EVF-only swaps
     cam.call('disp_swap_should_freeze', 0x11111111, HOST + 0x300)
     cam.run(700)
     assert cam.call('disp_swap_should_freeze', 0x22222222, HOST + 0x300) == 0
     assert cam.num('g_evf_swap_calls') == 1
 
-    # Holding DISP while EVF is active must pass straight to camera, not open invisible LCD menu
+    # Holding DISP in EVF opens Gate natively aligned to EVF instead of refusing
     pkt = cam.packet(DISP, PRESS)
-    assert pkt[1] == DISP, f'Key swallowed while EVF active: {pkt[:4]}'
+    assert pkt[1] == 0
     cam.run(700)
-    assert not cam.call('menu_is_open')
+    assert cam.call('menu_is_open') == 1 and cam.num('g_evf_mode') == 1
     cam.packet(DISP, RELEASE)
 
 
@@ -217,7 +217,7 @@ def test_readonly_probe_generates_report_and_respects_recording(target):
     cam = Camera(target, {**DISK, 'A:\\PROBE.REQ': b''}).boot(2500)
     assert 'A:\\PROBE.TXT' in cam.files
     txt1 = cam.files['A:\\PROBE.TXT'].decode('utf8')
-    assert '# NOVA Probe p=1 V0.913 mod ' in txt1 and 'VCRC=' in txt1 and 'END' in txt1, txt1
+    assert '# NOVA Probe p=1 V0.914 mod ' in txt1 and 'VCRC=' in txt1 and 'DM=' in txt1 and 'AVIO=' in txt1 and 'END' in txt1, txt1
 
     # Simulate still capture (unit == 1) and wait >2.5s for Phase 2 refresh
     sec1 = HOST + 0x7000
@@ -226,4 +226,4 @@ def test_readonly_probe_generates_report_and_respects_recording(target):
     cam.call('lut_apply_pre', sec1 + 0x14E4)
     cam.run(3200)
     txt2 = cam.files['A:\\PROBE.TXT'].decode('utf8')
-    assert '# NOVA Probe p=2 V0.913 mod ' in txt2 and 'LUT_U=0,1,0,0' in txt2, txt2
+    assert '# NOVA Probe p=2 V0.914 mod ' in txt2 and 'LUT_U=0,1,0,0' in txt2, txt2

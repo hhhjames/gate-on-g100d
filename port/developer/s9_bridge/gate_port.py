@@ -15,111 +15,84 @@ def gate_port(s):
     g_noclip();
 ''', '''    gate_line(buf, HUD_CHIP_W, HUD_CHIP_H, ctxt, 1);
 ''')
-    edit('int ox = (HUD_W - HUD_CHIP_W) / 2;', 'int ox = ((g_evf_mode ? 1024 : HUD_W) - HUD_CHIP_W) / 2;')
-    edit('(HUD_CHIP_Y + j)', '((g_evf_mode ? 88 : 72) + j)')
-    edit('''                    if (c >> 24) dst[i] = s43_to_osd(c);
+    edit('int ox = (HUD_W - HUD_CHIP_W) / 2;', 'u32 _cdm = g100d_eff_disp_mode(); int ox = ((_cdm ? 1024 : HUD_W) - HUD_CHIP_W) / 2;')
+    edit('''            for (int j = 0; j < HUD_CHIP_H; j++) {
+                u32 *dst = fb + (HUD_CHIP_Y + j) * (int)G100D_OSD_STRIDE + ox;
+                const u32 *src = sprite + j * HUD_CHIP_W;
+                dcache_clean_inv((void *)dst, (u32)HUD_CHIP_W * 4u);
+                for (int i = 0; i < HUD_CHIP_W; i++) {
+                    u32 c = src[i];
+                    if (c >> 24) dst[i] = s43_to_osd(c);
                 }
-                dcache_clean((void *)dst, (u32)HUD_CHIP_W * 4u);''', '''                    if ((c & 0xffu) && (!(dst[i] & 0xffu) || (c & 0xffu) > 128u)) dst[i] = c;
+                dcache_clean((void *)dst, (u32)HUD_CHIP_W * 4u);
+            }''', '''            int ch = (_cdm == 12u) ? (HUD_CHIP_H / 2) : HUD_CHIP_H;
+            int cy0 = (_cdm == 12u) ? 44 : (_cdm == 1u ? 88 : 72);
+            for (int j = 0; j < ch; j++) {
+                u32 *dst = fb + (cy0 + j) * (int)G100D_OSD_STRIDE + ox;
+                const u32 *src = sprite + ((_cdm == 12u) ? (2 * j) : j) * HUD_CHIP_W;
+                dcache_clean_inv((void *)dst, (u32)HUD_CHIP_W * 4u);
+                for (int i = 0; i < HUD_CHIP_W; i++) {
+                    u32 c = src[i];
+                    if ((c & 0xffu) && (!(dst[i] & 0xffu) || (c & 0xffu) > 128u)) dst[i] = c;
                 }
-                dcache_clean((void *)dst, (u32)HUD_CHIP_W * 4u);''')
+                dcache_clean((void *)dst, (u32)HUD_CHIP_W * 4u);
+            }''')
 
     edit('static u8  g_lease_pool[96256] FAR', 'static u8  g_lease_pool[96384] FAR')      # four labels with their own colours
 
-    # Shared 1024x768 OSD framebuffer support (G100D LCD uses top-left 960x640, EVF uses full 1024x768)
+    # Shared 1024x768 OSD framebuffer support with authoritative G100D hardware display-mode register:
+    # 0x084753F4: 0 = LCD (960x640), 1 = EVF (1024x768), 12 = EVF half-height (1024x384).
     edit('''static void osd_copy_rows_clean(u32 dst_fb, u32 src_fb, u32 y0, u32 y1)
 {
     if (!dst_fb || !src_fb || dst_fb == src_fb || y1 <= y0) return;
     if (y1 > G100D_SCR_H) y1 = G100D_SCR_H;''', '''u32 g_fb_w = G100D_SCR_W, g_fb_h = G100D_SCR_H;
-volatile u32 g_evf_mode, g_evf_outer_hits;
+volatile u32 g_evf_mode, g_last_disp_mode, g_evf_max_h;
 extern int gate_evf_ui;
+static inline u32 g100d_disp_mode(void)
+{
+    return *(volatile u32 *)0x084753F4u;
+}
+u32 g100d_eff_disp_mode(void)
+{
+    if (gate_evf_ui == 1) return 0u;
+    if (gate_evf_ui == 2) return 1u;
+    u32 dm = g100d_disp_mode();
+    return (dm == 1u || dm == 12u) ? dm : 0u;
+}
 static void sync_fb_dims(void)
 {
     u32 mgr = *(volatile u32 *)(G100D_UI_LCD_MGR_RAM + 0x2Cu);
-    if (mgr < 0x04000000u || mgr >= 0x10000000u || (mgr & 3u)) return;
-    u32 w = *(volatile u16 *)(mgr + 8u);
-    u32 h = *(volatile u16 *)(mgr + 10u);
-    u32 st = *(volatile u16 *)(mgr + 12u);
-    if (w >= 1024u && h >= 768u && st >= 4096u) { g_fb_w = 1024u; g_fb_h = 768u; }
-    else { g_fb_w = G100D_SCR_W; g_fb_h = G100D_SCR_H; }
-}
-/* Detect EVF (1024x768) vs LCD (960x640) strictly from the verified shared OSD surface:
- * - Never allow stale EVF leftovers in y=644..764 (after switching EVF -> LCD) to hijack LCD and push the bottom dock off-screen!
- * - LCD draws its stock bottom exposure bar inside y=596..636 (where EVF is transparent live view); seeing stock HUD there snaps
- *   g_evf_mode back to 0 immediately. Outer EVF detection also requires horizontal transitions (rejects flat bezels/guide dimming). */
-static void detect_evf_from_fb(u32 fb)
-{
-    sync_fb_dims();
-    if (!fb || g_fb_w < 1024u || g_fb_h < 768u) { g_evf_mode = 0u; g_evf_outer_hits = 0u; return; }
-    if (gate_evf_ui == 1) { g_evf_mode = 0u; g_evf_outer_hits = 0u; return; }
-    if (gate_evf_ui == 2) { g_evf_mode = 1u; return; }
-    u32 dim  = cfg.guides ? s43_to_osd((u32)cfg.guide_dim * 51u << 24) : 0u;
-    u32 line = cfg.guides ? s43_to_osd(feat_guide_colour()) : 0u;
-    u32 safe = cfg.safe   ? s43_to_osd(RGBA(255, 255, 255, 140)) : 0u;
-    u32 lcd_bot = 0u, lcd_var = 0u;
-    for (u32 y = 596u; y < 636u; y += 4u) {
-        const volatile u32 *row = (const volatile u32 *)fb + y * G100D_OSD_STRIDE;
-        dcache_clean_inv((void *)row, 960u * 4u);
-        u32 prev = 0u;
-        for (u32 x = 24u; x < 936u; x += 8u) {
-            u32 v = row[x];
-            int hit = (v & 0xFFu) > 24u && v != dim && v != line && v != safe;
-            if (hit) lcd_bot++;
-            if ((hit ? v : 0u) != prev) { lcd_var++; prev = hit ? v : 0u; }
-        }
+    if (mgr >= 0x04000000u && mgr < 0x10000000u && !(mgr & 3u)) {
+        u32 w = *(volatile u16 *)(mgr + 8u);
+        u32 h = *(volatile u16 *)(mgr + 10u);
+        u32 st = *(volatile u16 *)(mgr + 12u);
+        if (w >= 1024u && h >= 768u && st >= 4096u) { g_fb_w = 1024u; g_fb_h = 768u; }
+        else { g_fb_w = G100D_SCR_W; g_fb_h = G100D_SCR_H; }
     }
-    if (lcd_bot >= 20u && lcd_var >= 6u) { g_evf_mode = 0u; g_evf_outer_hits = 0u; return; }
-    u32 outer = 0u, outer_var = 0u, inner = 0u;
-    for (u32 y = 644u; y < 764u; y += 4u) {
-        const volatile u32 *row = (const volatile u32 *)fb + y * G100D_OSD_STRIDE;
-        dcache_clean_inv((void *)row, 1024u * 4u);
-        u32 prev = 0u;
-        for (u32 x = 8u; x < 1016u; x += 8u) {
-            u32 v = row[x];
-            int hit = (v & 0xFFu) > 24u && v != dim && v != line && v != safe;
-            if (hit) outer++;
-            if ((hit ? v : 0u) != prev) { outer_var++; prev = hit ? v : 0u; }
-        }
-    }
-    for (u32 y = 8u; y < 636u; y += 8u) {
-        const volatile u32 *row = (const volatile u32 *)fb + y * G100D_OSD_STRIDE;
-        dcache_clean_inv((void *)(row + 960u), 64u * 4u);
-        u32 prev = 0u;
-        for (u32 x = 964u; x < 1020u; x += 4u) {
-            u32 v = row[x];
-            int hit = (v & 0xFFu) > 24u && v != dim && v != line && v != safe;
-            if (hit) outer++;
-            if ((hit ? v : 0u) != prev) { outer_var++; prev = hit ? v : 0u; }
-        }
-    }
-    g_evf_outer_hits = outer;
-    if (outer >= 12u && outer_var >= 6u) { g_evf_mode = 1u; return; }
-    for (u32 y = 16u; y < 628u; y += 16u) {
-        const volatile u32 *row = (const volatile u32 *)fb + y * G100D_OSD_STRIDE;
-        dcache_clean_inv((void *)row, 960u * 4u);
-        for (u32 x = 16u; x < 944u; x += 16u) {
-            u32 v = row[x];
-            if ((v & 0xFFu) > 24u && v != dim && v != line && v != safe) {
-                if (++inner >= 12u) { g_evf_mode = 0u; return; }
-            }
-        }
-    }
+    u32 dm = g100d_eff_disp_mode();
+    g_evf_mode = (dm != 0u) ? 1u : 0u;
+    if (dm == 1u && g_evf_max_h < 768u) g_evf_max_h = 768u;
+    else if (g_evf_max_h < G100D_SCR_H) g_evf_max_h = G100D_SCR_H;
 }
 void g100d_evf_sync_now(void)
 {
-    u32 f0 = 0u;
-    if (get_lcd_fbs(&f0, 0, 0) && f0) detect_evf_from_fb(f0);
+    sync_fb_dims();
 }
 static void osd_copy_rows_clean(u32 dst_fb, u32 src_fb, u32 y0, u32 y1)
 {
     if (!dst_fb || !src_fb || dst_fb == src_fb || y1 <= y0) return;
-    if (y1 > g_fb_h) y1 = g_fb_h;''')
-    edit('osd_copy_rows_clean(front, back, 0u, G100D_SCR_H);', 'osd_copy_rows_clean(front, back, 0u, g_fb_h);')
+    if (y1 > 768u) y1 = 768u;''')
+    edit('osd_copy_rows_clean(front, back, 0u, G100D_SCR_H);',
+         'u32 rh = g_evf_max_h > G100D_SCR_H ? g_evf_max_h : G100D_SCR_H;\n        if (g_fb_h >= 768u) rh = 768u;\n        g_evf_max_h = 0u;\n        osd_copy_rows_clean(front, back, 0u, rh);')
     edit('hud_g100d_draw((u32 *)back, G100D_OSD_STRIDE, 1, 0);',
-         'hud_g100d_draw_wh((u32 *)back, G100D_OSD_STRIDE, g_evf_mode ? 1024 : HUD_W, g_evf_mode ? 768 : HUD_H, 1, 0);')
+         '{\n            u32 _hdm = g100d_eff_disp_mode();\n            hud_g100d_draw_wh((u32 *)back, G100D_OSD_STRIDE, _hdm ? 1024 : HUD_W, _hdm ? 768 : HUD_H, 1, 0, _hdm == 12u);\n        }')
     edit('''            gd_disp_own();
             g_state.menu_open = 1u;''', '''            gd_disp_own();
-            { u32 f0 = 0u; if (get_lcd_fbs(&f0, 0, 0) && f0) detect_evf_from_fb(f0); }
+            sync_fb_dims();
+            g_last_disp_mode = g100d_eff_disp_mode();
             g_state.menu_open = 1u;''')
+    edit('            if (menu_is_open() && g_need_vis_sync) {',
+         '            if (menu_is_open()) { u32 _dm = g100d_eff_disp_mode(); if (_dm != g_last_disp_mode) { g_last_disp_mode = _dm; sync_fb_dims(); g_hash_valid = 0; g_ui_dirty = 1u; } }\n            if (menu_is_open() && g_need_vis_sync) {')
 
     # Gate draws directly onto the LCD (960x640) or EVF (1024x768) OSD layer: no bands, no scaling
     a = s.index('    if (front != g_hash_front) g_hash_valid = 0;\n#ifdef GATE_UI')
@@ -308,7 +281,7 @@ static void osd_probe_dump(void)
                 update_boot_chip_sprite();
             }''', '''                /* Update double-buffered boot/status chip sprite */
                 shot_log_poll();
-                if ((hud_div & 7u) == 0u) { u32 f0 = 0u; if (get_lcd_fbs(&f0, 0, 0) && f0) detect_evf_from_fb(f0); }
+                if ((hud_div & 7u) == 0u) sync_fb_dims();
                 update_boot_chip_sprite();
                 osd_probe_dump();
             }''')

@@ -57,10 +57,11 @@ static inline void hud_span(u32 *p, int n, u32 color, int osd, int dashed)
     HUD_END(p,n);
 }
 
-/* Compose all active live-view HUD elements onto w x h buffer (960x640 LCD or 1024x768 EVF).
+/* Compose all active live-view HUD elements onto w x h buffer (960x640 LCD, 1024x768 EVF, or 1024x384 half-height EVF).
+ * When half_y=1, coordinates are computed at full 1024x768 and written to row (y >> 1) for hardware 2x scan-doubling.
  * chip_scratch must hold at least HUD_CHIP_W * HUD_CHIP_H u32s (33,280 bytes; reuse band buffer!).
  */
-static void hud_g100d_draw_wh(u32 *fb, int stride_words, int hud_w, int hud_h, int to_osd, u32 *chip_scratch)
+static void hud_g100d_draw_wh(u32 *fb, int stride_words, int hud_w, int hud_h, int to_osd, u32 *chip_scratch, int half_y)
 {
     /* 1. Frame guide + Outside dim */
     int a = 0, b = 0;
@@ -69,19 +70,23 @@ static void hud_g100d_draw_wh(u32 *fb, int stride_words, int hud_w, int hud_h, i
         static const u8 DIM_A[6] = { 0, 51, 102, 153, 204, 255 };
         u8 da = (cfg.guide_dim > 0 && cfg.guide_dim <= 5) ? DIM_A[cfg.guide_dim] : 0u;
         u32 dim = (u32)da << 24, gc = feat_guide_colour();
-        for (int y=0; y<hud_h; ++y) {
-            u32 *row = fb + y * stride_words;
+        int step = half_y ? 2 : 1;
+        for (int y = 0; y < hud_h; y += step) {
+            int py = half_y ? (y >> 1) : y;
+            u32 *row = fb + py * stride_words;
             if (kind == 1) {
-                if (y < a || y >= b+2) {
+                if (y < a || y >= b + 2) {
                     if (da) hud_span(row, hud_w, dim, to_osd, 0);
-                } else if (y < a+2 || y >= b) hud_span(row, hud_w, gc, to_osd, 0);
+                } else if (y < a + 2 || y >= b || (half_y && (y + 1 < a + 2 || y + 1 >= b))) {
+                    hud_span(row, hud_w, gc, to_osd, 0);
+                }
             } else {
                 if (da) {
                     hud_span(row, a, dim, to_osd, 0);
-                    hud_span(row+b+2, hud_w-b-2, dim, to_osd, 0);
+                    hud_span(row + b + 2, hud_w - b - 2, dim, to_osd, 0);
                 }
-                hud_span(row+a, 2, gc, to_osd, 0);
-                hud_span(row+b, 2, gc, to_osd, 0);
+                hud_span(row + a, 2, gc, to_osd, 0);
+                hud_span(row + b, 2, gc, to_osd, 0);
             }
         }
     }
@@ -91,17 +96,18 @@ static void hud_g100d_draw_wh(u32 *fb, int stride_words, int hud_w, int hud_h, i
         int mx = (cfg.safe == 1) ? (hud_w / 20) : (hud_w / 10); /* 48/51 or 96/102 */
         int my = (cfg.safe == 1) ? (hud_h / 20) : (hud_h / 10); /* 32/38 or 64/76 */
         int x0 = mx, x1 = hud_w - 1 - mx;
-        int y0 = my, y1 = hud_h - 1 - my;
+        int y0 = half_y ? (my >> 1) : my;
+        int y1 = half_y ? ((hud_h - 1 - my) >> 1) : (hud_h - 1 - my);
         u32 sc = RGBA(255, 255, 255, 140);
         u32 *rt = fb + y0 * stride_words;
         u32 *rb = fb + y1 * stride_words;
-        hud_span(rt+x0, x1-x0+1, sc, to_osd, 1);
-        hud_span(rb+x0, x1-x0+1, sc, to_osd, 1);
+        hud_span(rt + x0, x1 - x0 + 1, sc, to_osd, 1);
+        hud_span(rb + x0, x1 - x0 + 1, sc, to_osd, 1);
         for (int y = y0; y <= y1; y++) {
-            if ((y & 7) < 5) {
+            if (((half_y ? (y << 1) : y) & 7) < 5) {
                 u32 *row = fb + y * stride_words;
-                hud_span(row+x0, 1, sc, to_osd, 0);
-                hud_span(row+x1, 1, sc, to_osd, 0);
+                hud_span(row + x0, 1, sc, to_osd, 0);
+                hud_span(row + x1, 1, sc, to_osd, 0);
             }
         }
     }
@@ -115,10 +121,11 @@ static void hud_g100d_draw_wh(u32 *fb, int stride_words, int hud_w, int hud_h, i
         feat_draw_chip(HUD_CHIP_W, HUD_CHIP_H, txt, ck);
         g_noclip();
         int ox = (hud_w - HUD_CHIP_W) / 2;
-        int oy = HUD_CHIP_Y;
-        for (int j = 0; j < HUD_CHIP_H; j++) {
+        int oy = half_y ? (HUD_CHIP_Y >> 1) : HUD_CHIP_Y;
+        int ch = half_y ? (HUD_CHIP_H / 2) : HUD_CHIP_H;
+        for (int j = 0; j < ch; j++) {
             u32 *dst_row = fb + (oy + j) * stride_words + ox;
-            const u32 *src_row = chip_scratch + j * HUD_CHIP_W;
+            const u32 *src_row = chip_scratch + (half_y ? (2 * j) : j) * HUD_CHIP_W;
             for (int i = 0; i < HUD_CHIP_W; i++) {
                 u32 c = src_row[i];
                 if (c >> 24) hud_put_px(&dst_row[i], c, to_osd, 0);
@@ -128,5 +135,5 @@ static void hud_g100d_draw_wh(u32 *fb, int stride_words, int hud_w, int hud_h, i
 }
 static inline void hud_g100d_draw(u32 *fb, int stride_words, int to_osd, u32 *chip_scratch)
 {
-    hud_g100d_draw_wh(fb, stride_words, HUD_W, HUD_H, to_osd, chip_scratch);
+    hud_g100d_draw_wh(fb, stride_words, HUD_W, HUD_H, to_osd, chip_scratch, 0);
 }

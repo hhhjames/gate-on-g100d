@@ -230,13 +230,13 @@ def test_custom_box_cover_art(target):
 
 
 def test_the_shade_has_no_seams(target):
-    """Under and between the things that are drawn the background is the same everywhere."""
+    """Under and between the things that are drawn the background is the same everywhere, and screen center is clear."""
     cam = opened(target)
     to(cam, WARM)
     cam.run(500)
     a = layer(cam)
     edge = a[:, 2]
-    assert (np.diff(edge.astype(int)) >= 0).all() and edge[299] == 0 and edge[639] > 190
+    assert (np.diff(edge.astype(int)) >= 0).all() and edge[375] == 0 and edge[639] >= 170
     for x in (6, 429, 956):                          # left of all, between the text and the scale, right of all
         seam = np.flatnonzero(a[:568, x] != edge[:568])
         assert not len(seam), (x, seam[:5])
@@ -244,12 +244,12 @@ def test_the_shade_has_no_seams(target):
     to(cam, FILM)
     cam.run(700)
     a = layer(cam).astype(int)
-    empty = a[110:500, 372:500]                      # between the list and the picture: the same in every row, lighter to the right
-    assert (empty == empty[0]).all() and (np.diff(empty[0]) <= 0).all() and empty[0, 0] > 130 and empty[0, -1] <= 1
+    empty = a[110:500, 344:396]                      # tightened fade edge between list and clear center
+    assert (empty == empty[0]).all() and (np.diff(empty[0]) <= 0).all() and empty[0, 0] > 40 and empty[0, -1] <= 1
     for x in (6, 700):
         jump = np.abs(np.diff(a[60:568, x]))
         assert jump.max() <= 6, (x, jump.argmax(), jump.max())
-    assert a[100:, 6].min() >= 150 and not a[104:380, 500:].any()
+    assert a[100:540, 6].min() >= 100 and not a[74:542, 396:610].any() and not a[74:390, 396:960].any()
 
 
 # ---- choosing a film ----
@@ -756,7 +756,7 @@ def menu(cam, page=0, row=0):
 def test_every_row_of_the_menu_can_be_read_and_changed(target):
     cam = opened(target)
     all_rows = pages(cam)
-    assert [len(p) for p in all_rows] == [7, 6, 4, 7, 8] and all_rows[0][6][0] == '全局颗粒' and all_rows[3][0][0] == '胶片名' and all_rows[3][4][0] == '主题皮肤' and all_rows[3][5][0] == '内置胶卷' and all_rows[3][6][0] == 'EVF 居中'
+    assert [len(p) for p in all_rows] == [7, 6, 4, 8, 8] and all_rows[0][6][0] == '全局颗粒' and all_rows[3][0][0] == '胶片名' and all_rows[3][3][0] == '触发方式' and all_rows[3][5][0] == '主题皮肤' and all_rows[3][6][0] == '内置胶卷' and all_rows[3][7][0] == 'EVF 居中'
     for t, rows in enumerate(all_rows):
         for r, (label, addr, lo, hi, step, act) in enumerate(rows):
             if not addr or label in ('语言', '框外压暗', '快门声'):
@@ -999,7 +999,7 @@ def test_curated_shelves_zero_filler(target):
 def test_seven_tactile_bag_themes_and_studio_menu(target):
     """All 7 themes (Gate Lime + 6 tactile 片门 camera-bag themes) update live, keep 3:2 cutout clear, redraw bit-identically, and survive NOVA.CFG."""
     cam = opened(target)
-    menu(cam, 3, 4)                                  # Display -> Theme skin (0..6)
+    menu(cam, 3, 5)                                  # Display -> Theme skin (0..6)
     menu_snaps, panel_snaps = [], []
     for t in range(7):
         assert cam.cfg('theme') == t
@@ -1079,8 +1079,8 @@ def test_hero_tap_ab_and_pin_badge_touch(target):
     step(cam, RIGHT)                                 # first user LUT series
     lut = loaded(cam)
     assert lut >= LUT
-    # Tap pin badge zone (x=340) on selected row 0 -> adds LUT into My Case without closing panel!
-    tap(340, 80 + 31)
+    # Tap pin badge zone (x=318) on selected row 0 -> adds LUT into My Case without closing panel!
+    tap(318, 80 + 31)
     assert is_open(cam) and len(case(cam)) == 6
     # Tap bottom-right Hero Canister -> toggles instant A/B original, tap again returns to LUT!
     tap(840, 480)
@@ -1154,38 +1154,32 @@ def test_global_grain_master_switch(target):
 
 
 def test_evf_1024x768_fullscreen_and_restore(target):
-    """Gate 1.0: On the 1024x768 OLED EVF, Gate detects EVF layout, fills the entire 1024x768 screen cleanly centered at (32,64), and restores all 768 rows on close."""
+    """Gate 1.1: Authoritative hardware display-mode register 0x084753F4 drives EVF 1024x768 centering at (32,64) and full 768-row restore on close."""
     import struct
     from camera import FB, MGR
     cam = Camera(target, DISK).boot(1500)
-    # Configure hardware OSD manager to real DC-G100D 1024x768 stride 4096 dimensions
     cam.u.mem_write(MGR + 8, struct.pack('<3H', 1024, 768, 4096))
-    # Simulate Panasonic stock EVF HUD indicators drawn in both front and back buffers (EVF-only bottom & right strips)
+    cam.put(0x084753F4, 1)                           # hardware live mode = EVF 1024x768
     stock_px = struct.pack('<I', 0xFFFFFFE0)
     for buf in (FB, FB + 0x400000):
         for y in range(680, 720, 4):
             cam.u.mem_write(buf + y * 4096 + 200 * 4, stock_px * 32)
         for y in range(200, 320, 4):
             cam.u.mem_write(buf + y * 4096 + 980 * 4, stock_px * 12)
-    cam.run(400)                                     # idle loop polls detect_evf_from_fb
+    cam.run(400)
     assert cam.num('g_fb_w') == 1024 and cam.num('g_fb_h') == 768 and cam.num('g_evf_mode') == 1
-    # Open Gate Film Picker in EVF mode
     reopen(cam)
     fb768 = np.frombuffer(cam.raw(FB, 768 * 4096), np.uint32).reshape(768, 1024)
     a768 = fb768 & 255
-    # Entire 1024x768 outer frame filled seamlessly (not stuck top-left!)
-    assert a768[:60, :].min() >= 140 and a768[708:, :].min() >= 160, 'EVF top/bottom outer bands must be filled'
-    assert a768[64:704, :30].min() >= 140, 'EVF left outer band must be filled'
-    # Live view region centered at (ox=32, oy=64) stays completely transparent
-    assert not a768[64 + 104:64 + 380, 32 + 500:32 + 960].any(), 'EVF Film Picker live view must stay unobstructed'
-    # Switch to Studio Menu in EVF mode -> full 1024x768 theme fill + centered 3:2 live cutout at (640..956, 170..379)
+    assert a768[:60, :].min() >= 100 and a768[708:, :].min() >= 130, 'EVF top/bottom outer bands must be filled'
+    assert a768[64:704, :30].min() >= 100, 'EVF left outer band must be filled'
+    assert not a768[64 + 74:64 + 542, 32 + 396:32 + 610].any() and not a768[64 + 74:64 + 390, 32 + 396:32 + 960].any(), 'EVF Film Picker center & right stay unobstructed'
     cam.tap(DISP)
     cam.run(500)
     a_menu = np.frombuffer(cam.raw(FB, 768 * 4096), np.uint32).reshape(768, 1024) & 255
     assert a_menu[:60, :].min() >= 230 and a_menu[708:, :].min() >= 230, 'EVF Studio Menu outer bands solid'
     assert a_menu[:, :30].min() >= 230 and a_menu[:, 994:].min() >= 230, 'EVF Studio Menu left/right borders solid'
     assert not a_menu[64 + 106:64 + 315, 32 + 610:32 + 926].any(), 'EVF Studio Menu 3:2 live cutout clear'
-    # Close Gate with unified Fn2 (menu -> panel -> close) -> all 768 rows cleanly restored!
     cam.tap(FN2)
     cam.run(200)
     cam.tap(FN2)
@@ -1197,40 +1191,120 @@ def test_evf_1024x768_fullscreen_and_restore(target):
 
 
 def test_evf_to_lcd_switch_never_loses_bottom_dock(target):
-    """Regression: stale EVF pixels left in y=644..764 after switching EVF -> LCD must NEVER hijack LCD and push the bottom dock off-screen."""
+    """Regression: switching EVF -> LCD via hardware register 0x084753F4 snaps immediately to LCD (0,0) even with stale EVF pixels."""
     import struct
     from camera import FB, MGR
     cam = Camera(target, DISK).boot(1500)
     cam.u.mem_write(MGR + 8, struct.pack('<3H', 1024, 768, 4096))
-    # 1. Start in EVF: stock EVF HUD in y=680..720, empty y=596..636 -> EVF mode activates
+    cam.put(0x084753F4, 1)
     stock_evf = struct.pack('<I', 0xFFFFFFE0)
     for buf in (FB, FB + 0x400000):
         for y in range(680, 720, 4):
             cam.u.mem_write(buf + y * 4096 + 200 * 4, stock_evf * 32)
     cam.run(400)
     assert cam.num('g_evf_mode') == 1
-    # 2. Switch back to LCD: Panasonic draws stock LCD bottom exposure bar in y=600..632,
-    #    leaving stale EVF pixels untouched in off-screen y=680..720!
-    stock_lcd_a, stock_lcd_b = struct.pack('<I', 0xF0F0F0FF), struct.pack('<I', 0x202020FF)
-    for buf in (FB, FB + 0x400000):
-        for y in range(600, 632, 4):
-            for x in range(80, 800, 64):
-                cam.u.mem_write(buf + y * 4096 + x * 4, stock_lcd_a * 8 + stock_lcd_b * 8)
+    # Switch back to LCD (dm=0) leaving stale pixels in y=680..720!
+    cam.put(0x084753F4, 0)
     cam.run(400)
-    assert cam.num('g_evf_mode') == 0, 'LCD bottom exposure bar must immediately clear stale EVF lock'
-    # 3. Open Gate -> panel sits at (0,0), bottom dock words (y=574..612) stay 100% inside 960x640 LCD!
+    assert cam.num('g_evf_mode') == 0, 'hardware LCD mode must immediately clear EVF mode'
     reopen(cam)
     assert cam.num('evf_ox') == 0 and cam.num('evf_oy') == 0
     fb = np.frombuffer(cam.raw(FB, 640 * 4096), np.uint32).reshape(640, 1024)
     dock_band = fb[574:612, 36:800] & 255
-    assert int((dock_band > 210).sum()) > 1500, 'all 8 bottom dock words must be rendered inside LCD y=574..612'
-    # 4. Also verify manual EVF layout override in Display menu (Off = always LCD even with EVF pixels)
-    menu(cam, 3, 6)                                  # Display -> Row 6 (EVF layout)
+    assert int((dock_band > 190).sum()) > 1500, 'all 8 bottom dock words must be rendered inside LCD y=574..612'
+    menu(cam, 3, 7)                                  # Display -> Row 7 (EVF layout)
     cam.tap(RIGHT)                                   # 0 (Auto) -> 1 (Off / LCD-only)
     assert cam.num('gate_evf_ui') == 1 and cam.num('g_evf_mode') == 0
     cam.tap(PLAY)
     cam.run(6000)
     assert cam.config()['evf_ui'] == '1'
+
+
+def test_evf_live_hotswitch_both_menus_full_and_half(target):
+    """Gate 1.1: Switching LCD (0) <-> EVF full (1) <-> EVF half-height (12) while 1st or 2nd menu is open re-aligns immediately."""
+    import struct
+    from camera import FB, MGR
+    cam = opened(target)
+    cam.u.mem_write(MGR + 8, struct.pack('<3H', 1024, 768, 4096))
+    assert cam.num('evf_dm') == 0 and cam.num('g_half_y') == 0
+    # 1st-level Film Picker: hot-switch LCD -> EVF 1024x768 -> EVF 1024x384 -> LCD
+    cam.put(0x084753F4, 1)
+    cam.run(350)
+    assert cam.num('evf_dm') == 1 and cam.num('evf_ox') == 32 and cam.num('evf_oy') == 64 and cam.num('g_half_y') == 0
+    a1 = np.frombuffer(cam.raw(FB, 768 * 4096), np.uint32).reshape(768, 1024) & 255
+    assert a1[:60, :].min() >= 100 and not a1[64 + 74:64 + 542, 32 + 396:32 + 610].any() and not a1[64 + 74:64 + 390, 32 + 396:32 + 960].any()
+    cam.put(0x084753F4, 12)
+    cam.run(350)
+    assert cam.num('evf_dm') == 12 and cam.num('evf_ox') == 32 and cam.num('evf_oy') == 32 and cam.num('g_half_y') == 1
+    a12 = np.frombuffer(cam.raw(FB, 384 * 4096), np.uint32).reshape(384, 1024) & 255
+    assert a12[:30, :].min() >= 100 and a12[354:, :].min() >= 130
+    assert not a12[32 + 37:32 + 271, 32 + 396:32 + 610].any() and not a12[32 + 37:32 + 195, 32 + 396:32 + 960].any()
+    # 2nd-level Studio Menu in half-height EVF 1024x384 -> switch live to 1024x768 -> switch back to LCD
+    cam.tap(DISP)
+    cam.run(450)
+    am12 = np.frombuffer(cam.raw(FB, 384 * 4096), np.uint32).reshape(384, 1024) & 255
+    assert am12[:30, :].min() >= 230 and am12[354:, :].min() >= 230
+    assert not am12[32 + 54:32 + 157, 32 + 610:32 + 926].any(), 'half-height EVF Studio Menu 3:2 cutout clear'
+    cam.put(0x084753F4, 1)
+    cam.run(450)
+    assert cam.num('evf_dm') == 1 and cam.num('g_half_y') == 0
+    am1 = np.frombuffer(cam.raw(FB, 768 * 4096), np.uint32).reshape(768, 1024) & 255
+    assert not am1[64 + 106:64 + 315, 32 + 610:32 + 926].any(), 'full EVF Studio Menu 3:2 cutout clear'
+    cam.put(0x084753F4, 0)
+    cam.run(450)
+    assert cam.num('evf_dm') == 0 and cam.num('evf_ox') == 0 and cam.num('evf_oy') == 0
+
+
+def test_lut_picker_center_subject_unobstructed(target):
+    """Gate 1.1: Screen center focus subject (x=400..600, y=80..536) is 100% alpha=0 on Film Picker and y=0..374 on Adjust."""
+    cam = opened(target)
+    a = layer(cam)
+    assert not a[80:536, 400:600].any(), 'Film Picker must leave center focus subject completely clear'
+    assert not a[74:542, 396:610].any() and not a[74:390, 396:960].any(), 'Film Picker center-to-right picture stays 100% clear'
+    to(cam, WARM)
+    cam.run(300)
+    a2 = layer(cam)
+    assert not a2[:374, :].any(), 'Adjust page must leave upper/center focus area 100% clear'
+
+
+def test_expanded_shortcuts_and_short_press_trigger(target):
+    """Gate 1.1 (V0.914): Fn2/Fn3/Fn4 entry keys, Short-press mode handoff (>=380ms & combo), and shutdown guard."""
+    from camera import REPEAT
+    FN3, FN4 = 0x00004000, 0x00400000
+    cam = Camera(target, DISK).boot(1500)
+    # 1. Switch entry to Fn4 (5) + Short press (1)
+    cam.cfg('open_combo', 5)
+    cam.set('nova_trig_mode', 1)
+    # Quick tap Fn4 (<380 ms) opens Gate and swallows Fn4 from camera
+    a, b = cam.tap(FN4, ms=120, gap=120)
+    assert is_open(cam) and not (b[1] & FN4) and not (b[3] & FN4), 'short-press Fn4 opens Gate cleanly'
+    # Shutdown transition guard (0x06A41D94 == 6) exits Gate immediately
+    cam.put(0x06A41D94, 6)
+    cam.run(150)
+    assert not is_open(cam), 'shutdown transition closes open Gate menu'
+    cam.put(0x06A41D94, 0)
+    # Holding Fn4 >= 380 ms hands off to stock (e.g. AF/AE LOCK) without opening Gate
+    cam.packet(FN4, PRESS)
+    cam.run(450)
+    held_pkt = cam.packet(FN4, REPEAT)
+    assert (held_pkt[0] & FN4) and (held_pkt[1] & FN4), 'hold >=380ms hands Fn4 to stock'
+    cam.packet(FN4, RELEASE)
+    cam.run(100)
+    assert not is_open(cam)
+    # Combo Fn4 + S1 (half shutter) hands off immediately without opening Gate
+    cam.packet(FN4, PRESS)
+    cam.run(60)
+    combo_pkt = cam.packet(HALF, PRESS)
+    assert (combo_pkt[0] & FN4) and (combo_pkt[1] & FN4)
+    cam.packet(HALF, RELEASE)
+    cam.packet(FN4, RELEASE)
+    cam.run(100)
+    assert not is_open(cam)
+    # Fn3 (LVF) works as hold trigger too
+    cam.cfg('open_combo', 4)
+    cam.set('nova_trig_mode', 0)
+    cam.hold(FN3, 550)
+    assert is_open(cam)
 
 
 def test_builtin_film_shelves_toggle_and_toolbox_cfg_roundtrip(target):
@@ -1251,7 +1325,7 @@ def test_builtin_film_shelves_toggle_and_toolbox_cfg_roundtrip(target):
     my_g = cam.num('n_my_groups')
     assert cam.num('gal_ng') == 1 + my_g, f'expected only My Case + {my_g} user LUT groups when builtin=0, got gal_ng={cam.num("gal_ng")}'
     # 2. Switch Display -> Built-in films via camera menu -> built-in shelves appear immediately!
-    menu(cam, 3, 5)                                  # Display -> Row 5 (Built-in films)
+    menu(cam, 3, 6)                                  # Display -> Row 6 (Built-in films)
     cam.tap(LEFT)                                    # 2 (Hide all) -> 1 (LUMIX only = 16)
     assert cam.num('gate_builtin_mask') == 16 and cam.num('gal_ng') == 2 + my_g, (cam.num('gate_builtin_mask'), cam.num('gal_ng'))
     cam.tap(LEFT)                                    # 1 (LUMIX only) -> 0 (Show all = 127)

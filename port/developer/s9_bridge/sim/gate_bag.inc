@@ -74,6 +74,22 @@ static FAST void bag_tile_rect(const bag_sprite *sp, int x0, int y0, int w, int 
     if (y0 < 0) y0 = 0;
     if (x1 > GW) x1 = GW;
     if (y1 > GH) y1 = GH;
+    if (g_half_y) {
+        int py0 = y0 >> 1, py1 = (y1 - 1) >> 1, cy0 = cut_y0 >> 1, cy1 = (cut_y1 - 1) >> 1;
+        for (int py = py0; py <= py1; py++) {
+            const u32 *tr = tile + (((py << 1) & 31) << 5);
+            u32 *d = osd + py * GSTRIDE;
+            if (py >= cy0 && py <= cy1 && cut_x1 > cut_x0) {
+                for (int x = x0; x < cut_x0; x++) d[x] = tr[x & 31];
+                for (int x = cut_x0; x < cut_x1; x++) d[x] = 0u;
+                for (int x = cut_x1; x < x1; x++) d[x] = tr[x & 31];
+            } else {
+                for (int x = x0; x < x1; x++) d[x] = tr[x & 31];
+            }
+        }
+        p_osd_clean(osd + py0 * GSTRIDE + x0, x1 - x0, py1 - py0 + 1);
+        return;
+    }
     for (int y = y0; y < y1; y++) {
         const u32 *tr = tile + ((y & 31) << 5);
         u32 *d = osd + y * GSTRIDE;
@@ -95,6 +111,21 @@ static void bag_trim_h(const bag_sprite *sp, int x0, int y0, int w)
     u32 pal[16];
     for (int k = 0; k < 16; k++) pal[k] = (bag_565(sp->pal[k]) << 8) | 0xFFu;
     int sw = sp->w, sh = sp->h, tr = sp->transp;
+    if (g_half_y) {
+        int py0 = y0 >> 1, py1 = (y0 + sh - 1) >> 1;
+        for (int py = py0; py <= py1; py++) {
+            int j = (py << 1) - y0; if (j < 0) j = 0; if (j >= sh) j = sh - 1;
+            u32 *d = osd + py * GSTRIDE + x0;
+            const u8 *row = sp->pix + (j * sw) / 2;
+            for (int i = 0; i < w; i++) {
+                int sx = i % sw; u8 b = row[sx >> 1]; int ci = (sx & 1) ? (b >> 4) : (b & 15);
+                if (tr && !ci) continue;
+                d[i] = pal[ci];
+            }
+        }
+        p_osd_clean(osd + py0 * GSTRIDE + x0, w, py1 - py0 + 1);
+        return;
+    }
     for (int j = 0; j < sh; j++) {
         int y = y0 + j; if (y < 0 || y >= GH) continue;
         u32 *d = osd + y * GSTRIDE + x0;
@@ -117,6 +148,21 @@ static void bag_charm_sprite(const bag_sprite *sp, int cx, int cy)
     u32 pal[16];
     for (int k = 0; k < 16; k++) pal[k] = (bag_565(sp->pal[k]) << 8) | 0xFFu;
     int sw = sp->w, sh = sp->h, x0 = cx - sw / 2, y0 = cy - sh / 2;
+    if (g_half_y) {
+        int py0 = (y0 < 0 ? 0 : y0) >> 1, py1 = (y0 + sh - 1 >= GH ? GH - 1 : y0 + sh - 1) >> 1;
+        for (int py = py0; py <= py1; py++) {
+            int j = (py << 1) - y0; if (j < 0) j = 0; if (j >= sh) j = sh - 1;
+            u32 *d = osd + py * GSTRIDE;
+            for (int i = 0; i < sw; i++) {
+                int x = x0 + i; if (x < 0 || x >= GW) continue;
+                int idx = j * sw + i; u8 b = sp->pix[idx >> 1]; int ci = (idx & 1) ? (b >> 4) : (b & 15);
+                if (ci) d[x] = pal[ci];
+            }
+        }
+        int rx0 = x0 < 0 ? 0 : x0, rx1 = x0 + sw > GW ? GW : x0 + sw;
+        if (rx1 > rx0 && py1 >= py0) p_osd_clean(osd + py0 * GSTRIDE + rx0, rx1 - rx0, py1 - py0 + 1);
+        return;
+    }
     for (int j = 0; j < sh; j++) {
         int y = y0 + j; if (y < 0 || y >= GH) continue;
         u32 *d = osd + y * GSTRIDE;
@@ -144,13 +190,15 @@ static void bag_charm_cells(int cx, int cy)
             u32 col = (dx == 0 && dy == 0) ? 0xFFF2D6u : 0xFFB35Cu;
             u32 a = A[dy + 1][dx + 1];
             for (int j = 0; j < 3; j++) {
-                u32 *p = osd + (y + j) * GSTRIDE + x;
-                u32 px = over(col, a, at_x(x, shade[y + j]));
+                int ly = y + j;
+                u32 *p = osd + (g_half_y ? (ly >> 1) : ly) * GSTRIDE + x;
+                u32 px = over(col, a, at_x(x, shade[ly]));
                 p[0] = p[1] = p[2] = px;
             }
         }
     }
-    p_osd_clean(osd + (cy - 7) * GSTRIDE + (cx - 7), 15, 15);
+    if (g_half_y) p_osd_clean(osd + ((cy - 7) >> 1) * GSTRIDE + (cx - 7), 15, 8);
+    else p_osd_clean(osd + (cy - 7) * GSTRIDE + (cx - 7), 15, 15);
 }
 
 /* Draw active theme's signature "Here" charm centered at (cx, cy). Returns 1 if drawn, 0 for Classic bar. */
@@ -187,13 +235,14 @@ static void bag_dot_backdrop(int cut_x0, int cut_y0, int cut_x1, int cut_y1)
             u32 px = (col << 8) | 0xFFu;
             int sz = d < 54 ? 3 : 2;
             for (int j = 0; j < sz && gy + j < GH; j++) {
-                u32 *p = osd + (gy + j) * GSTRIDE + gx;
+                int ly = gy + j;
+                u32 *p = osd + (g_half_y ? (ly >> 1) : ly) * GSTRIDE + gx;
                 for (int i = 0; i < sz && gx + i < GW; i++) p[i] = px;
             }
         }
     }
     (void)cx; (void)cy;
-    p_osd_clean(osd, GW, GH);
+    p_osd_clean(osd, GW, g_half_y ? (GH >> 1) : GH);
 }
 
 /* Draw a theme-authentic crafted border around rectangle (x, y, w, h) (stitches, pearls, cells, sugar dragees, brass!). */

@@ -192,13 +192,10 @@ class Setup(Base):
         import fake_camera
         import g100d_installer as inst
         import ram_image as ri
-        for what, rounds in (('key', 2), ('ram', 4)):
-            got = []
-            for _ in range(rounds):
-                j = job('usb', what=what, settle=0)
-                self.assertEqual(j['state'], 'done', j)
-                got.append(j['result']['state'])
-            self.assertEqual(got, ['reboot_required'] * (rounds - 1) + ['installed'], what)
+        for what in ('key', 'ram'):
+            j = job('usb', what=what, settle=0)
+            self.assertEqual(j['state'], 'done', j)
+            self.assertEqual(j['result']['state'], 'installed', what)
         mem = fake_camera.MEMORY
         at = inst.KEY_RAM - inst.KEY_BLK
         self.assertEqual(bytes(mem[inst.KEY_BLK][at:at + 64]), inst.PROJECT_PUBLIC_KEY)

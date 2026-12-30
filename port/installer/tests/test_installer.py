@@ -89,19 +89,15 @@ class RamImageTests(unittest.TestCase):
 
 
 class RamFlowTests(unittest.TestCase):
-    def test_four_resumable_sessions_reach_installed_state(self):
+    def test_single_session_reaches_installed_state(self):
         mem = FakeMemory()
         self.assertEqual(inst.inspect_ram(mem).remaining, 62)
         info = inst.inspect_ram(mem)
         self.assertTrue(info.hook_stock and not info.installed and info.progress == 0)
 
-        results = []
-        for session in range(4):
-            mem.cmd_count = 0
-            result = inst.advance_ram(mem, write_delay=0)
-            results.append(result.state)
-            self.assertLessEqual(mem.cmd_count, 26, "keep each real service session well inside the unstable budget")
-        self.assertEqual(results, ["reboot_required", "reboot_required", "reboot_required", "installed"])
+        mem.cmd_count = 0
+        result = inst.advance_ram(mem, write_delay=0)
+        self.assertEqual((result.state, result.remaining), ("installed", 0))
         self.assertEqual(len(mem.writes), 64)  # 62 Stage-1 halfwords + 2 hook halfwords
         final = inst.inspect_ram(mem)
         self.assertTrue(final.installed and not final.hook_stock and final.remaining == 0)
@@ -110,6 +106,32 @@ class RamFlowTests(unittest.TestCase):
         before = len(mem.writes)
         again = inst.advance_ram(mem, write_delay=0)
         self.assertEqual((again.state, len(mem.writes)), ("installed", before))
+
+    def test_interrupted_sessions_resume_cleanly(self):
+        mem = FakeMemory()
+        results = []
+        for _session in range(4):
+            mem.cmd_count = 0
+            result = inst.advance_ram(mem, max_writes=20, write_delay=0)
+            results.append(result.state)
+            self.assertLessEqual(mem.cmd_count, 26)
+        self.assertEqual(results, ["reboot_required", "reboot_required", "reboot_required", "installed"])
+        self.assertEqual(len(mem.writes), 64)
+
+    def test_service_setup_delay_only_on_read_phase(self):
+        from unittest import mock
+        import service as svc_mod
+
+        fake_dev = mock.MagicMock()
+        s = object.__new__(svc_mod.Service)
+        s.dev = fake_dev
+        s.timeout_ms = 3000
+        s.setup_delay = 0.03
+        with mock.patch.object(svc_mod.time, "sleep") as m_sleep:
+            s._setup(0)
+            m_sleep.assert_not_called()
+            s._setup(1)
+            m_sleep.assert_called_once_with(0.03)
 
     def test_wrong_firmware_anchor_refuses_before_write(self):
         mem = FakeMemory()
@@ -152,13 +174,8 @@ class RamFlowTests(unittest.TestCase):
     def test_project_key_patch_is_exact_and_idempotent(self):
         mem = FakeMemory()
         self.assertEqual(inst.inspect_project_key(mem), "stock")
-        results = []
-        for _ in range(2):
-            mem.cmd_count = 0
-            res = inst.advance_project_key(mem, write_delay=0)
-            results.append(res.state)
-            self.assertLessEqual(mem.cmd_count, 20, "keep each flash-key session well inside the unstable budget")
-        self.assertEqual(results, ["reboot_required", "installed"])
+        res = inst.advance_project_key(mem, write_delay=0)
+        self.assertEqual((res.state, res.remaining), ("installed", 0))
         self.assertEqual(len(mem.writes), 32)
         self.assertTrue(all(inst.KEY_RAM <= a < inst.KEY_RAM + 64 for a, _v in mem.writes))
         self.assertEqual(inst.inspect_project_key(mem), "project")
@@ -166,6 +183,10 @@ class RamFlowTests(unittest.TestCase):
         again = inst.advance_project_key(mem, write_delay=0)
         self.assertEqual((again.state, len(mem.writes)), ("installed", before))
         self.assertFalse(inst.patch_project_key(mem, write_delay=0))
+        mem2 = FakeMemory()
+        r1 = inst.advance_project_key(mem2, max_writes=16, write_delay=0)
+        r2 = inst.advance_project_key(mem2, max_writes=16, write_delay=0)
+        self.assertEqual((r1.state, r1.remaining, r2.state, r2.remaining), ("reboot_required", 16, "installed", 0))
         wrong = FakeMemory()
         wrong.versions[ri.VERSION_WORDS[0][0]] = b"\x51\x01"
         with self.assertRaisesRegex(inst.InstallError, "版本锚点"):

@@ -51,7 +51,7 @@ int g100d_film_sat_pct(void);                    /* colour of a curve film at it
 const u8 *g100d_film_table(int *strength), *g100d_live_table(int *strength);
 
 typedef union {
-    u32 scale_row[960];
+    u32 scale_row[1024];
     u8 lut[LUT9_BYTES];
 } g100d_phase_scratch;
 

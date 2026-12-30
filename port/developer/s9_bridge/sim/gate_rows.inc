@@ -14,7 +14,9 @@ static const char *const SAFE_ZH[] = { "关", "90%", "80%" }, *const SAFE_EN[] =
 static const char *const TIME_ZH[] = { "原厂限制", "不限" }, *const TIME_EN[] = { "As built", "No limit" };
 static const char *const OG_ZH[] = { "关", "3328×2496" }, *const OG_EN[] = { "Off", "3328×2496" };
 static const char *const SHOW_ZH[] = { "不显示", "显示" }, *const SHOW_EN[] = { "Hidden", "Shown" };
-static const char *const OPEN_ZH[] = { "长按 MENU", "长按 DISP", "长按 Fn1" }, *const OPEN_EN[] = { "Hold MENU", "Hold DISP", "Hold Fn1" };
+static const char *const OPEN_ZH[] = { "MENU", "DISP", "Fn1", "Fn2", "Fn3 (LVF)", "Fn4 (AF/AE)" }, *const OPEN_EN[] = { "MENU", "DISP", "Fn1", "Fn2", "Fn3 (LVF)", "Fn4 (AF/AE)" };
+static const char *const TRIG_ZH[] = { "长按", "短按" }, *const TRIG_EN[] = { "Hold", "Short press" };
+extern int nova_trig_mode;
 static const char *const THEME_ZH[] = { "经典青柠", "皮口袋", "摄影包", "点阵", "首饰盒", "草编篮", "小蛋糕" };
 static const char *const THEME_EN[] = { "Gate Lime", "Leather", "Camera Bag", "Dot Matrix", "Jewelry", "Straw Bag", "Cake Box" };
 static const char *const GRAIN_ALL_ZH[] = { "按胶片", "全部关闭", "全部弱", "全部中", "全部强" };
@@ -88,7 +90,8 @@ static const gate_row ROW_VIDEO[] = {
 static const gate_row ROW_DISPLAY[] = {
  { {"胶片名", "Film name"}, {"取景时一直显示胶片名。关着也会在换片后提示一下。", "Always show the film name in live view. Off by default; brief toast on change."}, {SHOW_ZH, SHOW_EN}, {&cfg.hud, 0, 1, 0, 0, 0} },
  { {"按键提示", "Key hints"}, {"胶片页最下面那行小字。用熟了可以关掉。", "The small line at the foot of the film page."}, {SHOW_ZH, SHOW_EN}, {&gate_hint, 0, 1, 0, 0, 0} },
- { {"打开 Gate", "Open Gate"}, {"短按还是相机原来的功能，原厂 DISP 正常切屏。", "A short press keeps the camera's own function."}, {OPEN_ZH, OPEN_EN}, {&cfg.open_combo, 0, 2, 0, 0, 0} },
+ { {"打开 Gate", "Open Gate"}, {"选入口键（MENU/DISP/Fn1-Fn4），另一种按法保留给原厂。", "Entry key (MENU/DISP/Fn1-Fn4); the other press stays stock."}, {OPEN_ZH, OPEN_EN}, {&cfg.open_combo, 0, 5, 0, 0, 0} },
+ { {"触发方式", "Trigger mode"}, {"短按仅实时取景生效；MENU 固定长按，Fn4+快门或长按 0.38s 交回原厂。", "Short press on live view; MENU stays Hold, hold >=0.38s or combos stay stock."}, {TRIG_ZH, TRIG_EN}, {&nova_trig_mode, 0, 1, 0, 0, 0} },
  { {"语言", "Language"}, {"只改 Gate 的文字，相机菜单不变。", "For Gate only, not for the camera's menu."}, {LANG, LANG}, {&cfg.lang, 0, 1, 0, 0, lang_changed} },
  { {"主题皮肤", "Theme skin"}, {"片门六大相机包主题：皮口袋、摄影包、点阵、首饰盒、草编篮、小蛋糕。", "Six tactile GATE camera-bag themes: Leather, Camera Bag, Dot, Jewelry, Straw, Cake."}, {THEME_ZH, THEME_EN}, {&cfg.theme, 0, 6, 0, 0, gate_skin_changed} },
  { {"内置胶卷", "Built-in films"}, {"控制固件自带的负片/反转片/电影卷/黑白是否显示，工具箱也可分组开关。", "Show or hide built-in NOVA film shelves; per-group toggles are also in Toolbox."}, {BUILTIN_ZH, BUILTIN_EN}, {&gate_builtin_preset, 0, 2, 0, 0, builtin_changed}, txt_builtin },

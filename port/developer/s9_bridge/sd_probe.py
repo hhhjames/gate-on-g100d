@@ -30,31 +30,41 @@ def probe(case):
   if typ==1 and size:
    assert start<=va and data[va-start:va-start+size]==raw[off:off+size]
  results=[]
- for tid in [-1,37]:
+ for mode,tid in [('cre_ok',236),('acre_ok',37),('acre_fail',-1)]:
   u=Uc(UC_ARCH_ARM,UC_MODE_ARM)
   u.mem_map(0x5340000,0xb0000);u.mem_map(0x20000000,0x20000)
   u.mem_write(0x5340000,b'\x5a'*0xb0000);u.mem_write(start,data)
   u.mem_write(sy['g_state'],bytes(4))
-  u.mem_map(0x4ba4000,0x1000)
+  u.mem_map(0x6a4c000,0x1000)
+  u.mem_write(0x6a4c51c,struct.pack('<I',236))
+  u.mem_map(0x4ba4000,0x2000)
   u.mem_write(0x4ba4dc8,b'\x70\x47')
+  u.mem_write(0x4ba50b4,b'\x70\x47')
   calls=[]
   def ctrl(cpu,a,n,ctx):
    if a==sy['g100d_icache_all_cores']:v=0
+   elif a==0x4ba50b4:
+    cand=cpu.reg_read(UC_ARM_REG_R0)
+    desc=struct.unpack('<6I',cpu.mem_read(cpu.reg_read(UC_ARM_REG_R1),24))
+    assert 234<=cand<=236 and desc==(2,0,sy['nova_task']|1,150,12288,sy['g_nova_stack']),(cand,desc)
+    calls.append(('cre',cand,desc))
+    v=0 if (mode=='cre_ok' and cand==tid) else -1
    elif a==0x4ba4dc8:
     desc=struct.unpack('<6I',cpu.mem_read(cpu.reg_read(UC_ARM_REG_R0),24))
     assert desc==(2,0,sy['nova_task']|1,150,12288,sy['g_nova_stack']),desc
-    calls.append(desc);v=tid
+    calls.append(('acre',0,desc));v=tid
    else:raise ValueError(hex(a))
    cpu.reg_write(UC_ARM_REG_R0,v&0xffffffff)
    cpu.reg_write(UC_ARM_REG_PC,cpu.reg_read(UC_ARM_REG_LR))
-  for a in (sy['g100d_icache_all_cores'],0x4ba4dc8):u.hook_add(UC_HOOK_CODE,ctrl,begin=a,end=a)
+  for a in (sy['g100d_icache_all_cores'],0x4ba4dc8,0x4ba50b4):u.hook_add(UC_HOOK_CODE,ctrl,begin=a,end=a)
   u.reg_write(UC_ARM_REG_LR,0x20000001);u.reg_write(UC_ARM_REG_SP,0x2001f000);u.reg_write(UC_ARM_REG_R0,1)
   u.emu_start(start+5,0x20000000,count=600000)
-  assert len(calls)==1 and u.reg_read(UC_ARM_REG_PC)==0x20000000 and u.reg_read(UC_ARM_REG_R0)==max(tid,0)
+  want_calls=1 if mode=='cre_ok' else 4
+  assert len(calls)==want_calls and u.reg_read(UC_ARM_REG_PC)==0x20000000 and u.reg_read(UC_ARM_REG_R0)==max(tid,0),(mode,calls,u.reg_read(UC_ARM_REG_R0))
   assert u.mem_read(sy['gd_worker'],4)==bytes(4)
   assert u.mem_read(sy['g_state'],4)==b'NOVA'
   assert u.mem_read(sy['__cache_end']-4,4)==b'ZZZZ'
-  results.append(tid)
+  results.append((mode,tid))
  report=dict(version=VERSION,base='c4b6ae4',case=case,sha256=sha(data),elf_sha256=sha(raw),memory=meta,task_creation_stub=results,stock_write_transport=False,device_tested=False)
  print(case,len(data),sha(data),'SD load probe OK')
  return data,report

@@ -197,6 +197,7 @@ int g100d_active_grain(void)
     return grain_session ? feat_grain_level() : 0;
 }
 int hdf_level = 0, hal_level = 0, efc_unlock = 0, livend_mode = 0, still_lut17 = 0;
+int nova_trig_mode = 0;
 extern int quick_first;                              /* the quick bar's switch (quick_g100d.inc) */
 int g100d_active_hdf(void) { return 0; }
 int g100d_active_hal(void) { return 0; }
@@ -1181,7 +1182,7 @@ void feat_screenshot(void)
 /* G100D settings. Keep the last verified NOVA.NEW as fallback.
  * Menu callbacks never write files. Only the background task commits changes. */
 #define CFG_ITEMS(X) X(look,0,400) X(look_strength,0,100) X(look_sat,-100,60) X(look_colour,0,1) X(rec_limit_off,0,1) X(guides,0,9) X(guide_color,0,4) X(guide_dim,0,5) \
-    X(safe,0,2) X(theme,0,6) X(opacity,60,100) X(open_combo,0,2) \
+    X(safe,0,2) X(theme,0,6) X(opacity,60,100) X(open_combo,0,5) \
     X(t_contrast,-50,50) X(t_shadows,-50,50) X(t_highlights,-50,50) X(t_black,0,30) X(t_white,0,30) X(t_mid,-50,50) X(hud,0,1) X(splash,0,3) X(rec_frame2,0,1) \
     X(cm_s0,-100,100) X(cm_s1,-100,100) X(cm_s2,-100,100) X(cm_s3,-100,100) X(cm_s4,-100,100) X(cm_s5,-100,100) X(cm_s6,-100,100) X(cm_s7,-100,100) \
     X(film_var,0,4) X(grain,0,4) X(grain_type,0,1) X(lmonod,0,1) X(sscan_hz,2400,100000) X(cm_h0,-24,24) X(cm_h1,-24,24) X(cm_h2,-24,24) X(cm_h3,-24,24) X(cm_h4,-24,24) X(cm_h5,-24,24) X(cm_h6,-24,24) X(cm_h7,-24,24) \
@@ -1200,7 +1201,7 @@ extern int gate_view, gate_view_key, gate_hint, gate_grain_all, gate_evf_ui, gat
 #endif
 #define EXTRA_ITEMS(X) GATE_ITEMS(X) X(touch_ctl, menu_touch_on, 0, 1, 1) X(og_uv, og_uv, 0, 1, 0) X(webcam_hud, ucam_hud_on, 0, 1, 0) \
     X(lut_opacity, ui_lut_strength, 0, 100, 100) X(film_wb, film_wb_on, 0, 1, 1) X(wb_ab, wb_shift_ab, -12, 12, 0) X(wb_gm, wb_shift_gm, -12, 12, 0) \
-    X(hdf, hdf_level, 0, 3, 0) X(halation, hal_level, 0, 2, 0) X(efc_unlock, efc_unlock, 0, 1, 0) X(livend, livend_mode, 0, 6, 0) X(quick_bar, quick_first, 0, 1, 1) X(still_lut17, still_lut17, 0, 1, 0)
+    X(hdf, hdf_level, 0, 3, 0) X(halation, hal_level, 0, 2, 0) X(efc_unlock, efc_unlock, 0, 1, 0) X(livend, livend_mode, 0, 6, 0) X(quick_bar, quick_first, 0, 1, 1) X(still_lut17, still_lut17, 0, 1, 0) X(trig_mode, nova_trig_mode, 0, 1, 0)
 static config cfg_def;                                    /* the defaults, for out-of-range values */
 void feat_defaults(void)
 {
@@ -1395,7 +1396,11 @@ void feat_reset_all(void)
 }
 static char boot_note[4];
 const char *feat_boot_note(void) { return boot_note; }
-void feat_boot_apply(void) { grain_session = 1; feat_apply_look(); }
+void feat_boot_apply(void)
+{
+    feat_apply_look();
+    if (cfg_load_result > 0 && feat_grain_level() > 0) feat_grain_changed();
+}
 void feat_init(void) { n_base = 0; lut_loaded = -1; feat_defaults(); luts_scan(); user_looks_scan(); feat_load(); i18n_init(); }
 volatile u32 nova_step_max[8], nova_step_open[8];
 void step_max(int id, u32 t0) { (void)id; (void)t0; }

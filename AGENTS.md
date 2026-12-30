@@ -24,7 +24,7 @@
 ## 2. User Deployment Workflows
 
 ### Option 0 — Easiest for Windows Users (Recommended)
-Direct the user to download **`Gate-Toolbox-1.0-win64.zip`** (and optionally **`Gate1.0-World-Master-73-LUT-Pack.zip`**) from GitHub Releases, unpack completely, and launch `Gate Toolbox.exe`. It provides a full offline GUI (`127.0.0.1`) for:
+Direct the user to download **`Gate-Toolbox-1.1-win64.zip`** from GitHub Releases, unpack completely, and launch `Gate Toolbox.exe`. It provides a full offline GUI (`127.0.0.1`) for:
 - Daily SD updates & rollback (`BACKUP_LDR`) + foolproof beginner walkthroughs & Gate 1.0 key cheat sheet
 - Guided RAM & Flash first-time setup
 - Live SD card LUT manager (inspect existing `MYLUTS.BIN` + root/`\LUTS\` `.CUB`/`.VLT` files, 1-click remove or lossless append preserving card-only LUTs & GBOX covers!)
@@ -33,7 +33,7 @@ Direct the user to download **`Gate-Toolbox-1.0-win64.zip`** (and optionally **`
 - Shareable Custom Firmware Packages (`.zip`, dual-compatible with mobile **「片门 GATE」**)
 - Diagnostics viewer (`PROBE.TXT`)
 
-If running the toolbox from a cloned source tree (no ARM GCC required — it automatically falls back to `dist/gate-1.0/G100DLDR.BIN`):
+If running the toolbox from a cloned source tree (no ARM GCC required — it automatically falls back to `dist/gate-1.1/G100DLDR.BIN`):
 ```powershell
 python -m pip install -r toolbox/requirements.txt
 python -B toolbox/gate_toolbox.py
@@ -51,18 +51,17 @@ python -B toolbox/gate_toolbox.py
    ```
 2. **Stage SD card root** (replace `E:\` with verified camera SD drive containing `DCIM\`):
    ```powershell
-   Copy-Item dist\gate-1.0\G100DLDR.BIN, dist\gate-1.0\MYLUTS.BIN, dist\gate-1.0\SHUTTER.SND, port\dist\firmware-v0.913\NOVALUTS.BIN E:\
+   Copy-Item dist\gate-1.1\G100DLDR.BIN, dist\gate-1.1\MYLUTS.BIN, dist\gate-1.1\SHUTTER.SND, dist\gate-1.1\NOVALUTS.BIN E:\
    ```
-   *(Verify filenames are strict 8.3 uppercase; `dist\gate-1.0\MYLUTS.BIN` includes all 73 G100D-calibrated master LUTs with retro film-box covers. Users can also drop 8.3 `.CUB` or Panasonic `.VLT` LUTs straight into SD root or `\LUTS\` for automatic in-camera loading.)*
-3. **Run 4 resumable USB rounds (62 halfwords total):**
+   *(Verify filenames are strict 8.3 uppercase; `dist\gate-1.1\MYLUTS.BIN` includes all 96 G100D-calibrated master LUTs with retro film-box covers. Users can also drop 8.3 `.CUB` or Panasonic `.VLT` LUTs straight into SD root or `\LUTS\` for automatic in-camera loading.)*
+3. **Run single-session USB injection (62 halfwords total; automatic resume if interrupted):**
    - Instruct user: Insert SD card → Switch `OFF` → Plug USB → Hold `Fn4 + WB + DISP` + Switch `ON` → Wait **90 seconds**.
    - Execute:
      ```powershell
      python -B port/installer/g100d_installer.py ram
      ```
-   - After rounds 1–3 (`reboot_required`), instruct user: **Unplug USB → Switch `OFF` (DO NOT pull battery!) → Hold `Fn4 + WB + DISP` + Switch `ON` → Plug USB → Wait 90 seconds** → re-run `ram`.
-   - **If `USBTimeoutError: [Errno 10060]` happens:** Do **NOT** pull the battery! Do the exact same warm reboot cycle (`unplug USB → OFF → Fn4+WB+DISP+ON → plug USB → wait 90–100 s`) and re-run. Already-written halfwords are retained and skipped automatically.
-4. **Boot Gate:** After round 4 reports `installed`: **Unplug USB → Switch `OFF` → Switch `ON` (keep battery inside!)**. Top of LCD shows `Gate 已就绪` / `Gate ready`. Long-press `DISP` (0.4 s) to open Gate.
+   - Gate 1.1 follows upstream V0.914 (`setup_delay=0.03` pre-`_setup(1)`) and completes all 62 halfwords in **1 session**. If `USBTimeoutError: [Errno 10060]` happens: do **NOT** pull the battery! Warm-reboot (`unplug USB → OFF → Fn4+WB+DISP+ON → plug USB → wait 90–100 s`) and re-run to resume automatically.
+4. **Boot Gate:** After `ram` reports `installed`: **Unplug USB → Switch `OFF` → Switch `ON` (keep battery inside!)**. Top of LCD shows `Gate 已就绪` / `Gate ready`. Long-press `DISP` (0.4 s) to open Gate (configurable `Fn1–Fn4` + Hold/Short-press in `DISP → Display`).
 5. **Revert:** Pull battery for 5 seconds, or run `python -B port/installer/g100d_installer.py ram --undo`.
 
 ---
@@ -78,14 +77,13 @@ python -B toolbox/gate_toolbox.py
      python -B port/installer/g100d_installer.py flash-card --step key --sd E:\
      ```
    - Verify `E:\` root contains **ONLY ONE** `.bin` file: `G100DV15.bin` (`105,410,048` bytes, SHA-256 `362b4721...`).
-2. **Stage Temporary Public Key in RAM (`flash-key`, 2 rounds / 32 halfwords):**
+2. **Stage Temporary Public Key in RAM (`flash-key`, single session / 32 halfwords):**
    - User inserts the `1.51` SD card into camera, enters service mode (`Fn4 + WB + DISP + ON`), waits **90 seconds**.
    - Run:
      ```powershell
      python -B port/installer/g100d_installer.py flash-key
      ```
-   - Between round 1 and round 2: **Unplug USB → `OFF` (DO NOT pull battery!) → `Fn4 + WB + DISP + ON` → Plug USB → Wait 90 seconds** → re-run `flash-key`.
-   - On `USBTimeoutError [Errno 10060]`: same warm reboot without battery pull, then re-run (resumable).
+   - Completes all 32 halfwords in 1 session; on `USBTimeoutError [Errno 10060]`, warm-reboot without pulling the battery and re-run (resumable).
 3. **Trigger Official `Ver 1.51` Update:**
    - Once `flash-key` reports `installed`: instruct user to **unplug USB WITHOUT turning off or pulling the battery**, wait 1 s, press **`▶ PLAYBACK`**, confirm **`Ver 1.51`**, and **DO NOT touch the camera** until it finishes and reboots (~2–3 min).
    - *Pitfall check:* If `PLAYBACK` enters normal photo viewer, an extra `.bin` or dirty FAT entry is on the card — do **not** pull battery; format a clean SD card in-camera / verify sole `G100DV15.bin` and retry.
@@ -97,10 +95,10 @@ python -B toolbox/gate_toolbox.py
      ```
    - Verify `E:\` root contains **ONLY** `G100DV15.bin` (`8d80a2ac...`).
    - User inserts SD card → **normal power ON** (NO service mode needed!) → press **`▶ PLAYBACK`** → confirm **`Ver 1.52`** → wait for automatic reboot (~3 min, do not touch camera).
-5. **Deploy Gate 1.0 & Clean Up Updater:**
+5. **Deploy Gate 1.1 & Clean Up Updater:**
    ```powershell
    Remove-Item E:\G100DV15.bin
-   Copy-Item dist\gate-1.0\G100DLDR.BIN, dist\gate-1.0\MYLUTS.BIN, dist\gate-1.0\SHUTTER.SND, port\dist\firmware-v0.913\NOVALUTS.BIN E:\
+   Copy-Item dist\gate-1.1\G100DLDR.BIN, dist\gate-1.1\MYLUTS.BIN, dist\gate-1.1\SHUTTER.SND, dist\gate-1.1\NOVALUTS.BIN E:\
    ```
    - Verify persistence: user pulls battery for 5 seconds, reinserts battery, powers ON → LCD shows `Gate 已就绪` / `Gate ready`.
 6. **Temporary Stock Boot / Full `1.53` Restore:**
@@ -115,6 +113,8 @@ Create an empty 0-byte file `PROBE.REQ` in SD root (strict 8.3; **never** `NOVA_
 
 - `FW=0150,0150` → Confirmed stock V1.5 target.
 - `HK=01FF` → All 9 runtime hooks active.
+- `DM=<0|1|12> EVFM=<0|1>` → Live display-mode register `0x084753F4` and effective EVF flag.
+- `AVIO=...` → Read-only display-controller diagnostic snapshot for future preview research.
 - `SND=<hex_addr>,...` where `<hex_addr> != 00000000` (e.g., `SND=050300C0,...`) → Electronic shutter sound table located; custom `SHUTTER.SND` works in `ESHTR` mode with camera electronic shutter volume ON.
 - Delete `PROBE.REQ` after collecting `PROBE.TXT` so future boots stay fast.
 
@@ -155,8 +155,8 @@ If asked to modify code in this repo:
    python -B port/developer/s9_bridge/gate_font.py
    ```
    (`gate_font.py` pulls full Glow Sans SC Medium outlines from `toolbox/web/gate_ui_medium.otf`, falling back to `design/ui2/fonts.json`.) Non-displayed UTF-8 matching literals in scanned C files must use `\x..` escapes so `gate_font.py` does not attempt to look up undisplayed glyphs.
-5. **Keep `port/dist/firmware-v0.913/` and `port/installer/flash_manifest.json` untouched** so `test_installer.py` stays 17/17 PASS.
+5. **Keep `port/dist/firmware-v0.913/` and `port/installer/flash_manifest.json` untouched** so `test_installer.py` stays 19/19 PASS.
 6. **Mandatory verification before shipping any change:**
-   - Firmware changes: `python -B port/developer/s9_bridge/arm.py standard` + `python -B port/developer/tests/run.py standard` (87/87 PASS, longest tick stretch < 6.0 M instructions).
-   - Toolbox changes: `python -B toolbox/tests/test_toolbox.py` (32/32 PASS) + `node --check toolbox/web/app.js`.
-   - Installer changes: `python -B port/installer/tests/test_installer.py` (17/17 PASS).
+   - Firmware changes: `python -B port/developer/s9_bridge/arm.py standard` + `python -B port/developer/tests/run.py standard` (93/93 PASS, longest tick stretch < 6.0 M instructions).
+   - Toolbox changes: `python -B toolbox/tests/test_toolbox.py` (34/34 PASS) + `node --check toolbox/web/app.js`.
+   - Installer changes: `python -B port/installer/tests/test_installer.py` (19/19 PASS).

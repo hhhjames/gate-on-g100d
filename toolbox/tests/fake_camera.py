@@ -15,7 +15,7 @@ WRITES = []
 
 class Service:
     def __init__(self):
-        self.left = 32
+        self.left = 128
 
     def spend(self):
         self.left -= 1

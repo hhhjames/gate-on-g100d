@@ -34,7 +34,7 @@ import card  # noqa: E402
 import luts  # noqa: E402
 from card import Stop  # noqa: E402
 
-VERSION = '1.5'
+VERSION = '1.6'
 APP_LINK = ''                                        # where the app GATE can be had; without an address the window shows no button for it
 WEB = {'/': ('index.html', 'text/html; charset=utf-8'), '/app.js': ('app.js', 'text/javascript; charset=utf-8'), '/app.css': ('app.css', 'text/css; charset=utf-8'),
        '/gate_ui.otf': ('gate_ui.otf', 'font/otf'), '/gate_ui_medium.otf': ('gate_ui_medium.otf', 'font/otf'), '/screen.jpg': ('screen.jpg', 'image/jpeg'), '/screen_en.jpg': ('screen_en.jpg', 'image/jpeg'),
@@ -71,8 +71,8 @@ def remember(**new):
 
 
 def firmware():
-    """The folder with G100DLDR.BIN and NOVALUTS.BIN: in a release firmware/, in the source tree what was built last, or dist/gate-1.0."""
-    for d in (HERE / 'firmware', TOP / 'port' / 'developer' / 's9_bridge' / 'arm' / 'standard', TOP / 'dist' / 'gate-1.0', TOP / 'dist' / 'gate-0.9', TOP / 'dist' / 'gate-0.8', TOP / 'dist' / 'gate-0.7', TOP / 'dist' / 'gate-0.6'):
+    """The folder with G100DLDR.BIN and NOVALUTS.BIN: in a release firmware/, in the source tree what was built last, or dist/gate-1.1."""
+    for d in (HERE / 'firmware', TOP / 'port' / 'developer' / 's9_bridge' / 'arm' / 'standard', TOP / 'dist' / 'gate-1.1', TOP / 'dist' / 'gate-1.0', TOP / 'dist' / 'gate-0.9', TOP / 'dist' / 'gate-0.8', TOP / 'dist' / 'gate-0.7', TOP / 'dist' / 'gate-0.6'):
         if card.version_of(d / card.LOADER):
             return d
     raise Stop('工具箱里没有固件。请重新下载完整的发布包。', 'The toolbox has no firmware in it. Please download the whole release again.')
@@ -87,7 +87,7 @@ def novaluts():
 
 def default_myluts():
     """Bundled 96-LUT master MYLUTS.BIN used when the user hasn't packed a custom one yet."""
-    for d in (HERE / 'firmware', TOP / 'dist' / 'gate-1.0'):
+    for d in (HERE / 'firmware', TOP / 'dist' / 'gate-1.1', TOP / 'dist' / 'gate-1.0'):
         if (d / 'MYLUTS.BIN').is_file():
             return d / 'MYLUTS.BIN'
     return None
@@ -529,7 +529,7 @@ def service():
 
 
 def usb_step(job, what, settle):
-    """One session with the camera in its service mode: 16 or 20 half words at most, all read back."""
+    """Single-session verified RAM or public-key write (with automatic resume if interrupted)."""
     import g100d_installer as inst
     for left in range(settle, 0, -1):
         if job.cancel:

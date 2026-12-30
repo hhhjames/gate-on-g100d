@@ -57,6 +57,15 @@ static FAST void box_stamp(int x, int y, u32 fg, u32 al)
 {
     int w = cov_w, h = cov_h;
     spent += (u32)(w * h);
+    if (g_half_y) {
+        int py0 = (y < 0 ? 0 : y) >> 1, py1 = (y + h - 1 >= GH ? GH - 1 : y + h - 1) >> 1;
+        for (int py = py0; py <= py1; py++) {
+            int j0 = (py << 1) - y, j1 = j0 + 1; if (j0 < 0) j0 = 0; if (j1 >= h) j1 = h - 1;
+            const u8 *c0 = cov + j0 * w, *c1 = cov + j1 * w; u32 *d = osd + py * GSTRIDE + x;
+            for (int i = 0; i < w; i++) { u32 cv = ((u32)c0[i] + (u32)c1[i]) >> 1; if (cv && x + i >= 0 && x + i < GW) d[i] = box_over_px(d[i], fg, mul255(cv, al)); }
+        }
+        return;
+    }
     for (int j = 0; j < h; j++) {
         if (y + j < 0 || y + j >= GH) continue;
         const u8 *c = cov + j * w; u32 *d = osd + (y + j) * GSTRIDE + x;
@@ -463,7 +472,8 @@ static FAST void draw_mini_box(int i, int id, int on)
     wipe(x - 1, y - 1, MBOX_W + 2, MBOX_H + 3);
     for (int j = 0; j < MBOX_H; j++) {
         int sy = y + j, by = 0;
-        u32 *d = osd + sy * GSTRIDE + x;
+        if (g_half_y && (sy & 1)) continue;
+        u32 *d = osd + (g_half_y ? (sy >> 1) : sy) * GSTRIDE + x;
         if (gbox) { by = (j * BOX_IMG_H) / MBOX_H; if (by >= BOX_IMG_H) by = BOX_IMG_H - 1; }
         for (int u = 0; u < MBOX_W; u++) {
             u32 c = gbox ? box_gbox_px(gbox, gpal, bx_tab[u], by) : mbox_px(&L, u, j);
@@ -474,7 +484,9 @@ static FAST void draw_mini_box(int i, int id, int on)
         }
     }
     for (int sj = 0; sj < 2; sj++) {
-        int sy = y + MBOX_H + sj; u32 *d = osd + sy * GSTRIDE + x; u32 s = shade[sy], sa = sj ? 55u : 115u;
+        int sy = y + MBOX_H + sj;
+        if (g_half_y && (sy & 1)) continue;
+        u32 *d = osd + (g_half_y ? (sy >> 1) : sy) * GSTRIDE + x; u32 s = shade[sy], sa = sj ? 55u : 115u;
         for (int u = 1; u < MBOX_W - 1; u++) d[u] = over(0x000000, sa, at_x(x + u, s));
     }
 
@@ -501,5 +513,6 @@ static FAST void draw_mini_box(int i, int id, int on)
                 box_badge_text(L.line2, s_len(L.line2) <= 3 ? 13 : 11, 8, ours(L.line2, FACE_LABEL) ? FACE_LABEL : FACE_TEXT, x + MBOX_W / 2, y2, MBOX_W - 6, f2, a2);
         }
     }
-    p_osd_clean(osd + (y - 1) * GSTRIDE + (x - 1), MBOX_W + 2, MBOX_H + 3);
+    if (g_half_y) p_osd_clean(osd + ((y - 1) >> 1) * GSTRIDE + (x - 1), MBOX_W + 2, (MBOX_H + 5) >> 1);
+    else p_osd_clean(osd + (y - 1) * GSTRIDE + (x - 1), MBOX_W + 2, MBOX_H + 3);
 }

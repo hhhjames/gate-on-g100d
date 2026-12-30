@@ -16,7 +16,7 @@
  * Every film keeps the values that were set for it. Both are kept in NOVA.CFG (film=, tune=). */
 enum { SETTLE = 120, RISE = 150, FRAME = 14, LOW = 156, HIGH = 188, FLOOR = 554, TALL = 160, HERO_X = 796, HERO_W = 152, HERO_CX = 46, ROWS = 7, G_MAX = 32, TABS = 12 };
 enum { FAV_X = 616, FAV_Y = 510, FAV_W = 164, FAV_H = 42 };
-enum { LIST_Y = 80, ROW_H = 62, NAME_X = 80, NAME_W = 272, CAN_X = 50, TOP_Y = 376, DOCK_Y = 568, TEXT_X = 32, TEXT_W = 396, SIDE_X = 436, TAPE_X = 688, MENU_X = 880, ENOUGH = 30000 };
+enum { LIST_Y = 80, ROW_H = 62, NAME_X = 80, NAME_W = 248, CAN_X = 50, TOP_Y = 376, DOCK_Y = 568, TEXT_X = 32, TEXT_W = 396, SIDE_X = 436, TAPE_X = 688, MENU_X = 880, ENOUGH = 22000 };
 enum { W_FILM, W_AMOUNT, W_WARM, W_CONTRAST, W_HIGH, W_SHADOW, W_SAT, W_GRAIN, W_N };
 static const char *const WORD_ZH[W_N] = { "胶片", "浓度", "冷暖", "对比", "高光", "阴影", "饱和", "颗粒" };
 static const char *const WORD_EN[W_N] = { "Film", "Amount", "Warmth", "Contrast", "Lights", "Darks", "Colour", "Grain" };
@@ -465,9 +465,15 @@ static FAST void draw_hero(void)                     /* solo authentic 35mm film
         g_target(t, 0, y0, HERO_W, bh, HERO_W); g_noclip();
         can_draw(id, &p);
         u32 *s = t;
-        for (int j = 0; j < bh; j++) { u32 *d = osd + (top + y0 + j) * GSTRIDE + x; for (int i = 0; i < HERO_W; i++, s++) d[i] = *s << 8 | *s >> 24; }
+        for (int j = 0; j < bh; j++) {
+            int ly = top + y0 + j;
+            if (g_half_y && (ly & 1)) { s += HERO_W; continue; }
+            u32 *d = osd + (g_half_y ? (ly >> 1) : ly) * GSTRIDE + x;
+            for (int i = 0; i < HERO_W; i++, s++) d[i] = *s << 8 | *s >> 24;
+        }
     }
-    p_osd_clean(osd + top * GSTRIDE + x, HERO_W, h);
+    if (g_half_y) p_osd_clean(osd + (top >> 1) * GSTRIDE + x, HERO_W, (h + 2) >> 1);
+    else p_osd_clean(osd + top * GSTRIDE + x, HERO_W, h);
 }
 static void draw_row(int i, int id, int on)
 {
@@ -481,8 +487,8 @@ static void draw_row(int i, int id, int on)
         wipe(4, y + 18, 22, 26);
         if (on && id >= 0) bag_draw_here(14, y + 31);     /* Brass Stud / Orange Pull / 3x3 Cells / Pearl / Daisy / Cherry! */
     }
-    bar(30, y + 1, 326, 1, BORDER, on ? 175 : 0);
-    bar(30, y + ROW_H - 2, 326, 1, BORDER, on ? 175 : 0);
+    bar(30, y + 1, 302, 1, BORDER, on ? 175 : 0);
+    bar(30, y + ROW_H - 2, 302, 1, BORDER, on ? 175 : 0);
     if (id < 0) { wipe(NAME_X, y + 2, NAME_W, ROW_H - 4); return; }
     if (!on) put_box(name_of(id), 24, 16, NAME_X, y + 2, NAME_W - 18, ROW_H - 4, 37, 205, INK);
     else { put_box(name_of(id), 28, 18, NAME_X, y + 2, NAME_W - 18, 34, 26, 255, INK); about(id, b); put_box(b, 17, 13, NAME_X, y + 36, NAME_W, ROW_H - 38, 18, 220, SUB); }
@@ -574,8 +580,8 @@ static void draw_list(void)
         put_box(cb, 15, 13, 28, 522, 48, 26, 18, 175, SUB); if (enough()) return;
     }
     if (changed(Z_BAR, 1u | (u32)first << 1 | (u32)cnt << 16 | (u32)cfg.theme << 28)) {
-        int h = ROWS * ROW_H, n = cnt - first < ROWS ? cnt - first : ROWS; wipe(366, LIST_Y, 3, h);
-        if (cnt > ROWS) { bar(367, LIST_Y, 1, h, BORDER, 120); bar(366, LIST_Y + h * first / cnt, 3, h * n / cnt, LIME, 220); }
+        int h = ROWS * ROW_H, n = cnt - first < ROWS ? cnt - first : ROWS; wipe(340, LIST_Y, 3, h);
+        if (cnt > ROWS) { bar(341, LIST_Y, 1, h, BORDER, 120); bar(340, LIST_Y + h * first / cnt, 3, h * n / cnt, LIME, 220); }
     }
     for (int i = 0; i < ROWS; i++) { draw_mini_box(i, first + i < cnt ? gal_item(gal_g, first + i) : -1, first + i == gal_sel); if (enough()) return; }
 }
@@ -586,7 +592,9 @@ static FAST void draw_tape(int n, int gap, int zero, int half)
     int five = zero < 0 ? 0 : zero, x0 = TAPE_X - half, w = 2 * half, off = half - tape * gap / 256, end = off + (n - 1) * gap, k0 = off < 0 ? -off / gap : 0;
 #define FADE(i, v) ((i) < 90 ? (v) * (i) / 90 : (i) > w - 90 ? (v) * (w - (i)) / 90 : (v))
     for (int r = 0; r < 44; r++) {
-        int y = TAPE_Y + r; u32 *d = osd + y * GSTRIDE + x0, s = shade[y], bg = bg_osd(s);
+        int y = TAPE_Y + r;
+        if (g_half_y && (y & 1) && r != 33) continue;
+        u32 *d = osd + (g_half_y ? (y >> 1) : y) * GSTRIDE + x0, s = shade[y], bg = bg_osd(s);
         for (int i = 0; i < w; i++) d[i] = bg;
         if (r == 33) for (int i = 10; i < w - 10; i++) d[i] = over(BORDER, (u32)FADE(i, 120), s);
         if (r >= 12 && r < 34) for (int k = k0; k < n; k++) {
@@ -601,7 +609,8 @@ static FAST void draw_tape(int n, int gap, int zero, int half)
         else if (r >= 8 && r < 35) for (int i = half - 2; i < half + 2; i++) d[i] = over(LIME, 255, 0);
     }
 #undef FADE
-    p_osd_clean(osd + TAPE_Y * GSTRIDE + x0, w, 44);
+    if (g_half_y) p_osd_clean(osd + (TAPE_Y >> 1) * GSTRIDE + x0, w, 22);
+    else p_osd_clean(osd + TAPE_Y * GSTRIDE + x0, w, 44);
 }
 static void draw_adjust(void)
 {
@@ -662,7 +671,7 @@ static void key(u32 k)
 static int t_down, t_x, t_y, t_x0, t_y0, t_moved;
 static void list_finger(int x, int y, int state)
 {
-    int left = t_x0 < 400 && t_y0 >= LIST_Y - 16 && t_y0 < DOCK_Y;
+    int left = t_x0 < 368 && t_y0 >= LIST_Y - 16 && t_y0 < DOCK_Y;
     if (state == 3) {
         if (!left) { if (ABS(x - t_x0) > 32 || ABS(y - t_y0) > 32) t_moved = 1; return; }
         if (!t_moved && ABS(x - t_x0) >= 70 && ABS(x - t_x0) > 2 * ABS(y - t_y0)) { gal_hop(x < t_x0 ? 1 : -1); t_moved = 2; return; }      /* one series for one stroke */
@@ -677,7 +686,7 @@ static void list_finger(int x, int y, int state)
     }
     int at = gal_sel / ROWS * ROWS + clampi((y - LIST_Y) / ROW_H, 0, ROWS - 1); if (at >= gal_grp[gal_g].count) return;
     if (at == gal_sel && gal_item(gal_g, at) == now_id()) {
-        if (x >= 316 && x < 368 && gal_grp[gal_g].kind != G_MINE && now_id() > 0) { in_or_out(); return; } /* tap pin badge: favorite/unfavorite! */
+        if (x >= 294 && x < 344 && gal_grp[gal_g].kind != G_MINE && now_id() > 0) { in_or_out(); return; } /* tap pin badge: favorite/unfavorite! */
         menu_close(); return;
     }
     gal_sel = at; later(); q_due = p_ticks() | 1u; apply();

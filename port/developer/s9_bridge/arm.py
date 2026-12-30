@@ -9,7 +9,7 @@ cc=tool+'gcc'
 def read(p):return p.read_text(encoding='utf8')
 def save(p,s):p.write_text(s,encoding='utf8');return p
 def make(name):
- slots=32 if name=='standard' else (int(name[5:]) if name.startswith('cache') else 0)
+ slots=16 if name=='standard' else (int(name[5:]) if name.startswith('cache') else 0)
  full=slots or name in ['menu','lean','trim']
  lean=slots or name in ['lean','trim']
  out=d/name;out.mkdir(exist_ok=True)
@@ -70,8 +70,15 @@ def make(name):
  ld=read(app/'src/g100d_v9.ld')
  if lean and name!='standard':ld=ld.replace('*cube.o(', '*s9.o(.bss.rows .bss.nv .bss.nvpg .bss.subs .bss.lab .bss.val)\n        *cube.o(')
  if slots:
-
-  ld=ld.replace('    /* Diagnostic state','''    .far_ldr (NOLOAD) : { . = ALIGN(64); __far_ldr_start = .; *can_g100d_generated.o(.bss.cols) . = ALIGN(64); __far_ldr_end = .; } > LDR
+  if name=='standard':
+   ld=ld.replace('        KEEP(*(.bss.state))\n        . = ALIGN(64);','        KEEP(*(.bss.state))\n        . = ALIGN(64);\n        *can_g100d_generated.o(.bss.cols)')
+   ld=ld.replace('    /* Diagnostic state','''    .far_ldr (NOLOAD) : { __far_ldr_start = .; __far_ldr_end = .; } > LDR
+    .glyphcache (NOLOAD) : { __cache_start = .; *(.glyphcache) __cache_end = .; } > LDR
+    .soundram (NOLOAD) : { *(.soundram) __sound_end = .; } > LDR
+    ASSERT(__sound_end <= 0x053E50C0,"Glyph scratch or shutter sound overlaps diagnostic state")
+    /* Diagnostic state''')
+  else:
+   ld=ld.replace('    /* Diagnostic state','''    .far_ldr (NOLOAD) : { . = ALIGN(64); __far_ldr_start = .; *can_g100d_generated.o(.bss.cols) . = ALIGN(64); __far_ldr_end = .; } > LDR
     .glyphcache (NOLOAD) : { __cache_start = .; *(.glyphcache) __cache_end = .; } > LDR
     .soundram (NOLOAD) : { *(.soundram) __sound_end = .; } > LDR
     ASSERT(__sound_end <= 0x053E50C0,"Glyph scratch or shutter sound overlaps diagnostic state")

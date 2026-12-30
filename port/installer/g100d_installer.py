@@ -47,8 +47,8 @@ from ram_image import (  # noqa: E402
     whitelist_check,
 )
 
-MAX_WRITES_PER_SESSION = 20
-MAX_KEY_WRITES_PER_SESSION = 16
+MAX_WRITES_PER_SESSION = len(EXPECTED_HALFWORDS)
+MAX_KEY_WRITES_PER_SESSION = 32
 DEFAULT_SETTLE_SECONDS = 90
 DEFAULT_WRITE_DELAY = 0.075
 
@@ -521,9 +521,9 @@ def cmd_ram(args) -> int:
 
 def cmd_flash_key(args) -> int:
     print("=" * 68)
-    print(" Flash 路线 · 第 1 步的 RAM 准备（R2，分 2 轮写入；尚未写 Flash）")
+    print(" Flash 路线 · 第 1 步的 RAM 准备（R2，单轮写入，支持断点续传；尚未写 Flash）")
     print("=" * 68)
-    print("本命令把项目公钥分两轮（16+16 半字）写入 RAM 验签位置，支持断点续传；")
+    print("本命令把项目公钥（32 半字）一次性写入 RAM 验签位置，若中途断开支持断点续传；")
     print("全部写完后拔掉 USB，不要断电，直接按回放键运行 SD 卡上的第 1 个升级包。")
     print("进入工程模式前，请先确认相机的 Fn4 按钮功能已设为 AF/AE LOCK。")
     if not _ask_ready("确认相机已在工程模式、已插好含 key 阶段包的 SD 卡。"):

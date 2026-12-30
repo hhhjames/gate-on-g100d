@@ -990,8 +990,9 @@ static int render_nova_front(void)
  body=s[i:j].replace('continue;','return 1;')
  body=body.replace('if (!g_state.menu_open && g_hold_active &&', '''int resume=s9_native_poll(g_ticks_ms);
         u32 om=g_open_mode;
+        int short_mode=(nova_trig_mode == 1 && nova_trig_mask() != GKEY_CENTER && *(volatile u32 *)0x06A41D8Cu == 1u);
         if(s9_native_active()){g_hold_active=0;om=g_open_mode=0;}
-        if (resume || om || (!g_state.menu_open && g_hold_active &&''').replace('>= 550u) {','>= GD_HOLD_MS)) {')
+        if (resume || om || (!g_state.menu_open && !short_mode && g_hold_active &&''').replace('>= 550u) {','>= GD_HOLD_MS)) {')
  body=body.replace('            g_wait_release = 1u;','            if (g_prev_held) g_wait_release = 1u;')
  body=body.replace('            nova_sleep(20); /* let any in-flight disp_swap finish reading chip slot */\n            can_lease(1);\n            menu_open();','''            nova_sleep(20); /* let any in-flight disp_swap finish reading chip slot */
             can_lease(1);
@@ -1059,6 +1060,22 @@ static int render_nova_front(void)
                     }
                 }
             }''')
+ edit('    int tid = acre_tsk(&g_ctsk);', '''    /* G100D V1.5 stock firmware creates fixed task IDs 1..233 via cre_tsk (0x04BA50B4).
+     * Allocate descending from max_tasks (0x06A4C51C, >233) via cre_tsk so NOVA never collides
+     * with lazily-created stock tasks; fall back to acre_tsk if unavailable. */
+    typedef int (*cre_tsk_fn_t)(int, const g100d_ctsk_t *);
+    const cre_tsk_fn_t g100d_cre_tsk = (cre_tsk_fn_t)((G100D_PROG_BASE + 0x1250B4u) | 1u);
+    int tid = 0;
+    u32 max_tid = *(volatile u32 *)0x06A4C51Cu;
+    if (max_tid > 233u && max_tid <= 511u) {
+        for (u32 cand = max_tid; cand > 233u; cand--) {
+            if (g100d_cre_tsk((int)cand, &g_ctsk) == 0) {
+                tid = (int)cand;
+                break;
+            }
+        }
+    }
+    if (tid <= 0) tid = acre_tsk(&g_ctsk);''')
  edit('    u32 last_draw = 0u;','    last_draw = 0u;')
  edit('static void nova_task(u32 exinf)', '''static __attribute__((noinline)) void wait_shooting(void)
 {
@@ -1067,7 +1084,9 @@ static int render_nova_front(void)
 static u32 last_draw, g_open_app;
 __attribute__((noinline)) int gd_menu_step(void)
 {
-        if (g_shutter_exit || (g_state.menu_open && !s9_native_active() && *(volatile u32 *)0x06A41D8Cu != g_open_app)) {
+        if (g_shutter_exit ||
+            (g_state.menu_open && *(volatile u32 *)0x06A41D94u == 6u) ||
+            (g_state.menu_open && !s9_native_active() && *(volatile u32 *)0x06A41D8Cu != g_open_app)) {
             g_shutter_exit = 0u;
             if (menu_is_open()) menu_close();
             g_state.menu_open = 0u;

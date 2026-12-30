@@ -7,6 +7,20 @@
 #define SHUTTER_BITS (GKEY_SHUTTER_HALF | GKEY_SHUTTER_FULL)
 #define ARROW_BITS  (GKEY_UP | GKEY_DOWN | GKEY_LEFT | GKEY_RIGHT)
 static u32 g_blocked;                       /* the opening key while the camera must not see it */
+static volatile u32 g_short_pass;           /* 1=short-press trigger handed off to stock hold / combo */
+extern int nova_trig_mode;
+
+static u32 nova_trig_mask(void)
+{
+    switch (cfg.open_combo) {
+    case 0: return GKEY_CENTER;
+    case 2: return GKEY_FN1;        /* Physical Fn1 (top Exp Comp):    0x00080000 */
+    case 3: return GKEY_DEL;        /* Physical Fn2 (back Q.MENU/Del): 0x00000080 */
+    case 4: return 0x00004000u;     /* Physical Fn3 (top LVF switch):  0x00004000 */
+    case 5: return GKEY_FN4;        /* Physical Fn4 (top Send/AF-AE):  0x00400000 */
+    default: return GKEY_DISP;
+    }
+}
 
 static void kbuf_keep(u32 *kbuf, u32 mask) { for (int i = 0; i < 4; i++) kbuf[i] &= mask; }
 
@@ -20,6 +34,7 @@ void key_scan_pre(u32 *kbuf)
         g_wait_release = 0u;
         g_hold_active = 0u;
         g_blocked = 0u;
+        g_short_pass = 0u;
         g_chip_ready = 0u;
         return;
     }
@@ -37,6 +52,7 @@ void key_scan_pre(u32 *kbuf)
 
     if (g_state.menu_open) {
         g_blocked = 0u;
+        g_short_pass = 0u;
         if (held & SHUTTER_BITS) {
             g_shutter_exit = 1u;
             g_wait_release = 0u;
@@ -66,52 +82,111 @@ void key_scan_pre(u32 *kbuf)
 
     if (g_wait_release) {
         kbuf_keep(kbuf, 0u);
+        g_short_pass = 0u;
         if (!(held & ~DIAL_BITS)) { g_wait_release = 0u; g_blocked = 0u; }
         return;
     }
     if (s9_native_active() || p_recording()) {
         g_hold_active = 0u;
         g_blocked = 0u;
-        return;
-    }
-    /* EVF safety guard: if EVF is actively swapping and LCD is asleep, never swallow keys for an invisible LCD menu. */
-    if (g_evf_swap_calls && (g_ticks_ms - g_last_evf_ms) < 500u && (g_ticks_ms - g_last_lcd_ms) > 500u) {
-        g_hold_active = 0u;
-        g_blocked = 0u;
+        g_short_pass = 0u;
         return;
     }
 
-    u32 trig = (cfg.open_combo == 0) ? GKEY_CENTER : (cfg.open_combo == 2 ? GKEY_FN1 : GKEY_DISP);
-    int s9_ready = s9_enabled && (*(volatile u32 *)0x06A41D8Cu == 1u);
+    u32 trig = nova_trig_mask();
+    u32 app_now = *(volatile u32 *)0x06A41D8Cu;
+    int short_mode = (nova_trig_mode == 1 && trig != GKEY_CENTER && app_now == 1u);
+    int s9_ready = s9_enabled && (app_now == 1u);
     /* S9: a short MENU on live view opens the S9 menu. */
     if (s9_ready && trig != GKEY_CENTER && (held & ~prev & GKEY_CENTER)) {
         g_open_mode = 1u;
         g_wait_release = 1u;
         g_hold_active = 0u;
         g_blocked = 0u;
+        g_short_pass = 0u;
         kbuf_keep(kbuf, 0u);
         return;
     }
-    /* Holding the opening key opens NOVA; until that is decided the camera does not see the key. */
+    if (!short_mode) {
+        g_short_pass = 0u;
+        /* Holding the opening key opens NOVA; until that is decided the camera does not see the key. */
+        if (!g_blocked) {
+            if (held == trig && (kbuf[1] & trig) && !prev) {
+                g_blocked = trig;
+                g_hold_t0 = g_ticks_ms;
+                g_hold_active = 1u;
+                kbuf_keep(kbuf, ~trig);
+            }
+            return;
+        }
+        u32 key = g_blocked;
+        int tap = g_hold_active && !held && (kbuf[3] & key);
+        kbuf_keep(kbuf, ~key);
+        if (held != key) g_hold_active = 0u;            /* released, or another key or the dial joined in */
+        if (!held) g_blocked = 0u;
+        if (!tap) return;
+        if (s9_ready && key == GKEY_CENTER) {
+            g_open_mode = 1u;
+        } else {
+            kbuf[1] |= key;                             /* the whole tap in this one packet: pressed and released */
+            kbuf[2] &= ~key;
+            kbuf[3] |= key;
+        }
+        return;
+    }
+
+    /* Short-press mode (DISP/Fn1..Fn4 on live view): quick tap (<380 ms) opens Gate;
+     * holding >=380 ms or combining with another key (e.g. Fn4+S1) hands off cleanly to stock. */
     if (!g_blocked) {
         if (held == trig && (kbuf[1] & trig) && !prev) {
             g_blocked = trig;
             g_hold_t0 = g_ticks_ms;
             g_hold_active = 1u;
+            g_short_pass = 0u;
             kbuf_keep(kbuf, ~trig);
         }
         return;
     }
     u32 key = g_blocked;
-    int tap = g_hold_active && !held && (kbuf[3] & key);
-    kbuf_keep(kbuf, ~key);
-    if (held != key) g_hold_active = 0u;            /* released, or another key or the dial joined in */
-    if (!held) g_blocked = 0u;
-    if (!tap) return;
-    if (s9_ready && key == GKEY_CENTER) {
-        g_open_mode = 1u;
-    } else {
-        kbuf[1] |= key;                             /* the whole tap in this one packet: pressed and released */
-        kbuf[3] |= key;
+    if (held == key) {
+        if (!g_short_pass && (g_ticks_ms - g_hold_t0) >= 380u) {
+            g_short_pass = 1u;
+            kbuf[0] |= key;
+            kbuf[1] |= key;
+        }
+        if (!g_short_pass) kbuf_keep(kbuf, ~key);
+        return;
+    }
+    if (!held && (kbuf[3] & key)) {
+        int was_pass = (int)g_short_pass;
+        u32 dt = g_ticks_ms - g_hold_t0;
+        g_hold_active = 0u;
+        g_blocked = 0u;
+        g_short_pass = 0u;
+        if (!was_pass) {
+            if (dt < 380u) {
+                g_open_mode = 2u;
+                kbuf_keep(kbuf, ~key);
+            } else {
+                kbuf[0] &= ~key;
+                kbuf[1] |= key;
+                kbuf[2] &= ~key;
+                kbuf[3] |= key;
+            }
+        }
+        return;
+    }
+    if (!g_short_pass && (held & key)) {
+        /* Combo with another key (e.g. Fn4 + S1): immediately hand key off to stock. */
+        g_short_pass = 1u;
+        g_hold_active = 0u;
+        kbuf[0] |= key;
+        kbuf[1] |= key;
+        return;
+    }
+    if (!(held & key)) {
+        g_hold_active = 0u;
+        g_blocked = 0u;
+        g_short_pass = 0u;
     }
 }

@@ -34,7 +34,7 @@ PRESS, REPEAT, RELEASE, CLICK = range(4)
 FIRMWARE = {0x4E64968: 'fs_open', 0x4E64B26: 'fs_read', 0x4E64B64: 'fs_write', 0x4E64B18: 'fs_close',
             0x4E64BA0: 'fs_seek', 0x4D4DCE4: 'fs_get_volume', 0x4D4D88C: 'fs_find', 0x4D4DA06: 'fs_find_close',
             0x4F24050: 'cache', 0x4F24164: 'cache', 0x4F24278: 'cache', 0x4D7A588: 'memcpy', 0x4D7A680: 'irq_lock',
-            0x4D7A68C: 'irq_restore', 0x4D7A7E4: 'dly_tsk', 0x4BA4DC8: 'acre_tsk', 0x4C023DC: 'vis', 0x4C02980: 'vis',
+            0x4D7A68C: 'irq_restore', 0x4D7A7E4: 'dly_tsk', 0x4BA4DC8: 'acre_tsk', 0x4BA50B4: 'cre_tsk', 0x4C023DC: 'vis', 0x4C02980: 'vis',
             0x4C02416: 'vis', 0x4E1DCC0: 'ui_send', 0x5417E36: 'font', 0x54F3252: 'swap', 0x4C37A8A: 'vis'}
 SITES = {0x4C7239A: (0xF7FF, 0xFAD7), 0x4D22D1A: (0xF7FD, 0xFEE5), 0x4C02520: (0xF196, 0xFEFB),
          0x4E8C636: (0xF7FF, 0xFD65), 0x4E8CCD0: (0xF7FF, 0xFA18), 0x4E8C5F4: (0xF7E4, 0xFD92),
@@ -82,6 +82,9 @@ class Camera:
             u.mem_write(addr, struct.pack('<2H', *hw))
         u.mem_write(APP, (out / 'G100DLDR.BIN').read_bytes())
         self.put(0x84752D4, 1), self.put(0x519FCB0, 1)
+        self.put(0x84753F4, 0)
+        self.put(0x6A4C51C, 236)
+        self.put(0x6A41D94, 0)
         self.put(0x8623328 + 0x2C, MGR)
         u.mem_write(MGR + 0xE, struct.pack('<H', 1))
         self.put(MGR + 0x10, FB), self.put(MGR + 0x14, FB + 0x400000)
@@ -159,6 +162,11 @@ class Camera:
     def _acre_tsk(self, a, *_):
         self.entry = self.num(a + 8) & 0xFFFFFFFF
         return 7
+
+    def _cre_tsk(self, tid, desc, *_):
+        self.entry = self.num(desc + 8) & 0xFFFFFFFF
+        self.tid = tid
+        return 0
 
     def _memcpy(self, a, b, c, _):
         self.u.mem_write(a, bytes(self.u.mem_read(b, c)))
@@ -266,7 +274,8 @@ class Camera:
         return f'{pc:#x} ({near[1]}+{pc - near[0]:#x})'
 
     def boot(self, ms=3000):
-        assert self.call('g100d_main', 1) == 7
+        tid = self.call('g100d_main', 1)
+        assert tid in (7, 236), tid
         u = self.u
         u.reg_write(UC_ARM_REG_R0, 0)
         u.reg_write(UC_ARM_REG_SP, TASK_STACK)

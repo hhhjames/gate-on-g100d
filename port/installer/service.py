@@ -30,12 +30,13 @@ class Service:
     a fresh instance after the camera has been power-cycled.
     """
 
-    def __init__(self, pid: int | None = None, *, timeout_ms: int = 3000):
+    def __init__(self, pid: int | None = None, *, timeout_ms: int = 3000, setup_delay: float = 0.03):
         import usb.core
         import usb.util
 
         self.core, self.util = usb.core, usb.util
         self.timeout_ms = timeout_ms
+        self.setup_delay = setup_delay
         try:
             import libusb_package
             backend = libusb_package.get_libusb1_backend()
@@ -87,6 +88,8 @@ class Service:
         self.close()
 
     def _setup(self, index: int) -> None:
+        if index == 1 and self.setup_delay > 0:
+            time.sleep(self.setup_delay)
         self.dev.ctrl_transfer(0x40, 0x00, 0x0000, index, None, timeout=self.timeout_ms)
 
     @staticmethod
