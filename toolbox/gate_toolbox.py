@@ -72,14 +72,14 @@ def remember(**new):
 
 def firmware():
     """The folder with G100DLDR.BIN and NOVALUTS.BIN: in a release firmware/, in the source tree what was built last, or dist/gate-1.1."""
-    for d in (HERE / 'firmware', TOP / 'port' / 'developer' / 's9_bridge' / 'arm' / 'standard', TOP / 'dist' / 'gate-1.1', TOP / 'dist' / 'gate-1.0', TOP / 'dist' / 'gate-0.9', TOP / 'dist' / 'gate-0.8', TOP / 'dist' / 'gate-0.7', TOP / 'dist' / 'gate-0.6'):
+    for d in (HERE / 'firmware', TOP / 'port' / 'developer' / 's9_bridge' / 'arm' / 'standard', TOP / 'dist' / 'gate-1.1'):
         if card.version_of(d / card.LOADER):
             return d
     raise Stop('工具箱里没有固件。请重新下载完整的发布包。', 'The toolbox has no firmware in it. Please download the whole release again.')
 
 
 def novaluts():
-    for d in (HERE / 'firmware', TOP / 'port' / 'dist' / 'firmware-v0.913'):
+    for d in (HERE / 'firmware', TOP / 'dist' / 'gate-1.1'):
         if (d / 'NOVALUTS.BIN').is_file():
             return d / 'NOVALUTS.BIN'
     return None
@@ -87,7 +87,7 @@ def novaluts():
 
 def default_myluts():
     """Bundled 96-LUT master MYLUTS.BIN used when the user hasn't packed a custom one yet."""
-    for d in (HERE / 'firmware', TOP / 'dist' / 'gate-1.1', TOP / 'dist' / 'gate-1.0'):
+    for d in (HERE / 'firmware', TOP / 'dist' / 'gate-1.1'):
         if (d / 'MYLUTS.BIN').is_file():
             return d / 'MYLUTS.BIN'
     return None

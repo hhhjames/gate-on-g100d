@@ -42,21 +42,21 @@
   "app_assets": [
     {
       "id": "app",
-      "relative_path": "dist/firmware-v0.913/G100DLDR.BIN",
+      "relative_path": "../dist/gate-1.1/G100DLDR.BIN",
       "target_name": "G100DLDR.BIN",
-      "version": "V0.913 Preview",
-      "size": 279828,
-      "sha256": "a689e068c0a1e47ecc652f3f73fb3ff74b8e9e075cfb370d28bfb1e730b580a2",
+      "version": "Gate 1.1",
+      "size": 362696,
+      "sha256": "3eb77780136443a3d7a5c3726e52c46ae47b40c20987503d00618fe354df326f",
       "required_for_boot": true
     },
     {
       "id": "optional_luts",
-      "relative_path": "dist/firmware-v0.913/NOVALUTS.BIN",
+      "relative_path": "../dist/gate-1.1/NOVALUTS.BIN",
       "target_name": "NOVALUTS.BIN",
       "size": 721120,
       "sha256": "bd14acf9eec5be24b6e6ba1f49c0d7b253ea66fe0b229aa640fe01d9875343a8",
       "required_for_boot": false,
-      "description_zh": "可选资源包；提供 326 条额外胶片 LUT。核心 NOVA 可无包启动。"
+      "description_zh": "可选资源包；提供 326 条额外胶片 LUT。核心 Gate 可无包启动。"
     }
   ]
 }

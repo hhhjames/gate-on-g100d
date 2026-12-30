@@ -26,6 +26,8 @@ Upstream `SodaPromise/nova-on-g100d` V0.914 (`cb248b6f`) parity + EVF 3-mode ali
   - Moved `*can_g100d_generated.o(.bss.cols)` into `.bss` and tuned RLE cache (`48` slots / `8 KiB`) + `ENOUGH=22000`: image `362,696 B`, **`11,136 B` free after scratch/sound**, `.bss` `16,128 B` free, `FARPOOL` `5,504 B` free, peak stretch **`5.1 M` instructions** (< 6.0 M).
 - **Brand Identity (`tools/gen_brand_assets.py`, `toolbox/make_icon.py`):**
   - Added reproducible font-independent `<path>` SVGs (`docs/images/logo-dark.svg`, `docs/images/logo-light.svg`) and refreshed Dark EVF `片门 GATE` toolbox icon.
+- **Repository Cleanup:**
+  - Removed legacy `dist/gate-{0.6,0.9,1.0}/` and upstream `port/dist/firmware-v0.913/`; updated `flash_manifest.json` `app_assets`, `camera.py`, `gate_toolbox.py`, and `test_installer.py` to point exclusively to `dist/gate-1.1/` (`packages` Flash container hashes preserved untouched).
 
 ## V0.913 mod 12 / Gate 1.0 + Gate Toolbox 1.5 (2026-12-29, `standard` only)
 

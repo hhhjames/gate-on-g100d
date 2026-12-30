@@ -155,7 +155,7 @@ If asked to modify code in this repo:
    python -B port/developer/s9_bridge/gate_font.py
    ```
    (`gate_font.py` pulls full Glow Sans SC Medium outlines from `toolbox/web/gate_ui_medium.otf`, falling back to `design/ui2/fonts.json`.) Non-displayed UTF-8 matching literals in scanned C files must use `\x..` escapes so `gate_font.py` does not attempt to look up undisplayed glyphs.
-5. **Keep `port/dist/firmware-v0.913/` and `port/installer/flash_manifest.json` untouched** so `test_installer.py` stays 19/19 PASS.
+5. **Keep `port/installer/flash_manifest.json` `packages` hashes (`key`/`loader`/`restore`) untouched**; legacy `port/dist/firmware-v0.913/` and `dist/gate-{0.6,0.9,1.0}/` have been removed and `app_assets` now point exclusively to `dist/gate-1.1/` so `test_installer.py` stays 19/19 PASS.
 6. **Mandatory verification before shipping any change:**
    - Firmware changes: `python -B port/developer/s9_bridge/arm.py standard` + `python -B port/developer/tests/run.py standard` (93/93 PASS, longest tick stretch < 6.0 M instructions).
    - Toolbox changes: `python -B toolbox/tests/test_toolbox.py` (34/34 PASS) + `node --check toolbox/web/app.js`.
