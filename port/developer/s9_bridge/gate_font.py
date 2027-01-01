@@ -18,13 +18,13 @@ from fontTools.ttLib import TTFont
 
 HERE = Path(__file__).resolve().parent
 DESIGN = HERE.parents[2] / 'design'
-SOURCES = 'gate_main.c gate_g100d.inc gate_menu.inc gate_rows.inc gate_i18n.c feat_g100d.c gate_tables.inc'.split()
+SOURCES = 'gate_main.c gate_g100d.inc gate_films.inc gate_menu.inc gate_rows.inc gate_i18n.c feat_g100d.c gate_tables.inc'.split()
 LATIN = ''.join(chr(c) for c in range(33, 127) if chr(c) not in '"$;<=>@[\\]^_`{|}~') + '·−×'
 LABEL = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789-.+/'
 
 
-def outline(font, cp, tabular):
-    error = 3.0 if cp > 0x3000 else 1.2                # thousandths of an em
+def outline(font, cp, tabular, error=0):
+    error = error or (3.0 if cp > 0x3000 else 1.2)     # thousandths of an em
     glyphs, name = font.getGlyphSet(), font.getBestCmap()[cp]
     name = tabular.get(name, name)
     pen = DecomposingRecordingPen(glyphs)
@@ -36,8 +36,11 @@ def outline(font, cp, tabular):
         elif op == 'lineTo':
             cur.append((*args[0], 1))
         elif op == 'qCurveTo':
-            assert args[-1] is not None
-            cur += [(*p, 0) for p in args[:-1]] + [(*args[-1], 1)]
+            if args[-1] is None:                       # a contour without a point on the curve: begin half way between two controls
+                (ax, ay), (bx, by) = args[0], args[-2]
+                cur = [((ax + bx) / 2, (ay + by) / 2, 1)] + [(*p, 0) for p in args[:-1]]
+            else:
+                cur += [(*p, 0) for p in args[:-1]] + [(*args[-1], 1)]
         elif op in ('closePath', 'endPath'):
             pts = [(round(x * k), round(y * k), on) for x, y, on in cur]
             if len(pts) > 1 and pts[0][:2] == pts[-1][:2] and pts[-1][2]:

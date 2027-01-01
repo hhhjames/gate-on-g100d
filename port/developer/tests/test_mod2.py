@@ -178,7 +178,7 @@ def test_livend_tripod_autostop_zero_keys(target):
 
 
 def test_evf_guard_does_not_swallow_keys(target):
-    """Gate 1.1 supports native EVF UI: EVF swaps stay tracked and Gate opens cleanly on EVF mode."""
+    """Gate supports native EVF UI: EVF swaps stay tracked and Gate opens cleanly on EVF mode."""
     cam = Camera(target).boot(1500)
     evf_mgr = MGR + 0x100
     cam.put(MGR + 4, 0x11111111)

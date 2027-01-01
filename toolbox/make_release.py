@@ -70,7 +70,8 @@ def licences(out):
         (out / f'{name}.txt').write_text(more + '\n\n'.join(f'==== {p.name}\n\n{p.read_text("utf8", "replace")}' for p in found), 'utf8')
     for src, name in ((HERE / 'web' / 'gate_ui-OFL.txt', 'GlowSans-OFL.txt'), (HERE / 'films' / 'README.md', 'gate-films.md'), (TOP / 'tools' / 'shutter' / 'CREDITS.md', 'shutter-sounds.md'), (TOP / 'LICENSE', 'Gate-LICENSE.txt'),
                       (TOP / 'port' / 'LICENSE', 'Gate-LICENSE.txt'), (TOP / 'THIRD_PARTY_NOTICES.md', 'THIRD_PARTY_NOTICES.md'), (TOP / 'port' / 'THIRD_PARTY_NOTICES.md', 'THIRD_PARTY_NOTICES.md'),
-                      (TOP / 'core' / 'LICENSE', 'NOVA-LICENSE.txt')):
+                      (TOP / 'core' / 'LICENSE', 'NOVA-LICENSE.txt'),
+                      (TOP / 'port' / 'developer' / 'licenses' / 'GateSkin-Fonts-OFL.txt', 'GateSkin-Fonts-OFL.txt')):
         if src.is_file():
             shutil.copyfile(src, out / name)
 
@@ -93,7 +94,8 @@ def main():
     fw = app / 'toolbox' / 'firmware'
     fw.mkdir()
     shutil.copyfile(toolbox.firmware() / 'G100DLDR.BIN', fw / 'G100DLDR.BIN')
-    shutil.copyfile(toolbox.novaluts(), fw / 'NOVALUTS.BIN')
+    for n in toolbox.card.ALONG:
+        shutil.copyfile(toolbox.bundled(n), fw / n)
     if toolbox.default_myluts():
         shutil.copyfile(toolbox.default_myluts(), fw / 'MYLUTS.BIN')
     runtime(out / 'runtime')
@@ -103,7 +105,7 @@ def main():
     subprocess.run([str(csc), '/nologo', '/target:winexe', '/optimize', f'/win32icon:{HERE / "icon.ico"}', '/r:System.Windows.Forms.dll', f'/out:{out / (a.name + ".exe")}', str(HERE / 'launcher.cs')], check=True)
     # does it stand on its own? Without the environment of this computer's Python
     check = 'import gate_toolbox as t, sounds, luts, packs, make_luts, lut_box, usb.core, libusb_package, service, g100d_installer, sys; assert libusb_package.get_libusb1_backend(); ' \
-            'assert len(t.sound_list()["items"]) == 4 and len(t.sound_list()["more"]) == 6; assert t.lut_list()["films"] and t.lut_list()["world"] and len(packs.licences(t.TOP)) == 4; ' \
+            'assert len(t.sound_list()["items"]) == 4 and len(t.sound_list()["more"]) == 6; assert t.lut_list()["films"] and t.lut_list()["world"] and len(packs.licences(t.TOP)) == 5; ' \
             'bad = [m.__file__ for m in list(sys.modules.values()) if getattr(m, "__file__", None) and not m.__file__.lower().startswith(sys.argv[1].lower())]; assert not bad, bad'
     with tempfile.TemporaryDirectory() as tmp:
         env = {k: v for k, v in os.environ.items() if not k.startswith(('PYTHON', 'GATE_'))}

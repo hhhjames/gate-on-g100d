@@ -205,8 +205,8 @@ class FlashCardTests(unittest.TestCase):
     def test_manifest_matches_bundled_assets(self):
         manifest = inst.verify_flash_assets()
         self.assertEqual([p["id"] for p in manifest["packages"]], ["key", "loader", "restore"])
-        self.assertEqual(manifest["app_assets"][0]["version"], "Gate 1.1")
-        self.assertEqual(manifest["app_assets"][0]["sha256"], "d17082412c5d978d9f983b8ed3c3e0045200c22e8ca41fa9d47e35732c7d3851")
+        self.assertEqual(manifest["app_assets"][0]["version"], "Gate 1.2")
+        self.assertEqual(manifest["app_assets"][0]["sha256"], "196e6a516a646c38f30f7c2d13dc2b0e508db43f092062f5b13a04d781f65701")
         self.assertTrue(manifest["app_assets"][1]["required_for_boot"] is False)
 
     def test_card_staging_each_step(self):
@@ -258,7 +258,7 @@ class FlashCardTests(unittest.TestCase):
             root = Path(td)
             (root / "DCIM").mkdir()
             written = inst.prepare_ram_card(root)
-            self.assertEqual({p.name for p in written}, {"G100DLDR.BIN", "NOVALUTS.BIN"})
+            self.assertEqual({p.name for p in written}, {"G100DLDR.BIN", "NOVALUTS.BIN", "GATESKIN.BIN"})
             self.assertEqual(hashlib.sha256((root / "G100DLDR.BIN").read_bytes()).hexdigest(), manifest["app_assets"][0]["sha256"])
             self.assertEqual(hashlib.sha256((root / "NOVALUTS.BIN").read_bytes()).hexdigest(), manifest["app_assets"][1]["sha256"])
             (root / "NOVA.CFG").write_text("keep me", encoding="utf-8")

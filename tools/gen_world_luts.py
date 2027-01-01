@@ -1,4 +1,4 @@
-"""Generate the curated 96-LUT global master & LUMIX Lab community collection (`toolbox/films/world-luts.zip`)
+"""Generate the curated 112-LUT global master & LUMIX Lab community collection (`toolbox/films/world-luts.zip`)
 calibrated specifically for the Panasonic DC-G100D 9x9x9 6-bit hardware LUT pipeline,
 with bespoke authentic retro film-box & creator-card covers (`.box`, 1,572 B each) and precomputed anti-banding `.tab` tables.
 
@@ -269,10 +269,11 @@ def apply_recipe(grid, **p):
     return np.clip(x, 0.0, 1.0)
 
 
-# ---- 96 Curated Global Master, LUMIX Lab & Community LUTs across 12 Clean Categories ----
-# Exact 96/96 capacity of Gate MYLUTS.BIN! Every series <= 19 UTF-8 bytes, every name <= 19 UTF-8 bytes, zero duplicates!
+# ---- 112 Curated Global Master, LUMIX Lab & Community LUTs across 14 Clean Categories ----
+# The card takes 128 since Gate 1.2 (96 before). New series go to the end: a camera remembers its LUT by number. Every series <= 19 UTF-8 bytes, every name <= 19 UTF-8 bytes, zero duplicates!
 # box_style: (style_kind, bg_hex, band_hex, accent_hex, text_hex, badge_top, badge_big, badge_sub)
 
+NEW_SERIES = ('国民胶卷', '传奇胶卷')                      # since Gate 1.2
 RECIPES = [
     # ==== 1. LUMIX 精选 (10: LUMIX Lab / Reddit r/Lumix / 小红书口碑榜首) ====
     ('LUMIX 精选', '安大略湖', 'LUMIX Lab 全球高赞榜首（Ross Ontario 风格）：柯达感青蓝通透晴空、暖琥珀高光与明快街头反差', 'LUMIX Lab Ontario Style',
@@ -847,6 +848,97 @@ RECIPES = [
     ('经典胶卷', '意大利 P30', '费里尼与帕索里尼 60 年代黑白电影卷：丝绒漆黑暗部与清脆银白层次', 'FILM Ferrania P30',
      ('ferrania', '#121316', '#C8CACD', '#CC2428', '#FFFFFF', 'FERRANIA', 'P30', 'ALPHA 80'),
      dict(bw=(0.24, 0.52, 0.24), bw_contrast=1.38, bw_pivot=0.45, bw_toe=-0.026, bw_shoulder=0.18)),
+
+    # ==== 13. 国民胶卷 (8: Gate 1.2 新增，街边冲印店里的那些名字) ====
+    ('国民胶卷', '柯达 CP200', '易拍 200（ColorPlus 200）：暖黄底色、略微褪色的低饱和与老照片味道，晴天街头最耐看', 'Kodak ColorPlus 200',
+     ('kodak', '#F4BE1E', '#D8432B', '#F7F1E2', '#1B1814', 'KODAK', 'CP200', 'COLOR+'),
+     dict(contrast=1.04, pivot=0.47, toe=0.030, shoulder=0.24, sat=0.96, vib=0.06, gain=(1.034, 0.998, 0.944), hi_desat=0.12,
+          hsl=[(48, -6, 0.14, 0.03, 48), (8, -3, 0.18, 0.00, 44), (118, -4, -0.16, -0.05, 52), (208, -14, -0.06, 0.00, 50)],
+          sh_tint=(0.006, 0.000, 0.000), hi_tint=(0.030, 0.014, -0.018), white_cap=0.98)),
+
+    ('国民胶卷', '富士 C200', '富士入门卷：偏青的绿、清淡的天空和微绿的暗部，阴天也干净', 'Fujicolor C200',
+     ('fuji', '#12824A', '#2F9E5C', '#E4E8E2', '#1B1814', 'FUJI', 'C200', 'COLOR'),
+     dict(contrast=1.02, pivot=0.48, toe=0.022, shoulder=0.24, sat=0.92, vib=0.06, gain=(0.985, 1.010, 1.000), hi_desat=0.14,
+          hsl=[(128, 14, 0.12, -0.02, 54), (355, 6, 0.08, 0.02, 44), (204, -8, 0.08, 0.03, 50), (26, 2, -0.08, 0.04, 44)],
+          sh_tint=(-0.012, 0.016, 0.006), hi_tint=(0.010, 0.012, -0.002), white_cap=0.985)),
+
+    ('国民胶卷', '柯达 Pro 100', '东南亚与南美街头的常备卷（Pro Image 100）：鲜亮的红、温暖的肤色、扎实的蓝天', 'Kodak Pro Image 100',
+     ('kodak', '#F4BE1E', '#1E1E20', '#C62820', '#1B1814', 'KODAK', 'PRO100', 'IMAGE'),
+     dict(contrast=1.13, pivot=0.46, toe=0.008, shoulder=0.24, sat=1.08, vib=0.08, gain=(1.022, 1.000, 0.972), hi_desat=0.12,
+          hsl=[(4, -5, 0.22, 0.00, 44), (26, -5, 0.10, 0.06, 44), (214, -2, 0.12, -0.10, 50), (116, -4, -0.06, -0.06, 50)],
+          sh_tint=(0.000, 0.000, 0.006), hi_tint=(0.022, 0.012, -0.010))),
+
+    ('国民胶卷', '富士 Premium400', '只在日本卖的 Superia Premium 400：水润的绿、蜜桃肤色和轻快的中间调', 'Fujicolor Superia Premium 400',
+     ('fuji', '#0F6B3E', '#C9A24A', '#EADFB8', '#1B1814', 'FUJI', 'P400', 'PREMIUM'),
+     dict(contrast=1.00, pivot=0.48, toe=0.018, shoulder=0.28, gamma=0.95, sat=1.00, vib=0.06, hi_desat=0.14,
+          hsl=[(125, 18, 0.18, 0.03, 54), (22, -7, 0.08, 0.06, 46), (204, -6, 0.06, 0.05, 50), (350, 4, 0.08, 0.02, 44)],
+          sh_tint=(-0.010, 0.012, 0.010), hi_tint=(0.016, 0.010, 0.002), white_cap=0.99)),
+
+    ('国民胶卷', '乐凯 C200', '国产彩色负片：微黄绿的底子、收着的红和淡淡的天空，九十年代家庭相册的颜色', 'Lucky C200',
+     ('ilford', '#C8202A', '#F4EFE4', '#E8B23A', '#1C1A18', 'LUCKY', 'C200', 'COLOR'),
+     dict(contrast=1.06, pivot=0.47, toe=0.034, shoulder=0.22, sat=0.82, gain=(1.008, 1.016, 0.950), hi_desat=0.12,
+          hsl=[(6, 7, -0.04, 0.00, 46), (112, -12, -0.04, -0.03, 52), (200, -14, -0.22, 0.04, 50), (30, 3, -0.04, 0.03, 44)],
+          sh_tint=(-0.002, 0.010, -0.006), hi_tint=(0.018, 0.022, -0.018), white_cap=0.97)),
+
+    ('国民胶卷', '柯尼卡 Centuria', '已经停产的日本卷：粉一点的红、偏蓝的影子和清凉的绿，晚春的味道', 'Konica Centuria 100',
+     ('santa', '#1F4FA0', '#F2F4F6', '#E23A6A', '#1C1A18', 'KONICA', 'CENT', 'COLOR'),
+     dict(contrast=1.05, pivot=0.48, toe=0.016, shoulder=0.24, gamma=0.97, sat=1.00, vib=0.06, gain=(1.002, 0.990, 1.022), hi_desat=0.12,
+          hsl=[(352, 9, 0.16, 0.03, 48), (212, 3, 0.18, 0.02, 50), (126, 20, -0.04, 0.00, 52), (28, -6, -0.06, 0.04, 44)],
+          sh_tint=(-0.006, 0.002, 0.018), hi_tint=(0.012, 0.002, 0.010), white_cap=0.99)),
+
+    ('国民胶卷', '爱克发 Ultra100', '色彩最浓的负片：厚重的红黄、深蓝的天，市集、海报和涂鸦专用', 'Agfa Ultra 100',
+     ('agfa', '#D5281E', '#F5D21E', '#1D4E9E', '#1C1A18', 'AGFA', 'U100', 'ULTRA'),
+     dict(contrast=1.20, pivot=0.45, toe=-0.006, shoulder=0.20, sat=1.28, vib=0.14, hi_desat=0.10,
+          hsl=[(2, -6, 0.20, -0.04, 46), (50, -4, 0.20, 0.03, 46), (122, 4, 0.10, -0.06, 50), (222, 4, 0.20, -0.10, 50)],
+          hi_tint=(0.014, 0.008, -0.006))),
+
+    ('国民胶卷', 'Lomo 800', '高感彩负：暖亮部、青绿暗部，傍晚和室内的派对感', 'Lomography Color Negative 800',
+     ('phoenix', '#2A1C50', '#E2447A', '#1C7C86', '#FFF8EC', 'LOMO', '800', 'COLOR'),
+     dict(contrast=1.15, pivot=0.46, toe=0.024, shoulder=0.22, sat=1.12, vib=0.06, gain=(1.022, 1.000, 0.968), hi_desat=0.10,
+          hsl=[(0, 3, 0.16, 0.02, 46), (40, -8, 0.12, 0.04, 46), (130, 20, 0.06, -0.08, 54), (212, -14, 0.06, -0.06, 50)],
+          sh_tint=(-0.014, 0.014, 0.020), hi_tint=(0.036, 0.014, -0.022), white_cap=0.985)),
+
+    # ==== 14. 传奇胶卷 (8: Gate 1.2 新增，停产或少见的名卷) ====
+    ('传奇胶卷', '富士 Fortia SP', '只在樱花季限量的反转片：比 Velvia 更艳，花的粉、叶的绿、天的蓝一起拉满', 'Fujichrome Fortia SP',
+     ('velvia', '#D8508C', '#2E8A50', '#E8D8E0', '#1E2220', 'FUJI', 'SP', 'FORTIA'),
+     dict(contrast=1.24, pivot=0.45, toe=-0.010, shoulder=0.20, sat=1.30, vib=0.20, hi_desat=0.10,
+          hsl=[(335, 8, 0.32, 0.03, 50), (130, 6, 0.18, -0.06, 52), (224, 4, 0.24, -0.12, 50), (26, -3, 0.00, 0.04, 44)],
+          sh_tint=(-0.004, -0.002, 0.016), hi_tint=(0.014, 0.000, 0.012))),
+
+    ('传奇胶卷', '柯达 E100VS', '杂志摄影师的浓彩反转片：炽热的红橙、沉下去的蓝天与干净的白', 'Kodak Ektachrome E100VS',
+     ('kodachrome', '#F2B81E', '#2458A8', '#C42420', '#FFF8E8', 'KODAK', 'E100VS', 'CHROME'),
+     dict(contrast=1.21, pivot=0.45, toe=-0.006, shoulder=0.22, sat=1.18, vib=0.14, gain=(1.024, 1.000, 0.988), hi_desat=0.12,
+          hsl=[(10, -4, 0.24, 0.02, 48), (44, -6, 0.16, 0.03, 46), (218, 2, 0.20, -0.14, 52), (118, -2, 0.00, -0.08, 50)],
+          sh_tint=(-0.002, -0.002, 0.012), hi_tint=(0.016, 0.006, 0.000))),
+
+    ('传奇胶卷', '富士 160NS', '影楼和婚礼的老伙计（Pro 160NS）：低反差、不抢戏的颜色，白纱有层次', 'Fujicolor Pro 160NS',
+     ('fuji', '#12824A', '#8FB7C8', '#E8ECEE', '#1B1814', 'FUJI', '160NS', 'PRO'),
+     dict(contrast=0.91, pivot=0.49, toe=0.024, shoulder=0.32, gamma=0.95, sat=0.84, hi_desat=0.18,
+          hsl=[(24, -2, -0.06, 0.06, 46), (122, 12, -0.14, 0.02, 52), (206, -4, -0.10, 0.05, 50)],
+          sh_tint=(-0.004, 0.004, 0.008), hi_tint=(0.006, 0.006, 0.004), white_cap=0.992)),
+
+    ('传奇胶卷', '富士 Instax', '拍立得相纸：发白的高光、抬起的蓝黑、淡淡的肤色，随手一张都像派对照片', 'Fujifilm Instax',
+     ('polaroid', '#EFF1F2', '#1E6CA8', '#F2A7BC', '#20262C', 'FUJI', 'INSTAX', 'MINI'),
+     dict(contrast=1.12, pivot=0.48, toe=0.046, shoulder=0.18, gamma=0.94, sat=0.94, gain=(0.985, 1.000, 1.028), hi_desat=0.22,
+          hsl=[(200, -14, 0.18, 0.04, 52), (26, 0, -0.16, 0.08, 46), (356, 4, 0.12, 0.02, 44), (124, 14, -0.12, 0.00, 52)],
+          sh_tint=(0.004, 0.004, 0.026), hi_tint=(0.002, 0.012, 0.014), white_cap=0.965)),
+
+    ('传奇胶卷', '柯达 Plus-X 125', '好莱坞人像用的黑白：灰阶又长又顺，脸上的光很柔', 'Kodak Plus-X 125',
+     ('kodak', '#F4BE1E', '#3A3D42', '#EDEBE2', '#1B1814', 'KODAK', 'PX125', 'PLUS-X'),
+     dict(bw=(0.36, 0.52, 0.12), bw_contrast=1.04, bw_pivot=0.48, bw_toe=0.010, bw_shoulder=0.32)),
+
+    ('传奇胶卷', '乐凯 SHD 100', '国产黑白老卷：不黑的黑、微暖的灰，像压在玻璃板下的照片', 'Lucky SHD 100',
+     ('ilford', '#1D1E20', '#E9E7E0', '#C8202A', '#1C1A18', 'LUCKY', 'SHD', '100'),
+     dict(bw=(0.30, 0.50, 0.20), bw_contrast=0.96, bw_pivot=0.48, bw_toe=0.040, bw_shoulder=0.18,
+          mid_tint=(0.008, 0.003, -0.006), hi_tint=(0.010, 0.005, -0.006), white_cap=0.975)),
+
+    ('传奇胶卷', '伊尔福 Delta3200', '夜里的黑白：推高的反差、发灰的暗部，配上相机的颗粒更像', 'Ilford Delta 3200',
+     ('ilford', '#141516', '#F0F0EC', '#5A9E3C', '#1C1A18', 'ILFORD', '3200', 'DELTA'),
+     dict(bw=(0.44, 0.38, 0.18), bw_contrast=1.36, bw_pivot=0.43, bw_toe=0.030, bw_shoulder=0.16)),
+
+    ('传奇胶卷', '罗莱 IR 400', '红外黑白的味道：发亮的树叶、近乎全黑的天，拍晴天的树和云', 'Rollei Infrared 400',
+     ('orwo', '#20242A', '#8C1E2A', '#E8E4DA', '#FFF8EC', 'ROLLEI', 'IR400', 'INFRA'),
+     dict(bw=(0.62, 0.78, -0.40), bw_contrast=1.20, bw_pivot=0.44, bw_toe=0.000, bw_shoulder=0.24)),
 ]
 
 
@@ -855,8 +947,16 @@ def _hex(h):
     return tuple(int(h[i:i + 2], 16) for i in (0, 2, 4))
 
 
+def _narrow(font, text, room, px=13):
+    """The same font, as small as it takes for text to fit."""
+    path = getattr(font, 'path', None)
+    while path and px > 9 and ImageFont.truetype(path, px).getlength(text) > room:
+        px -= 1
+    return ImageFont.truetype(path, px) if path else font
+
+
 def draw_retro_box_art(box_style, bands_rgb):
-    """Draw a crisp 96x128 vintage 35mm film-box graphic, then encode to 48x64 16-color Bayer GBOX."""
+    """A 96x128 picture of a 35 mm film box. The two records of it (lut_box.SMALL and BIG) are made by its callers."""
     kind, bg_h, band_h, acc_h, txt_h, top_txt, big_txt, sub_txt = box_style
     bg, band, acc, txt = _hex(bg_h), _hex(band_h), _hex(acc_h), _hex(txt_h)
     W, H = 96, 128
@@ -1044,7 +1144,8 @@ def draw_retro_box_art(box_style, bands_rgb):
         font_big = ImageFont.load_default()
         font_sm = font_big
 
-    top_short = top_txt.split()[0][:7]
+    top_short = top_txt.split()[0]
+    font_sm = _narrow(font_sm, top_short, 52)
     top_col = (248, 248, 244) if kind in ('velvia', 'fuji', 'santa', 'phoenix', 'orwo', 'ferrania', 'camera', 'master', 'lumix_lab', 'cinestill', 'agfa', 'ilford', 'vision3', 'fuji_cinema') else txt
     if kind in ('portra', 'kodachrome', 'kodak'):
         top_col = (24, 20, 16)
@@ -1060,12 +1161,13 @@ def draw_retro_box_art(box_style, bands_rgb):
     big_y = 42 if kind == 'polaroid' else 68 if kind == 'pro400h' else 54 if kind == 'ferrania' else 57
     d.text(((W - tw) // 2, big_y - th // 2 - bbox[1] // 2), big_txt, fill=ink_big, font=font_big)
 
-    sub_short = sub_txt.split()[-1][:7]
+    sub_short = sub_txt.split()[-1]
+    font_sm = _narrow(font_sm, sub_short, 80, 13)
     sb = d.textbbox((0, 0), sub_short, font=font_sm)
     sub_col = (244, 244, 240) if kind in ('velvia', 'polaroid', 'pro400h', 'phoenix', 'orwo', 'santa', 'hasselblad', 'metropolis', 'leiter', 'camera', 'master', 'lumix_lab', 'cinestill', 'kodachrome', 'fuji_cinema', 'vision3', 'ilford', 'agfa') else (24, 26, 28) if kind in ('jp', 'ferrania', 'portra') else txt
     d.text(((W - (sb[2] - sb[0])) // 2, 96 if kind != 'fuji' else 97), sub_short, fill=sub_col, font=font_sm)
 
-    return lut_box.encode_image(im, vintage=True)
+    return im
 
 
 def write_cube(path, title, out_grid):
@@ -1092,7 +1194,7 @@ def main():
     seen = [v[:-fit.UNIFORM] for v in photos_std]
     kept = make_luts.Kept(tables_dir)
 
-    films_meta = []
+    films_meta, items = [], []
     fitted_tables = []
     des = []
     with tempfile.TemporaryDirectory() as tmp:
@@ -1107,9 +1209,9 @@ def main():
                 cpath.parent.mkdir(parents=True, exist_ok=True)
                 write_cube(cpath, f'{name} ({after})', out_grid)
 
-                cube = fit.load_lut(cpath)
-                f = fit.target(cube, 'raw')
-                tab_arr = fit.fit(f, *photos_std)
+                f = fit.target(fit.load_lut(cpath), 'raw')
+                before = kept.get(cpath, make_luts.variants('709'))      # the same file and the same solver: the same table
+                tab_arr = np.frombuffer(before[0], np.uint8).reshape(-1, 3) if before else fit.fit(f, *photos_std)
                 de = fit.error(tab_arr, f, *seen)
                 des.append(de)
                 tab = tab_arr.tobytes()
@@ -1117,10 +1219,13 @@ def main():
                 fitted_tables.append((series, name, tab_arr))
 
                 tone = lut_tone.tone(tab)
-                box_rec = draw_retro_box_art(box_style, tone['bands'])
+                front = draw_retro_box_art(box_style, tone['bands'])
 
                 z.write(cpath, rel)
-                z.writestr(f'{series}/{name}.box', box_rec)
+                small, big = lut_box.encode_image(front), lut_box.encode_image(front, vintage=False, kind=lut_box.BIG)
+                z.writestr(f'{series}/{name}.box', small)
+                z.writestr(f'{series}/{name}.big', big)
+                items.append({'group': series, 'name': name, 'flags': 0, 'tables': [tab], 'box': small, 'big': big})
 
                 films_meta.append({
                     'file': rel,
@@ -1138,8 +1243,8 @@ def main():
             sheet = {
                 'form': 1,
                 'id': 'gate.world.curated',
-                'name': 'Gate 1.0 全球口碑精选 96 款满格 LUT 库（含 LUMIX Lab 与复古盒面）',
-                'note': '12 大系列共 96 款全球口碑精选风格（满格填满 G100D 96 槽位，含富士 Velvia 50 / Provia 100F 与 LUMIX 精选，OKLab 防断层抗偏色校对）：LUMIX 精选(10)、哈苏影调(6)、徕卡色彩(6)、富士胶片(15)、柯达胶卷(7)、理光 GR(6)、森山大道(4)、机型色彩(7)、电影色调(11)、摄影大师(8)、日系清透(7)、经典胶卷(9)，每款附带专属复古胶片盒图标。',
+                'name': 'Gate 1.2 全球口碑精选 112 款 LUT 库（含 CP200 等著名胶卷与盒面）',
+                'note': '14 大系列共 112 款全球口碑精选风格（相机里最多放 128 款，含柯达 CP200 / 富士 C200、富士 Velvia 50 / Provia 100F 与 LUMIX 精选，OKLab 防断层抗偏色校对）：LUMIX 精选(10)、哈苏影调(6)、徕卡色彩(6)、富士胶片(15)、柯达胶卷(7)、理光 GR(6)、森山大道(4)、机型色彩(7)、电影色调(11)、摄影大师(8)、日系清透(7)、经典胶卷(9)，每款附带专属复古胶片盒图标。',
                 'shareable': True,
                 'credits': [{
                     'key': 'gate',
@@ -1151,9 +1256,9 @@ def main():
             }
             z.writestr('gate-pack.json', json.dumps(sheet, ensure_ascii=False, indent=1).encode('utf8'))
             readme = (
-                'Gate 1.0 全球口碑精选 96 款满格 LUT 库（G100D 防断层校对版）\n'
+                'Gate 1.2 全球口碑精选 112 款 LUT 库（G100D 防断层校对版）\n'
                 '==========================================================\n\n'
-                '12 大系列共 96 款独立调校的 Rec.709 3D LUT（.cube）+ 专属复古盒面图标（.box），全部经 OKLab 感知引擎与 G100D 9×9×9 抗断层/抗偏色拟合器校对：\n'
+                '14 大系列共 112 款独立调校的 Rec.709 3D LUT（.cube）+ 专属胶片盒面（.box 48×64，.big 96×128），全部经 OKLab 感知引擎与 G100D 9×9×9 抗断层/抗偏色拟合器校对：\n'
                 '  1. LUMIX 精选（10）：安大略湖 Ontario / 大地青绿 Earth / 落日蓝调 Sunset Hour / 芙蓉暖彩 Hibiscus / 灰烬纪实 Ash / 雨伞微凉 Umbrella / 街头集市 Street Fair / 青绿苔痕 / 晴天薄荷 / 夏日糖果\n'
                 '  2. 哈苏影调（6）：哈苏自然色 / 哈苏人像 / XPan 彩 / XPan 黑白 / 哈苏鲜艳 / 飞思商业色\n'
                 '  3. 徕卡色彩（6）：M9 CCD / 徕卡经典 / 徕卡永恒 / 徕卡当代 / 徕卡黄铜 / 徕卡硒调黑白\n'
@@ -1165,11 +1270,19 @@ def main():
                 '  9. 电影色调（11）：柯达 2383 暖·冷 / 柯达 5219 电影 / 富士 3513 印片 / ARRI 自然影调 / 幽灵电影白 / 16mm 胶片感 / 德州巴黎 / 花样年华 / 堕落天使 / 韦斯安德森\n'
                 ' 10. 摄影大师（8）：莱特纽约 / 艾格尔斯顿 / 斯蒂芬肖尔 / 恩斯特哈斯 / 托德希多 / 格雷格霓虹 / 何藩夕照 / 亚历克斯韦伯\n'
                 ' 11. 日系清透（7）：滨田英明蓝 / 川内伦子微光 / 樱花柔粉 / 镰仓夏日 / 东京胶片夜 / 奥山由之 / 京都抹茶雾\n'
-                ' 12. 经典胶卷（9）：富士 400H / 富士 Natura / 宝丽来 SX-70 / 爱克发一次性 / 伊尔福 HP5 / Lomo 紫调 / 哈曼凤凰 200 / Lomo 都市灰绿 / 意大利 P30\n\n'
-                '已预装进 Gate 工具箱 1.5 与固件包（MYLUTS.BIN），也可导入「片门 GATE」手机 App。\n'
+                ' 12. 经典胶卷（9）：富士 400H / 富士 Natura / 宝丽来 SX-70 / 爱克发一次性 / 伊尔福 HP5 / Lomo 紫调 / 哈曼凤凰 200 / Lomo 都市灰绿 / 意大利 P30\n'
+                ' 13. 国民胶卷（8）：柯达 CP200（ColorPlus 200）/ 富士 C200 / 柯达 Pro 100 / 富士 Premium400 / 乐凯 C200 / 柯尼卡 Centuria / 爱克发 Ultra100 / Lomo 800\n'
+                ' 14. 传奇胶卷（8）：富士 Fortia SP / 柯达 E100VS / 富士 160NS / 富士 Instax / 柯达 Plus-X 125 / 乐凯 SHD 100 / 伊尔福 Delta3200 / 罗莱 IR 400\n\n'
+                '已预装进 Gate 工具箱 1.7 与固件包（MYLUTS.BIN），也可导入「片门 GATE」手机 App。\n'
                 '免费使用、允许原样分享，禁止商业出售。品牌与胶片名仅作风格参考说明，与各厂商无关。\n'
             )
             z.writestr('说明.txt', readme.encode('utf-8-sig'))
+
+    # The MYLUTS.BIN of the release. The first 96 stand where they stood in Gate 1.1 (by series, by name), the new series follow.
+    old = [i for i in items if i['group'] not in NEW_SERIES]
+    card = sorted(old, key=lambda i: (i['group'], i['name'])) + [i for i in items if i['group'] in NEW_SERIES]
+    (TOP / 'dist' / 'gate-1.2').mkdir(parents=True, exist_ok=True)
+    (TOP / 'dist' / 'gate-1.2' / 'MYLUTS.BIN').write_bytes(make_luts.pack(card))
 
     # Pairwise distinctiveness audit (in real hardware 9x9x9 Lab output on 216 real colors!)
     c6 = np.linspace(0.08, 0.92, 6)

@@ -10,6 +10,7 @@ from pathlib import Path
 
 LOADER, OFF = 'G100DLDR.BIN', 'G100DLDR.OFF'
 BACKUP = 'BACKUP_LDR'
+ALONG = ('NOVALUTS.BIN', 'GATESKIN.BIN')             # written with the firmware: the films it has with it, the materials of its menu
 LOOKS = (('MYLUTS.BIN', 'MYLUTS_prev.BIN'), ('SHUTTER.SND', 'SHUTTER_prev.SND'))
 
 
@@ -143,6 +144,30 @@ def keep_look(root, name, src):
         copy(root / name, root / BACKUP / dict(LOOKS)[name])
 
 
+def count(path):
+    """How many LUTs a MYLUTS.BIN says it has."""
+    try:
+        with open(path, 'rb') as f:
+            head = f.read(8)
+    except OSError:
+        return 0
+    return int.from_bytes(head[6:8], 'little') if head[:4] == b'NMLT' else 0
+
+
+def room(root):
+    """How many the Gate on this card reads: a pack with more is not read at all."""
+    v = version_of(root / LOADER) or version_of(root / OFF)
+    m = re.fullmatch(r'Gate (\d+)\.(\d+).*', v['name']) if v else None
+    return 128 if not v or m and (int(m[1]), int(m[2])) >= (1, 2) else 96
+
+
+def fits(root, path):
+    n, most = count(path), room(root)
+    if n > most:
+        raise Stop(f'卡里的 Gate 版本较旧，最多读 {most} 个 LUT，这个包有 {n} 个，写进去会一个都不显示。请先在“更新”页写入新固件。',
+                   f'The Gate on this card is an older one that reads {most} LUTs at most; this pack has {n} and none would show. Write the new firmware on the update page first.')
+
+
 def swap(root, looks=False):
     """This version and the one before change places, settings too: doing it again undoes it. looks: only LUTs and sounds."""
     pairs = [(root / a, root / BACKUP / b) for a, b in (LOOKS if looks else ((LOADER, 'G100DLDR_prev.BIN'), ('NOVA.CFG', 'NOVA_prev.CFG')))]
@@ -157,6 +182,8 @@ def swap(root, looks=False):
         copy(before, now)
         if spare.is_file():
             os.replace(spare, before)
+    if not looks and count(root / 'MYLUTS.BIN') > room(root) and 0 < count(root / BACKUP / 'MYLUTS_prev.BIN') <= room(root):
+        swap(root, True)                             # the older version cannot read the larger pack: its own comes back with it
     return version_of(root / LOADER)
 
 

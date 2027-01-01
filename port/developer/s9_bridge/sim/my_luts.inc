@@ -6,7 +6,7 @@
  *   hi17    (v2 optional, after 9x9x9 tables) 14740 bytes each: 17x17x17 x {R, G, B} 0..255, one zero
  * A LUT comes with a table made for the Standard Photo Style and, with MY_VLOG, a second one made for the camera's own
  * V-Log L style. The one that matches the selected Photo Style is used, so no curve is emulated on 8-bit data. */
-#define MAXMY 96
+#define MAXMY 128
 #define MAXMYGRP 16
 #define MY_REC 32
 #define MY_TAB 2188
@@ -15,6 +15,9 @@
 #define MY_BOX_W      48
 #define MY_BOX_H      64
 #define MY_BOX_REC    1572u                        /* 4B hdr + 32B RGB565 pal[16] + 1536B 4-bit pix */
+#define MY_BIG_W      96
+#define MY_BIG_H      128
+#define MY_BIG_REC    6180u                        /* the same with 6144B of pixels */
 enum { MY_VLOG = 1, MY_SOLO = 2, MY_HI17 = 4 };   /* SOLO: replaces film; HI17: v2 17x17x17 RGB8 still table present */
 static const char MY_PATH[] = "a:\\MYLUTS.BIN";
 static char my_group[MAXMYGRP][20] FAR;
@@ -22,9 +25,28 @@ static struct { u32 hi_off; u16 tab; u8 flags, rsv; } my_lut[MAXMY] FAR;
 #ifdef GATE_UI
 static u16 my_tone[MAXMY][4] FAR;                 /* three colours and a few words, see tools/lut_tone.py */
 static u32 my_box_off[MAXMY] FAR;                 /* absolute offset of optional 1572 B GBOX cover, or 0 */
+static u32 my_big_off[MAXMY] FAR;                 /* the same picture in 96 x 128, block GBIG, or 0 */
 #endif
 static int first_my, n_my, n_my_groups; static u32 my_tab0;
 static int my_index(int idx) { return idx >= first_my && idx < first_my + n_my ? idx - first_my : -1; }
+#ifdef GATE_UI
+/* a block of covers that ends at end: n offsets from its beginning (0 = this LUT has none), the records, its name, length, n, 0.
+ * Returns where the next block ends: in front of this one, or the same place if there is none. */
+static u32 my_covers(u32 end, int n, const char *name, u32 *off, u32 rec_len)
+{
+    u8 hd[12], *rec = pack_record;
+    if (end <= my_tab0 + 12u || p_fseek(end - 12u) || p_fread(hd, 12) != 12) return end;
+    for (int i = 0; i < 4; i++) if (hd[i] != (u8)name[i]) return end;
+    u32 blen = (u32)hd[4] | (u32)hd[5] << 8 | (u32)hd[6] << 16 | (u32)hd[7] << 24;
+    if ((hd[8] | hd[9] << 8) != n || hd[10] || hd[11] || blen < (u32)(4 * n) || end - 12u < my_tab0 || blen > end - 12u - my_tab0) return end;
+    u32 at = end - 12u - blen; if (p_fseek(at) || p_fread(rec, (u32)(4 * n)) != 4 * n) return at;
+    for (int i = 0; i < n; i++) {
+        u32 o = (u32)rec[4 * i] | (u32)rec[4 * i + 1] << 8 | (u32)rec[4 * i + 2] << 16 | (u32)rec[4 * i + 3] << 24;
+        if (o >= (u32)(4 * n) && o <= blen && blen - o >= rec_len) off[i] = at + o;
+    }
+    return at;
+}
+#endif
 static void luts_scan_my(void)
 {
     u8 hd[16], *rec = pack_record; int nt = 0;
@@ -39,7 +61,7 @@ static void luts_scan_my(void)
     if (n < 1 || n > MAXMY || ng < 1 || ng > MAXMYGRP || my_tab0 < 16u + (u32)(ng * 20 + n * MY_REC) ||
         p_fread(rec, (u32)(ng * 20)) != ng * 20) { p_fclose(); return; }
     for (int i = 0; i < ng * 20; i++) my_group[i / 20][i % 20] = i % 20 == 19 ? 0 : (char)rec[i];
-    /* Read 32-byte LUT records in safe 16-entry (512 B) chunks so pack_record never overflows for MAXMY=96. */
+    /* Read 32-byte LUT records in safe 16-entry (512 B) chunks so pack_record never overflows, whatever MAXMY is. */
     int done = 0;
     for (int off = 0; off < n && n_luts < MAXLUT && !done; off += 16) {
         int chunk = n - off > 16 ? 16 : n - off;
@@ -68,28 +90,16 @@ static void luts_scan_my(void)
         }
     }
 #ifdef GATE_UI
-    for (int i = 0; i < MAXMY; i++) { my_tone[i][3] = 0; my_box_off[i] = 0; }
+    for (int i = 0; i < MAXMY; i++) { my_tone[i][3] = 0; my_box_off[i] = my_big_off[i] = 0; }
     u32 tail = (u32)(8 * n + 8), end_pos = (u32)size;
     int ok = (u32)size > my_tab0 + tail && !p_fseek((u32)size - tail) && p_fread(rec, tail) == (int)tail;
     if (ok && rec[8 * n] == 'G' && rec[8 * n + 1] == 'T' && rec[8 * n + 2] == 'O' && rec[8 * n + 3] == 'N' && (rec[8 * n + 4] | rec[8 * n + 5] << 8) == n) {
         for (int i = 0; i < 4 * n; i++) my_tone[i / 4][i % 4] = (u16)(rec[2 * i] | rec[2 * i + 1] << 8);
         end_pos = (u32)size - tail;
     }
-    /* Optional GBOX retro film-box cover block right before GTON */
-    if (end_pos > my_tab0 + 12u && !p_fseek(end_pos - 12u) && p_fread(hd, 12) == 12 &&
-        hd[0] == 'G' && hd[1] == 'B' && hd[2] == 'O' && hd[3] == 'X') {
-        u32 blen = (u32)hd[4] | ((u32)hd[5] << 8) | ((u32)hd[6] << 16) | ((u32)hd[7] << 24);
-        int cnt = hd[8] | (hd[9] << 8), fl = hd[10] | (hd[11] << 8);
-        if (cnt == n && fl == 0 && blen >= (u32)(4 * n) && end_pos - 12u >= my_tab0 + blen) {
-            u32 bstart = end_pos - 12u - blen;
-            if (!p_fseek(bstart) && p_fread(rec, (u32)(4 * n)) == 4 * n) {
-                for (int i = 0; i < n; i++) {
-                    u32 o = (u32)rec[4 * i] | ((u32)rec[4 * i + 1] << 8) | ((u32)rec[4 * i + 2] << 16) | ((u32)rec[4 * i + 3] << 24);
-                    if (o >= (u32)(4 * n) && o + MY_BOX_REC <= blen) my_box_off[i] = bstart + o;
-                }
-            }
-        }
-    }
+    /* the covers of the boxes, in front of GTON: 48 x 64 (GBOX), and in front of that the same in 96 x 128 (GBIG) */
+    end_pos = my_covers(end_pos, n, "GBOX", my_box_off, MY_BOX_REC);
+    my_covers(end_pos, n, "GBIG", my_big_off, MY_BIG_REC);
 #endif
     p_fclose();
     if (n_my) n_my_groups = ng;
@@ -123,15 +133,15 @@ int g100d_my_hi17_load(u8 *dst14739)
 }
 int g100d_my_groups(void) { return n_my_groups; }
 #ifdef GATE_UI
-int g100d_my_box_load(int lut_idx, u8 *dst1572)
+static int my_cover(u32 off, u8 *dst, u32 len, int w, int h)
 {
-    int m = my_index(lut_idx);
-    if (!dst1572 || m < 0 || !my_box_off[m]) return 0;
-    if (p_fopen(MY_PATH)) return 0;
-    int ok = !p_fseek(my_box_off[m]) && p_fread(dst1572, MY_BOX_REC) == (int)MY_BOX_REC;
+    if (!dst || !off || p_fopen(MY_PATH)) return 0;
+    int ok = !p_fseek(off) && p_fread(dst, len) == (int)len;
     p_fclose();
-    return ok && dst1572[0] == MY_BOX_W && dst1572[1] == MY_BOX_H && dst1572[2] == 1;
+    return ok && dst[0] == w && dst[1] == h && dst[2] == 1;
 }
+int g100d_my_box_load(int lut_idx, u8 *dst1572) { int m = my_index(lut_idx); return m >= 0 && my_cover(my_box_off[m], dst1572, MY_BOX_REC, MY_BOX_W, MY_BOX_H); }
+int g100d_my_big_load(int lut_idx, u8 *dst6180) { int m = my_index(lut_idx); return m >= 0 && my_cover(my_big_off[m], dst6180, MY_BIG_REC, MY_BIG_W, MY_BIG_H); }
 #endif
 const char *g100d_lut_group_name(int g)
 {

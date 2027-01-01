@@ -1088,7 +1088,12 @@ int gate_line_text(char *b);
 int feat_chip_text(char *b)                                /* 1 = the film, more = a message */
 {
     int k, a; b[0] = 0;
+#ifdef G100_MODEL
+    extern int g100_open_key;
+    if (feat_boot_chip(&k, &a) && k == 6) { s_cat(b, i18n_lang() ? "Gate ready · Press " : "Gate 已就绪 · 按 "); s_cat(b, g100_open_key ? "Fn4" : "Fn1"); return 6; }
+#else
     if (feat_boot_chip(&k, &a) && k == 6) { s_cat(b, i18n_lang() ? "Gate ready · Hold DISP" : "Gate 已就绪 · 长按 DISP"); return 6; }
+#endif
     if (note_until && (int)(p_ticks() - note_until) < 0) { s_cat(b, note_txt); return 3; }
     note_until = 0;
     return gate_line_text(b);
@@ -1182,7 +1187,7 @@ void feat_screenshot(void)
 /* G100D settings. Keep the last verified NOVA.NEW as fallback.
  * Menu callbacks never write files. Only the background task commits changes. */
 #define CFG_ITEMS(X) X(look,0,400) X(look_strength,0,100) X(look_sat,-100,60) X(look_colour,0,1) X(rec_limit_off,0,1) X(guides,0,9) X(guide_color,0,4) X(guide_dim,0,5) \
-    X(safe,0,2) X(theme,0,6) X(opacity,60,100) X(open_combo,0,5) \
+    X(safe,0,2) X(theme,0,7) X(opacity,60,100) X(open_combo,0,5) \
     X(t_contrast,-50,50) X(t_shadows,-50,50) X(t_highlights,-50,50) X(t_black,0,30) X(t_white,0,30) X(t_mid,-50,50) X(hud,0,1) X(splash,0,3) X(rec_frame2,0,1) \
     X(cm_s0,-100,100) X(cm_s1,-100,100) X(cm_s2,-100,100) X(cm_s3,-100,100) X(cm_s4,-100,100) X(cm_s5,-100,100) X(cm_s6,-100,100) X(cm_s7,-100,100) \
     X(film_var,0,4) X(grain,0,4) X(grain_type,0,1) X(lmonod,0,1) X(sscan_hz,2400,100000) X(cm_h0,-24,24) X(cm_h1,-24,24) X(cm_h2,-24,24) X(cm_h3,-24,24) X(cm_h4,-24,24) X(cm_h5,-24,24) X(cm_h6,-24,24) X(cm_h7,-24,24) \
@@ -1192,8 +1197,14 @@ extern int og_uv; void og_uv_changed(void);
 /* settings that are not fields of cfg: {key, variable, min, max, default} */
 #ifdef GATE_UI
 #include "sound_g100d.h"
-extern int gate_view, gate_view_key, gate_hint, gate_grain_all, gate_evf_ui, gate_builtin_mask;
-#define GATE_ITEMS(X) X(view, gate_view, 0, 2, 0) X(view_key, gate_view_key, 0, 1, 1) X(hint, gate_hint, 0, 1, 1) X(shutter, gate_shutter, 0, 8, 0) X(grain_all, gate_grain_all, 0, 4, 0) X(evf_ui, gate_evf_ui, 0, 2, 0) X(builtin, gate_builtin_mask, 0, 127, 127)
+extern int gate_view, gate_view_key, gate_hint, gate_grain_all, gate_evf_ui, gate_builtin_mask, gate_corner;
+#ifdef G100_MODEL                                          /* the DC-G100: the shape of the picture and the key that opens Gate */
+extern int g100_shape, g100_open_key;
+#define MODEL_ITEMS(X) X(pic_shape, g100_shape, 0, 3, 0) X(g100_open, g100_open_key, 0, 1, 0)
+#else
+#define MODEL_ITEMS(X)
+#endif
+#define GATE_ITEMS(X) X(view, gate_view, 0, 2, 0) X(view_key, gate_view_key, 0, 1, 1) X(hint, gate_hint, 0, 1, 1) X(shutter, gate_shutter, 0, 8, 0) X(grain_all, gate_grain_all, 0, 4, 0) X(evf_ui, gate_evf_ui, 0, 2, 0) X(builtin, gate_builtin_mask, 0, 127, 127) X(corner, gate_corner, 0, 2, 1) MODEL_ITEMS(X)
 #define GATE_CFG 3200                                     /* bytes of NOVA.CFG kept free for the case and the values of the films */
 #else
 #define GATE_ITEMS(X)

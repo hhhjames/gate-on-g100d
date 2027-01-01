@@ -6,7 +6,40 @@ Base: SodaPromise/nova-on-g100d V0.913, MIT + Commons Clause. The untouched sour
 - `python port/developer/tests/run.py [target] [-k word]` runs the built file in an emulated camera (needs unicorn, numpy, Pillow). `tests/shots.py` makes screenshots.
 - `python tools/make_luts.py` makes `MYLUTS.BIN`; the format is described in `s9_bridge/sim/my_luts.inc`. `python tools/make_sound.py` makes `SHUTTER.SND`, see `s9_bridge/sound_g100d.c`.
 
-New files: `src/key_scan.inc` (keys), `s9_bridge/sim/quick_g100d.inc` (quick bar), `lut_math.h`, `lut_bake.h`, `vlog_g100d.inc` (colour), `my_luts.inc`, `gate_box.inc` (real 35mm film-box fronts), `gate_bag.inc` / `gate_bag_art.inc` (6 tactile 「片门 GATE」 pixel-art camera-bag themes).
+New files: `src/key_scan.inc` (keys), `s9_bridge/sim/quick_g100d.inc` (quick bar), `lut_math.h`, `lut_bake.h`, `vlog_g100d.inc` (colour), `my_luts.inc`, `gate_box.inc` (real 35mm film-box fronts), `gate_films.inc` / `gate_stage.inc` / `gate_cam.inc` / `gate_theme.inc` (the interface since Gate 1.2).
+
+## V0.914 mod 14 / Gate 1.2 + Gate Toolbox 1.7 (2027-01-01, `standard` only)
+
+A new interface on both levels, 16 famous film stocks more, and materials for the menu from the card. Checked in the emulated camera:
+**157 / 157 automated tests** (103 firmware, 35 toolbox, 19 installer). **Not yet tried on a real camera**; the boot, the hooks and the
+installer are those of Gate 1.1.
+
+- **Choosing a film happens on the picture itself (`gate_films.inc`, `gate_g100d.inc`, `gate_main.c`):** no gradient, no panel, no frame round
+  the name. One narrow line of series names along the top (the one in use in the middle and larger), the films of the series on the left, the
+  parameters along the lower edge in the same letters. About 13 % of the picture is covered (56 % in 1.1).
+- **Only the box stays:** SET sends the box of the chosen film to the lower right corner (48 x 64) and everything else leaves. If the camera
+  writes something there, the box moves aside.
+- **Values are bare upright ticks** on the lower edge, without a box. The front dial chooses the value, the rear dial or ◀ ▶ turns it.
+- **The menu is a stand (`gate_stage.inc`, `gate_cam.inc`, `gate_menu.inc`, `gate_can.c`):** full screen. On the left a line drawing of the camera
+  says what the camera knows of itself: battery in five steps, shutter count, lens on or off, power-ons, clock. On the right five pockets with
+  the settings; each says what was changed inside. An open pocket joins every setting to the part of the camera it concerns with a thin line.
+  The live window of 1.1 is gone: hold DISP inside a pocket to look at the picture.
+- **Eight themes, each with its own hand (`gate_theme.inc`, `gate_charms.inc`, `tools/gate_skin.py`):** ground, strap, handle, drawing, objects and
+  letters. New: **Leica red**, after the palette of upstream NOVA. Lime stays the default and the plainest.
+- **`GATESKIN.BIN`, a new file on the card (528,984 bytes):** the materials, read strip by strip. Without it, or if it is damaged, or if the card
+  is pulled half-way, the menu draws a plain ground; the drawing, the pockets and every setting are still there.
+- **112 LUTs, 14 series:** new are 国民胶卷 (Kodak ColorPlus 200 "CP200", Fuji C200, Pro Image 100, Premium 400, Lucky C200, Konica Centuria,
+  Agfa Ultra 100, Lomo 800) and 传奇胶卷 (Fortia SP, E100VS, 160NS, Instax, Plus-X 125, Lucky SHD 100, Delta 3200, Rollei IR 400). These are
+  styles made for this camera after the looks those films are known for, not measurements of the films. The first 96 keep their places, and the
+  camera finds your film again by its name. Packs hold up to **128 LUTs**; packs with more than 96 need Gate 1.2.
+- **Larger box art:** `MYLUTS.BIN` carries a 96 x 128 picture beside the small one. Packs without it still work.
+- **Keys that changed:** Fn2 while choosing goes back to the film from before; hold SET to put a film into the case; while a value is open the
+  rear dial turns it (1.1: next value). A setting in the menu is one SET further away than in 1.1.
+- **Size:** image 345,496 B (362,824 in 1.1), 28,352 B free after the scratch buffers; longest stretch of work on a click below 6.0 M instructions.
+- **Toolbox 1.7:** writes, backs up and restores `GATESKIN.BIN` with the rest, packs up to 128 LUTs with both box sizes, new key guide. Who never packed anything but the 96 LUTs of
+  Gate 1.1 gets the 112 by itself; a pack of your own stays as it is.
+- **Not in this version:** sending photos with one key. The functions of the hotspot are known for the DC-G100 V1.3 only, not for the
+  DC-G100D V1.5. Focal length, mode dial and shutter type are not shown either, because nobody knows yet where this camera keeps them.
 
 ## V0.914 mod 13 / Gate 1.1 + Gate Toolbox 1.6 (2026-12-30, `standard` only)
 

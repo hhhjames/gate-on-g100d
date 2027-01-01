@@ -1,7 +1,8 @@
 """Packages: Gate, chosen LUTs and shutter sounds in one ZIP that other people can put on the card of their camera.
 
-    SD/                  what goes on the card, also by hand: G100DLDR.BIN, NOVALUTS.BIN, MYLUTS.BIN, SHUTTER.SND
-    gate-firmware.json   what the package is, with the size and the SHA-256 of every file in SD/
+    SD/                  what goes on the card, also by hand: G100DLDR.BIN, NOVALUTS.BIN, GATESKIN.BIN, MYLUTS.BIN, SHUTTER.SND
+    gate-firmware.json   what the package is, with the size and the SHA-256 of every file in SD/; GATESKIN.BIN stands apart,
+                         under "more": the toolboxes up to 1.6 do not open a package with a name they do not know
     LUT/<series>/        the LUT files themselves, if the maker wants them in it
     gate-pack.json       the same films in the form of the app GATE: its film library opens this ZIP as it is
     说明.txt, 许可/       how to install it, licences
@@ -26,7 +27,7 @@ from luts import Archive, line
 
 SHEET = 'gate-firmware.json'
 CAMERA = 'DC-G100D V1.5'
-LIMIT = {'G100DLDR.BIN': 448 << 10, 'NOVALUTS.BIN': 4 << 20, 'MYLUTS.BIN': 4 << 20, 'SHUTTER.SND': 8 * 0x7800 + 1024}
+LIMIT = {'G100DLDR.BIN': 448 << 10, 'NOVALUTS.BIN': 4 << 20, 'GATESKIN.BIN': 1 << 20, 'MYLUTS.BIN': 4 << 20, 'SHUTTER.SND': 8 * 0x7800 + 1024}
 MOST = 128 << 20                                     # a package; the app takes no larger one either
 
 
@@ -42,7 +43,7 @@ class Pack:
                 raise Stop('这不是 Gate 固件包。', 'This is not a Gate package.')
             try:
                 d = json.loads(z.read(SHEET, 64 << 10).decode('utf-8-sig'))
-                form, camera, files = d['form'], d['camera'], dict(d['files'])
+                form, camera, files = d['form'], d['camera'], {**dict(d['files']), **dict(d.get('more') or {})}
             except (ValueError, KeyError, TypeError):
                 raise Stop('固件包的清单读不出来。', 'The list of this package cannot be read.') from None
             if form != 1:
@@ -145,7 +146,8 @@ def licences(top):
     """(name in the package, text). In a release they are in licenses/, in the source tree where they belong."""
     out = []
     for name, places in (('Gate-LICENSE.txt', ('port/LICENSE', 'LICENSE', '../licenses/Gate-LICENSE.txt')), ('NOVA-LICENSE.txt', ('core/LICENSE', '../licenses/NOVA-LICENSE.txt')),
-                         ('THIRD_PARTY_NOTICES.md', ('port/THIRD_PARTY_NOTICES.md', '../licenses/THIRD_PARTY_NOTICES.md')), ('shutter-sounds.md', ('tools/shutter/CREDITS.md',))):
+                         ('THIRD_PARTY_NOTICES.md', ('port/THIRD_PARTY_NOTICES.md', '../licenses/THIRD_PARTY_NOTICES.md')), ('shutter-sounds.md', ('tools/shutter/CREDITS.md',)),
+                         ('GateSkin-Fonts-OFL.txt', ('port/developer/licenses/GateSkin-Fonts-OFL.txt', '../licenses/GateSkin-Fonts-OFL.txt'))):
         p = next((top / x for x in places if (top / x).is_file()), None)
         if not p:
             raise Stop(f'缺少许可文件 {name}，不能制作固件包。', f'The licence {name} is missing; a package cannot be made without it.')
@@ -199,9 +201,9 @@ def film_sheet(m, chosen, shelf):
     return sheet, credits
 
 
-def make(to, m, top, firmware, novaluts, my_luts, snd, chosen, shelf, with_files, tick=lambda at, of: None):
+def make(to, m, top, firmware, along, my_luts, snd, chosen, shelf, with_files, tick=lambda at, of: None):
     """Writes the package to the path `to`. m: name, author, note, gate, shareable. my_luts, snd: bytes or None."""
-    files = {card.LOADER: firmware.read_bytes(), **({'NOVALUTS.BIN': novaluts.read_bytes()} if novaluts else {}), **({'MYLUTS.BIN': my_luts} if my_luts else {}), **({'SHUTTER.SND': snd} if snd else {})}
+    files = {card.LOADER: firmware.read_bytes(), **{p.name: p.read_bytes() for p in along}, **({'MYLUTS.BIN': my_luts} if my_luts else {}), **({'SHUTTER.SND': snd} if snd else {})}
     inside = []
     if my_luts:
         used = set()
@@ -213,7 +215,9 @@ def make(to, m, top, firmware, novaluts, my_luts, snd, chosen, shelf, with_files
             used.add(name.lower())
             inside.append((p, name, series))
     sheet, credits = film_sheet(m, inside, shelf)
-    main = {'form': 1, 'camera': CAMERA, 'made': time.strftime('%Y-%m-%d'), **m, 'files': {n: {'size': len(d), 'sha256': hashlib.sha256(d).hexdigest()} for n, d in files.items()}}
+    told = {n: {'size': len(d), 'sha256': hashlib.sha256(d).hexdigest()} for n, d in files.items()}
+    listed = {'files': {n: x for n, x in told.items() if n != 'GATESKIN.BIN'}, **({'more': {'GATESKIN.BIN': told['GATESKIN.BIN']}} if 'GATESKIN.BIN' in told else {})}
+    main = {'form': 1, 'camera': CAMERA, 'made': time.strftime('%Y-%m-%d'), **m, **listed}
     dump = lambda d: json.dumps(d, ensure_ascii=False, indent=1).encode()
     tmp = to.with_suffix('.tmp')
     try:
@@ -229,9 +233,10 @@ def make(to, m, top, firmware, novaluts, my_luts, snd, chosen, shelf, with_files
                 for i, (p, name, _) in enumerate(inside):
                     tick(i, len(inside))
                     z.write(p, name)
-                    bp = shelf.box_file(p)
-                    if bp.is_file() and bp.stat().st_size == luts.lut_box.REC:
-                        z.write(bp, str(PurePosixPath(name).with_suffix('.box')))
+                    for big, size in ((False, luts.lut_box.REC), (True, luts.lut_box.REC_BIG)):
+                        bp = shelf.box_file(p, big)
+                        if bp.is_file() and bp.stat().st_size == size:
+                            z.write(bp, str(PurePosixPath(name).with_suffix(bp.suffix)))
         if tmp.stat().st_size > MOST:
             raise Stop('这个包超过 128 MB 了。少选几个 LUT，或者不附上 LUT 原文件。', 'This package is larger than 128 MB. Choose fewer LUTs or leave the LUT files out.')
         Pack(tmp)                                    # what is given away has to pass the same check as what comes in

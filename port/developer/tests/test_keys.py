@@ -1,5 +1,7 @@
 """What the camera itself receives from the keys, and what NOVA does with them."""
-from camera import (CLICK, DIAL_L, DIAL_R, DISP, DOWN, FULL, HALF, PACK, PRESS, RELEASE, REPEAT, SET, UP, Camera)
+import struct
+
+from camera import (CLICK, DIAL_L, DIAL_R, DISP, DOWN, FULL, HALF, PACK, PRESS, RELEASE, REPEAT, RIGHT, SET, UP, Camera)
 
 DISK = {'A:\\NOVALUTS.BIN': PACK.read_bytes()}
 
@@ -42,10 +44,12 @@ def test_other_key_cancels_the_hold(target):
 def test_every_dial_click_counts(target):
     cam = Camera(target).boot(1500)
     cam.hold(DISP, 700)
-    cam.tap(DISP)
     if target == 'standard':
-        place = lambda: cam.num('row_at')            # the rows of the first page: six
+        place = lambda: cam.num('gal_sel')           # down the films of a long series
+        while struct.unpack('<h', cam.raw('gal_grp', 2, 6 * cam.num('gal_g') + 4))[0] < 6:
+            cam.tap(RIGHT)
     else:
+        cam.tap(DISP)
         cam.tap(SET)                                 # film shelf
         place = lambda: cam.num('sh_target')
     cam.run(400)

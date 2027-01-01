@@ -34,13 +34,13 @@ import card  # noqa: E402
 import luts  # noqa: E402
 from card import Stop  # noqa: E402
 
-VERSION = '1.6'
+VERSION = '1.7'
 APP_LINK = ''                                        # where the app GATE can be had; without an address the window shows no button for it
 WEB = {'/': ('index.html', 'text/html; charset=utf-8'), '/app.js': ('app.js', 'text/javascript; charset=utf-8'), '/app.css': ('app.css', 'text/css; charset=utf-8'),
        '/gate_ui.otf': ('gate_ui.otf', 'font/otf'), '/gate_ui_medium.otf': ('gate_ui_medium.otf', 'font/otf'), '/screen.jpg': ('screen.jpg', 'image/jpeg'), '/screen_en.jpg': ('screen_en.jpg', 'image/jpeg'),
        '/icon.png': ('icon.png', 'image/png'), '/poster.jpg': ('poster.jpg', 'image/jpeg')}
 FILMS = HERE / 'films' / 'gate-films.zip'            # the 29 films of the app
-WORLD = HERE / 'films' / 'world-luts.zip'            # the 96 G100D-calibrated global master LUTs with retro box covers
+WORLD = HERE / 'films' / 'world-luts.zip'            # the 112 G100D-calibrated global master LUTs with their box covers
 
 
 def data_folder():
@@ -70,27 +70,38 @@ def remember(**new):
     (DATA / 'config.json').write_text(json.dumps({**config(), **new}, ensure_ascii=False, indent=1), 'utf8')
 
 
+RELEASE = TOP / 'dist' / 'gate-1.2'                   # in the source tree; a release of the toolbox has the same files in firmware/
+
+
 def firmware():
-    """The folder with G100DLDR.BIN and NOVALUTS.BIN: in a release firmware/, in the source tree what was built last, or dist/gate-1.1."""
-    for d in (HERE / 'firmware', TOP / 'port' / 'developer' / 's9_bridge' / 'arm' / 'standard', TOP / 'dist' / 'gate-1.1'):
+    """The folder with G100DLDR.BIN: in a release firmware/, in the source tree what was built last, or the one in dist."""
+    for d in (HERE / 'firmware', TOP / 'port' / 'developer' / 's9_bridge' / 'arm' / 'standard', RELEASE):
         if card.version_of(d / card.LOADER):
             return d
     raise Stop('工具箱里没有固件。请重新下载完整的发布包。', 'The toolbox has no firmware in it. Please download the whole release again.')
 
 
+def bundled(name):
+    """A file that goes with the firmware, or None."""
+    return next((d / name for d in (HERE / 'firmware', RELEASE) if (d / name).is_file()), None)
+
+
 def novaluts():
-    for d in (HERE / 'firmware', TOP / 'dist' / 'gate-1.1'):
-        if (d / 'NOVALUTS.BIN').is_file():
-            return d / 'NOVALUTS.BIN'
-    return None
+    return bundled('NOVALUTS.BIN')
 
 
 def default_myluts():
-    """Bundled 96-LUT master MYLUTS.BIN used when the user hasn't packed a custom one yet."""
-    for d in (HERE / 'firmware', TOP / 'dist' / 'gate-1.1'):
-        if (d / 'MYLUTS.BIN').is_file():
-            return d / 'MYLUTS.BIN'
-    return None
+    """The MYLUTS.BIN with the 112 LUTs, used as long as the user has not packed one."""
+    return bundled('MYLUTS.BIN')
+
+
+OLD_DEFAULT = (365460, 'ad41e7cc1674899f8c335be070a4f26058a17adbcfc66f64db3d430c71877078')       # the 96 LUTs that came with Gate 1.0 and 1.1
+
+
+def own_myluts():
+    """What the user packed, or None. Somebody who only packed the LUTs that came with the toolbox gets today's: the old ones are all among them."""
+    p = DATA / 'MYLUTS.BIN'
+    return p if p.is_file() and not (p.stat().st_size == OLD_DEFAULT[0] and card.sha(p) == OLD_DEFAULT[1] and default_myluts()) else None
 
 
 def lut_folder():
@@ -163,7 +174,7 @@ def write_card(job, root, files, probe=False, pack=None):
             job.say('删掉了用过的升级文件', 'The updater file that was used is removed')
     todo = []
     if 'gate' in files:
-        todo += [(src, card.LOADER, new['name'])] + ([(novaluts(), 'NOVALUTS.BIN', '')] if novaluts() else [])
+        todo += [(src, card.LOADER, new['name'])] + [(bundled(n), n, '') for n in card.ALONG if bundled(n)]
     if pack:
         (DATA / 'packing').mkdir(exist_ok=True)
         for name in ('MYLUTS.BIN', 'SHUTTER.SND'):
@@ -171,12 +182,16 @@ def write_card(job, root, files, probe=False, pack=None):
                 (DATA / 'packing' / name).write_bytes(pack.data[name])
                 todo.append((DATA / 'packing' / name, name, ''))
     if 'luts' in files:
-        src_luts = DATA / 'MYLUTS.BIN' if (DATA / 'MYLUTS.BIN').is_file() else default_myluts()
+        src_luts = own_myluts() or default_myluts()
         if src_luts:
-            todo.append((src_luts, 'MYLUTS.BIN', '' if src_luts == DATA / 'MYLUTS.BIN' else '内置 96 款 LUT'))
+            todo.append((src_luts, 'MYLUTS.BIN', '' if src_luts == DATA / 'MYLUTS.BIN' else '内置 112 款 LUT'))
     if 'sounds' in files:
         make_sounds()
         todo.append((DATA / 'SHUTTER.SND', 'SHUTTER.SND', ''))
+    if 'gate' not in files:
+        for a, name, _ in todo:
+            if name == 'MYLUTS.BIN':
+                card.fits(root, a)
     for i, (a, name, note) in enumerate(todo):
         job.part = {'at': i, 'of': len(todo)}
         if name in dict(card.LOOKS):
@@ -246,7 +261,7 @@ def films_left():
 
 
 def world_left():
-    """Is there a LUT from the 42 curated global collection not among the LUTs yet?"""
+    """Is there a LUT of the curated global collection that is not among the LUTs yet?"""
     global _world
     if _world is None:
         _world = _zip_shas(WORLD)
@@ -300,6 +315,7 @@ def pack_luts(job, root):
     os.replace(out, DATA / 'MYLUTS.BIN')
     job.say(f'{done} 个 LUT 已打包', f'{done} LUTs packed')
     if root:
+        card.fits(root, DATA / 'MYLUTS.BIN')
         card.keep_look(root, 'MYLUTS.BIN', DATA / 'MYLUTS.BIN')
         card.copy(DATA / 'MYLUTS.BIN', root / 'MYLUTS.BIN')
         remember(pack='')
@@ -405,6 +421,7 @@ def card_luts_add(job, root, only_files):
     out_bytes = luts.build_raw(merged)
     tmp_merged = DATA / 'packing' / 'MYLUTS_merged.BIN'
     tmp_merged.write_bytes(out_bytes)
+    card.fits(root, tmp_merged)
     card.keep_look(root, 'MYLUTS.BIN', tmp_merged)
     card.copy(tmp_merged, pack_path)
     remember(pack='')
@@ -456,7 +473,7 @@ def make_pack(job, d):
         snd = sounds().pack(ids)
         job.say(f'{len(ids)} 个快门声已打包', f'{len(ids)} sounds packed')
     to = packs().free(module.file_stem(m['name'], m['gate']))
-    module.make(to, m, TOP, fw, novaluts(), table, snd, files, shelf(), d.get('files') is True, lambda at, of: setattr(job, 'part', {'at': at, 'of': of}))
+    module.make(to, m, TOP, fw, [p for p in map(bundled, card.ALONG) if p], table, snd, files, shelf(), d.get('files') is True, lambda at, of: setattr(job, 'part', {'at': at, 'of': of}))
     job.say(f'{to.name} 做好了', f'{to.name} is ready')
     return {'file': to.name}
 
@@ -587,7 +604,7 @@ def probe(root):
 
 def state(_, __):
     fw = firmware() / card.LOADER
-    own_luts, def_luts = (DATA / 'MYLUTS.BIN').is_file(), bool(default_myluts())
+    own_luts, def_luts = bool(own_myluts()), bool(default_myluts())
     return {'version': VERSION, 'firmware': card.version_of(fw), 'cards': card.cards(), 'job': Job.view(), 'assets': bool(assets()), 'assetsFolder': str(DATA / 'flash_assets'),
             'luts': own_luts or def_luts, 'ownLuts': own_luts, 'defaultLuts': def_luts, 'lang': config().get('lang'), 'pack': config().get('pack') or '', 'author': config().get('author') or '', 'appLink': bool(APP_LINK)}
 

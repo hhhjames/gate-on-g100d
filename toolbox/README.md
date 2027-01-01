@@ -15,9 +15,9 @@ LUMIX DC-G100D 用的 Gate 固件，电脑上要做的事都在这一个窗口�
 
 | 页面 | 做的事 |
 |---|---|
-| 更新 | 自动认出相机的 SD 卡，备份旧版和设置，写入 Gate，每个文件读回来核对 |
+| 更新 | 自动认出相机的 SD 卡，备份旧版和设置，写入 Gate、菜单材质和 LUT，每个文件读回来核对 |
 | 快门声 | 最多 8 个。自带 4 个真机录音，另附片门里的 6 台真机录音一键加入；也可拖入自己的录音（mp3、wav、m4a、flac、ogg），自动找到每一声快门，拖动波形选起点，试听后加入 |
-| LUT | 拖入 .cube、.vlt、.3dl 文件、整个文件夹或片门 ZIP 胶片包，一键加入工具箱自带的片门 29 款胶片，打包后写进卡里 |
+| LUT | 自带 112 款精选 LUT（含柯达 CP200、富士 C200 等名卷，14 个系列），一个包最多 128 款。拖入 .cube、.vlt、.3dl 文件、整个文件夹或片门 ZIP 胶片包，一键加入工具箱自带的片门 29 款胶片，打包后写进卡里 |
 | 固件包 | 把 Gate、自选 LUT 和快门声合成一个 ZIP 分享或备用；拖入别人做的固件包可先看清单、试听快门声再写入 SD 卡（写进卡里的固件始终用本工具箱自带版本，不执行外来程序），也可收进自己的 LUT 和快门声；附上 LUT 原文件时手机上的「片门 GATE」可直接导入 |
 | 首次安装 | 先试一次（只写内存），或装进相机（写闪存），一步一步带着做 |
 | 恢复与诊断 | 换回上一版、换回原来的 LUT 和快门声、停用 Gate、彻底恢复原厂 V1.5、查看相机写的诊断 |
@@ -66,7 +66,7 @@ One window for everything the PC does for the Gate firmware on a LUMIX DC-G100D:
 
 - **Update** finds the card of the camera, keeps the old version and its settings, writes Gate and reads every file back.
 - **Shutter sounds:** up to 8. Four built-in recordings plus six more real cameras from the app GATE with one click; or drop your own recording (mp3, wav, m4a, flac, ogg), pick where each shot starts, listen and add it.
-- **LUTs:** drop `.cube`, `.vlt` or `.3dl` files, whole folders, or film packs (ZIP), or add the 29 bundled films of the app GATE in one click.
+- **LUTs:** 112 come with it (Kodak ColorPlus 200 "CP200", Fuji C200 and more, 14 series); a pack takes up to 128. Drop `.cube`, `.vlt` or `.3dl` files, whole folders, or film packs (ZIP), or add the 29 bundled films of the app GATE in one click.
 - **Packages:** combine Gate, chosen LUTs and shutter sounds into one ZIP to share or keep as presets. Drop someone else's package to inspect its LUTs and listen to its sounds before writing (the toolbox always writes its own firmware binary, never untrusted code from a package), or import its LUTs and sounds into your own library. When raw LUT files are included, the phone app GATE can import the same ZIP directly.
 - **First setup:** try it in memory first, or install the loader step by step.
 - **Restore and check:** go back one version, swap back earlier LUTs and sounds, switch Gate off, restore factory V1.5, or read the report of the camera.

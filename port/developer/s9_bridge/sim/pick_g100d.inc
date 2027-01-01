@@ -12,6 +12,8 @@
 
 #define K_GROUP_PREV 0x10000u
 #define K_GROUP_NEXT 0x20000u
+#define K_REAR_PREV 0x100000u              /* the rear dial, in the Gate edition apart from up and down */
+#define K_REAR_NEXT 0x200000u
 
 void menu_close(void);
 extern int hdf_level, hal_level, wb_shift_ab;

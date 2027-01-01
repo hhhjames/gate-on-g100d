@@ -28,7 +28,8 @@ void pages_lang_names(void);
 static void theme_changed(item *it);
 static int og_applied;
 /* menu.c changes a binding before its callback. Commit only accepted edits. */
-static int edit_fhd, edit_4k, edit_scan, edit_hz, efc_applied, livend_applied;
+int edit_hz;
+static int edit_fhd, edit_4k, edit_scan, efc_applied, livend_applied;
 static void sync_video_controls(void)
 {
     edit_fhd = cfg.vq; edit_4k = cfg.br4k;

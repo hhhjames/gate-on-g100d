@@ -26,7 +26,7 @@ from card import Stop
 
 EXT = {'.cube', '.cub', '.vlt', '.3dl'}
 SHEET = 'gate-pack.json'
-MOST, GROUPS = 96, 16                                # what the camera has room for
+MOST, GROUPS = 128, 16                               # what the camera has room for; before Gate 1.2 it was 96, see card.room
 MOST_FILES, ONE, ALL = 320, 48 << 20, 448 << 20      # in one ZIP, as in the app
 
 # what make_luts.py calls a curve -> what the app calls it
@@ -175,8 +175,8 @@ class Shelf:
             self.looks[sha] = colours(struct.unpack('<4H', lut_tone.record(t[0])))
         return self.looks[sha]
 
-    def box_file(self, p):
-        return self.boxes / f'{self.sha(p)}.box'
+    def box_file(self, p, big=False):
+        return self.boxes / f"{self.sha(p)}{'.big' if big else '.box'}"
 
     def box_uri(self, p):
         bp = self.box_file(p)
@@ -192,23 +192,25 @@ class Shelf:
         return self.box_cache[key]
 
     def set_box(self, text, rgb_bytes):
-        """Encode 48x64 raw RGB bytes as a 16-color vintage GBOX cover, or clear when empty."""
+        """96x128 raw RGB bytes -> the two covers of a LUT, 96x128 and 48x64, sixteen colours each; empty: away with them."""
         p = self.path(text)
-        bp = self.box_file(p)
+        small, big = self.box_file(p), self.box_file(p, True)
         if not rgb_bytes:
-            bp.unlink(missing_ok=True)
+            small.unlink(missing_ok=True)
+            big.unlink(missing_ok=True)
             return False
-        want = lut_box.W * lut_box.H * 3
-        if len(rgb_bytes) != want:
+        w, h, _ = lut_box.BIG
+        if len(rgb_bytes) != w * h * 3:
             raise Stop('盒面图尺寸不对，请重新选一张图片。', 'The cover image size is invalid. Please choose another image.')
-        arr = np.frombuffer(rgb_bytes, np.uint8).reshape(lut_box.H, lut_box.W, 3)
-        rec = lut_box.encode_rgb(arr, vintage=True)
-        bp.parent.mkdir(parents=True, exist_ok=True)
-        bp.write_bytes(rec)
+        arr = np.frombuffer(rgb_bytes, np.uint8).reshape(h, w, 3)
+        half = arr.reshape(h // 2, 2, w // 2, 2, 3).mean((1, 3)).round().astype(np.uint8)
+        small.parent.mkdir(parents=True, exist_ok=True)
+        big.write_bytes(lut_box.encode_rgb(arr, vintage=True))
+        small.write_bytes(lut_box.encode_rgb(half, vintage=True))
         return True
 
     def newest_box(self):
-        return max((p.stat().st_mtime for p in self.boxes.glob('*.box') if p.is_file()), default=0)
+        return max((p.stat().st_mtime for p in self.boxes.glob('*.b[oi][xg]') if p.is_file()), default=0)
 
     def list(self):
         root, groups = self.folder(), {}
@@ -245,11 +247,10 @@ class Shelf:
                 if f and pack:
                     kind = UNFIT if f['input'] in OTHER else KIND.get(f['input']) or make_luts.detect_kind(at, make_luts.tags_in(d), None)      # by its first name: it may get another one here
                     self.films[sha] = {**f, 'kind': kind, 'shareable': pack['shareable'], 'pack': pack['name']}
-                side = str(at.with_suffix('.box'))
-                if side in z.files and z.files[side].file_size == lut_box.REC:
-                    bp = self.boxes / f'{sha}.box'
-                    if not bp.is_file():
-                        raw_box = z.read(side, lut_box.REC)
+                for ext, kind in (('.box', lut_box.SMALL), ('.big', lut_box.BIG)):
+                    side, size, bp = str(at.with_suffix(ext)), lut_box.rec_size(kind), self.boxes / f'{sha}{ext}'
+                    if side in z.files and z.files[side].file_size == size and not bp.is_file():
+                        raw_box = z.read(side, size)
                         try:
                             lut_box.decode_rgb(raw_box)
                             bp.write_bytes(raw_box)
@@ -323,6 +324,7 @@ def parse_raw(d):
     toned = tail >= start and d[-8:] == b'GTON' + struct.pack('<I', n)
     end = tail if toned else len(d)
     end, box_recs = lut_box.parse_block(d, end, n)
+    end, big_recs = lut_box.parse_block(d, end, n, lut_box.BIG)
     if end < start:
         raise ValueError('box')
     groups, out = [label(d[16 + 20 * i:36 + 20 * i]) for i in range(g)], []
@@ -344,7 +346,7 @@ def parse_raw(d):
         x = struct.unpack('<4H', tone_raw) if tone_raw else None
         out.append({
             'name': label(d[at:at + 20]), 'group': groups[group], 'flags': flags,
-            'tables': tables, 'hi17': hi_tables, 'tone': tone_raw, 'box': box_recs[i],
+            'tables': tables, 'hi17': hi_tables, 'tone': tone_raw, 'box': box_recs[i], 'big': big_recs[i],
             **(colours(x) if x else {'bands': [], 'code': None}),
             **({'boxUri': box_data_uri(box_recs[i])} if box_recs[i] else {}),
         })
@@ -399,9 +401,7 @@ def build_raw(entries):
         out += tb
     for hb in hi_blobs:
         out += hb
-    box_list = [e.get('box') for e in entries]
-    if any(box_list):
-        out += lut_box.pack_block(box_list)
+    out += lut_box.blocks([e.get('box') for e in entries], [e.get('big') for e in entries])
     tones = [e['tone'] if e.get('tone') else lut_tone.record(e['tables'][0]) for e in entries]
     out += b''.join(tones) + b'GTON' + struct.pack('<I', len(entries))
     raw = bytes(out)

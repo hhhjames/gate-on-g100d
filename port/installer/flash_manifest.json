@@ -42,21 +42,30 @@
   "app_assets": [
     {
       "id": "app",
-      "relative_path": "../dist/gate-1.1/G100DLDR.BIN",
+      "relative_path": "../dist/gate-1.2/G100DLDR.BIN",
       "target_name": "G100DLDR.BIN",
-      "version": "Gate 1.1",
-      "size": 362824,
-      "sha256": "d17082412c5d978d9f983b8ed3c3e0045200c22e8ca41fa9d47e35732c7d3851",
+      "version": "Gate 1.2",
+      "size": 345496,
+      "sha256": "196e6a516a646c38f30f7c2d13dc2b0e508db43f092062f5b13a04d781f65701",
       "required_for_boot": true
     },
     {
       "id": "optional_luts",
-      "relative_path": "../dist/gate-1.1/NOVALUTS.BIN",
+      "relative_path": "../dist/gate-1.2/NOVALUTS.BIN",
       "target_name": "NOVALUTS.BIN",
       "size": 721120,
       "sha256": "bd14acf9eec5be24b6e6ba1f49c0d7b253ea66fe0b229aa640fe01d9875343a8",
       "required_for_boot": false,
       "description_zh": "可选资源包；提供 326 条额外胶片 LUT。核心 Gate 可无包启动。"
+    },
+    {
+      "id": "optional_skin",
+      "relative_path": "../dist/gate-1.2/GATESKIN.BIN",
+      "target_name": "GATESKIN.BIN",
+      "size": 528984,
+      "sha256": "45ef6ad51c193615a6aab2146acd2b949b9ab9188dafbbd966e627155f6a0dce",
+      "required_for_boot": false,
+      "description_zh": "可选；菜单八套主题的材质。没有它，菜单用纯色底。"
     }
   ]
 }

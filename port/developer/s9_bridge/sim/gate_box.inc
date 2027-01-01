@@ -1,4 +1,6 @@
-/* Authentic flat retail 35mm film-box fronts rendered in the LEFT selection list (x = 28..71, 44x54 px per row).
+/* The film boxes: the front of every film as its maker prints it, and the covers of the user's own LUTs from MYLUTS.BIN.
+ * A front is drawn from a few rectangles and words in a measure of 44 x 54 and comes out in any size: 84 x 112 for the
+ * chosen film, 33 x 44 in the list, 48 x 64 for the one box that stays in the corner of the live view.
  *
  * Every major photographic film stock is modeled faithfully after its real-world retail 35mm cardboard box front:
  *   - Fujichrome Velvia 50: emerald green top + red 36 corner seal + cobalt diagonal + white/gold [VELVIA|50] card
@@ -21,10 +23,8 @@
  *   - CineStill 50D: crisp daylight sky-blue + sunlit gold/white band + bold 50D
  *   - Agfa Vista 200 / Ultra 100 / Precisa 100: vibrant Agfa red (or blue) + diagonal orange-yellow Agfa slash
  *   - Polaroid 600: archival white + authentic 5-color Polaroid rainbow stripe + matte black base
- *   - Custom LUTs: user-uploaded 48x64 16-color Bayer retro print (GBOX), or archival collector card with 3 real swatches.
- *
- * Zero extra static RAM and zero runtime integer divisions in the inner pixel loop. */
-enum { MBOX_W = 44, MBOX_H = 54, BOX_IMG_W = 48, BOX_IMG_H = 64 };
+ *   - Custom LUTs: user-uploaded 48x64 16-color Bayer retro print (GBOX), or archival collector card with 3 real swatches. */
+enum { MBOX_W = 44, MBOX_H = 54 };                   /* the measure the fronts are drawn in */
 
 static __attribute__((always_inline)) inline u32 box_scale(u32 rgb, int k)
 {
@@ -36,52 +36,7 @@ static __attribute__((always_inline)) inline u32 box_565(u16 x)
     u32 r = (u32)(x >> 11), g = (u32)((x >> 5) & 63), b = (u32)(x & 31);
     return ((r << 3) | (r >> 2)) << 16 | ((g << 2) | (g >> 4)) << 8 | ((b << 3) | (b >> 2));
 }
-static __attribute__((always_inline)) inline u32 box_over_px(u32 dst_osd, u32 fg, u32 a)
-{
-    u32 ia = 255u - a;
-    u32 r = mul255(fg >> 16 & 255, a) + mul255(dst_osd >> 24 & 255, ia);
-    u32 g = mul255(fg >> 8 & 255, a) + mul255(dst_osd >> 16 & 255, ia);
-    u32 b = mul255(fg & 255, a) + mul255(dst_osd >> 8 & 255, ia);
-    u32 da = a + mul255(dst_osd & 255, ia);
-    return (r > 255 ? 255 : r) << 24 | (g > 255 ? 255 : g) << 16 | (b > 255 ? 255 : b) << 8 | (da > 255 ? 255 : da);
-}
-static __attribute__((always_inline)) inline u32 box_gbox_px(const u8 *gbox, const u32 *gpal, int bx, int by)
-{
-    int idx = by * BOX_IMG_W + bx;
-    u8 b = gbox[36 + (idx >> 1)];
-    return gpal[(idx & 1) ? (b >> 4) : (b & 15)];
-}
 static int s_pfx(const char *s, const char *p) { while (*p) { if (*s++ != *p++) return 0; } return 1; }
-
-static FAST void box_stamp(int x, int y, u32 fg, u32 al)
-{
-    int w = cov_w, h = cov_h;
-    spent += (u32)(w * h);
-    if (g_half_y) {
-        int py0 = (y < 0 ? 0 : y) >> 1, py1 = (y + h - 1 >= GH ? GH - 1 : y + h - 1) >> 1;
-        for (int py = py0; py <= py1; py++) {
-            int j0 = (py << 1) - y, j1 = j0 + 1; if (j0 < 0) j0 = 0; if (j1 >= h) j1 = h - 1;
-            const u8 *c0 = cov + j0 * w, *c1 = cov + j1 * w; u32 *d = osd + py * GSTRIDE + x;
-            for (int i = 0; i < w; i++) { u32 cv = ((u32)c0[i] + (u32)c1[i]) >> 1; if (cv && x + i >= 0 && x + i < GW) d[i] = box_over_px(d[i], fg, mul255(cv, al)); }
-        }
-        return;
-    }
-    for (int j = 0; j < h; j++) {
-        if (y + j < 0 || y + j >= GH) continue;
-        const u8 *c = cov + j * w; u32 *d = osd + (y + j) * GSTRIDE + x;
-        for (int i = 0; i < w; i++) if (c[i] && x + i >= 0 && x + i < GW) d[i] = box_over_px(d[i], fg, mul255(c[i], al));
-    }
-}
-static void box_badge_text(const char *s, int px, int least, int face, int cx, int cy, int maxw, u32 fg, u32 al)
-{
-    if (!s || !s[0]) return;
-    px = text_fit(s, px, least, maxw, face);
-    int tw = text_w(s, px, face), w = tw + 4, h = px + 4;
-    if (w > maxw + 4) w = maxw + 4;
-    text_begin(w, h);
-    text_add(s, px, face, (w - tw) / 2, face == FACE_LABEL ? px * 82 / 100 + 1 : px * 84 / 100 + 1);
-    box_stamp(cx - w / 2, cy - h / 2, fg, al);
-}
 
 /* Retail box layout styles:
  *   0  = Fujichrome slide box (emerald top + red 36 corner + color diag + white ribbed card + right ISO badge)
@@ -121,7 +76,7 @@ static void mbox_describe(int id, mbox_look *L)
         int is_card = g == LUT_GROUP_CARD;
         g = g >= N_LUT_GROUPS ? g - N_LUT_GROUPS : g + 3;
         L->style = 13; L->c0 = is_card ? 0x165E66 : bw ? 0x1E1F23 : LUT_FLD[g & 7]; L->c1 = bw ? 0x383A40 : box_scale(L->c0, 175);
-        L->c2 = bw ? 0xD8D9D4 : LIME; L->c3 = 0xF2EFE6; L->ink_top = 0xF5F5F0; L->ink_big = 0x1B1C1A;
+        L->c2 = bw ? 0xD8D9D4 : 0xD7FF3E; L->c3 = 0xF2EFE6; L->ink_top = 0xF5F5F0; L->ink_big = 0x1B1C1A;
         if (c) { L->has_sw = 1; for (int i = 0; i < 3; i++) L->sw[i] = box_565(t[i]); }
         L->line1 = is_card ? "SD" : "GATE"; L->line2 = is_card ? "CUBE" : "LUT"; return;
     }
@@ -444,69 +399,119 @@ static FAST u32 mbox_px(const mbox_look *L, int u, int v)
     }
 }
 
-/* Draw one flat authentic retail film-box front in the LEFT selection list (row i, film/LUT id). */
-static FAST void draw_mini_box(int i, int id, int on)
+/* ---- a box front in any size ---- */
+enum { BOX_S_W = 33, BOX_S_H = 44, BOX_L_W = 84, BOX_L_H = 112, BOX_R_W = 48, BOX_R_H = 64, SMALLS = 16, LARGES = 3 };
+/* the cover from the card, in colour k at u,v of its own pixels (1/16) */
+INLINE u32 cover_at(const u8 *pix, const u32 *pal, int w, int u, int v) { int i = v * w + u; u8 b = pix[i >> 1]; return pal[i & 1 ? b >> 4 : b & 15]; }
+static FAST void cover_paint(const u8 *rec, int w, int h)      /* smaller: nine samples a pixel; larger: soft between two */
 {
-    int y = LIST_Y + i * ROW_H + 4, x = CAN_X - MBOX_W / 2;
-    if (!changed(Z_CANS + i, id < 0 ? 1u + (u32)cfg.theme : ((u32)(id + 2) << 4) | (u32)on | ((u32)cfg.theme << 1))) return;
-    if (id < 0) { wipe(x - 1, y - 1, MBOX_W + 2, MBOX_H + 2); return; }
-
-    u32 slen; u8 *scratch = (u8 *)p_scratch(&slen), *gbox = 0; u32 gpal[16];
-    if (id >= CAN_LUT && g100d_my_box_load(id - CAN_LUT, scratch)) {
-        gbox = scratch;
-        for (int k = 0; k < 16; k++) gpal[k] = box_565((u16)(gbox[4 + 2 * k] | (gbox[5 + 2 * k] << 8)));
+    int sw = rec[0], sh = rec[1]; u32 pal[16]; const u8 *pix = rec + 36;
+    for (int k = 0; k < 16; k++) pal[k] = solid(box_565((u16)(rec[4 + 2 * k] | rec[5 + 2 * k] << 8)));
+    spent += (u32)(w * h) * 110u;
+    for (int j = 0; j < h; j++) for (int i = 0; i < w; i++) {
+        u32 *d = band + j * w + i;
+        if (w == sw) { *d = cover_at(pix, pal, sw, i, j); continue; }
+        if (w < sw) {
+            u32 a = 0, b = 0;
+            for (int q = 0; q < 3; q++) for (int p = 0; p < 3; p++) { u32 c = cover_at(pix, pal, sw, (6 * i + 2 * p + 1) * sw / (6 * w), (6 * j + 2 * q + 1) * sh / (6 * h)); a += c >> 8 & 0xff00ffu; b += c >> 16 & 255u; }
+            *d = ((a >> 16) * 57 >> 9) << 24 | (b * 57 >> 9) << 16 | ((a & 0xffff) * 57 >> 9) << 8 | 255u; continue;
+        }
+        int u = (2 * i + 1) * sw * 128 / w - 128, v = (2 * j + 1) * sh * 128 / h - 128; if (u < 0) u = 0;
+        if (v < 0) v = 0;
+        int u0 = u >> 8, v0 = v >> 8, u1 = u0 + 1 < sw ? u0 + 1 : u0, v1 = v0 + 1 < sh ? v0 + 1 : v0;
+        *d = blend(blend(cover_at(pix, pal, sw, u0, v0), cover_at(pix, pal, sw, u1, v0), u & 255), blend(cover_at(pix, pal, sw, u0, v1), cover_at(pix, pal, sw, u1, v1), u & 255), v & 255) | 255u;
     }
-    mbox_look L;
-    if (!gbox) mbox_describe(id, &L);
+}
+static void box_word(const char *s, int px, int cx, int cy, int room, int w, int h, u32 rgb)      /* all of it in the 44 x 54 of the picture */
+{
+    int face = ours(s, FACE_LABEL) ? FACE_LABEL : FACE_TEXT, p = (px * w + 22) / MBOX_W; if (!s[0]) return;
+    while (p > 6 && text_w(s, p, face, 0) > room * w / MBOX_W) p--;
+    int x = cx * w / MBOX_W - text_w(s, p, face, 0) / 2, y = cy * h / MBOX_H + p * (face == FACE_LABEL ? 36 : 35) / 100;
+    if (plane(0, 0, w, h)) { text_add(s, p, face, x, y, 0); stamp(rgb, 248, BARE, 0); }
+}
+static FAST void front_paint(int id, int w, int h)
+{
+    mbox_look L; mbox_describe(id, &L); spent += (u32)(w * h) * 160u;
+    for (int j = 0; j < h; j++) for (int i = 0; i < w; i++) {
+        u32 a = 0, b = 0;
+        for (int q = 0; q < 2; q++) for (int p = 0; p < 2; p++) { u32 c = mbox_px(&L, (4 * i + 2 * p + 1) * MBOX_W / (4 * w), (4 * j + 2 * q + 1) * MBOX_H / (4 * h)); a += c & 0xff00ffu; b += c >> 8 & 255u; }
+        band[j * w + i] = ((a >> 2) & 0xff00ffu) << 8 | (b >> 2) << 16 | 255u;
+    }
+    if (L.style == 0) {
+        int three = s_len(L.line2) >= 3;
+        box_word(L.line1, 8, three ? 14 : 16, 28, three ? 23 : 26, w, h, L.ink_top); box_word(L.line2, three ? 9 : 11, MBOX_W - (three ? 10 : 8), 24, three ? 15 : 12, w, h, L.ink_big);
+    } else if (L.style == 9 && !L.sub_mode) {
+        box_word("CINE", 8, MBOX_W / 2, 8, MBOX_W - 8, w, h, 0xDCE4F0); box_word("800", 12, MBOX_W / 2 - 4, 25, 28, w, h, 0xFFFFFF); box_word("T", 12, MBOX_W / 2 + 12, 25, 10, w, h, 0xEE342C);
+    } else {
+        static const u8 Y1[15] = { 17, 17, 17, 17, 21, 18, 25, 28, 17, 8, 17, 10, 17, 7, 8 }, Y2[15] = { 33, 41, 33, 33, 32, 30, 38, 41, 41, 25, 33, 21, 33, 27, 29 };
+        box_word(L.line1, 9, MBOX_W / 2, Y1[L.style], MBOX_W - 6, w, h, L.ink_top); box_word(L.line2, s_len(L.line2) <= 3 ? 13 : 11, MBOX_W / 2, Y2[L.style], MBOX_W - 6, w, h, L.ink_big);
+    }
+}
+static void box_paint(int id, int w, int h)          /* into the band buffer, w pixels a row */
+{
+    band_set(); tx0 = ty0 = 0; tx1 = w; ty1 = h; band_w = w; int lut = id - CAN_LUT;
+    if (id >= CAN_LUT && ((w > BOX_R_W && g100d_my_big_load(lut, cov)) || g100d_my_box_load(lut, cov))) cover_paint(cov, w, h); else front_paint(id, w, h);
+}
 
-    u8 bx_tab[MBOX_W];
-    if (gbox) {
-        for (int u = 0; u < MBOX_W; u++) {
-            int bx = (u * BOX_IMG_W) / MBOX_W;
-            bx_tab[u] = (u8)(bx >= BOX_IMG_W ? BOX_IMG_W - 1 : bx);
+/* ---- the boxes of the list, in the work memory while the films are shown ---- */
+typedef struct { short id; u16 seen; } box_slot;     /* id: -1 empty */
+static box_slot slot_s[SMALLS], slot_l[LARGES]; static u16 round_no;
+static short need_id[12]; static u8 need_big[12]; static int n_need;
+static u16 *slot_pix(int big, int i) { u16 *p = (u16 *)gate_pool(); return big ? p + i * BOX_L_W * BOX_L_H : p + LARGES * BOX_L_W * BOX_L_H + i * BOX_S_W * BOX_S_H; }
+_Static_assert(2 * (LARGES * BOX_L_W * BOX_L_H + SMALLS * BOX_S_W * BOX_S_H) <= GATE_ARENA, "boxes");
+static void boxes_drop(void) { for (int i = 0; i < SMALLS; i++) slot_s[i].id = -1; for (int i = 0; i < LARGES; i++) slot_l[i].id = -1; }
+static int box_find(int big, int id)                 /* where it is, -1: not yet, and it will be brought */
+{
+    box_slot *s = big ? slot_l : slot_s; int n = big ? LARGES : SMALLS;
+    for (int i = 0; i < n; i++) if (s[i].id == id) { s[i].seen = round_no; return i; }
+    for (int i = 0; i < n_need; i++) if (need_id[i] == id && need_big[i] == big) return -1;
+    if (n_need < N(need_id)) { need_id[n_need] = (short)id; need_big[n_need++] = (u8)big; }
+    return -1;
+}
+static FAST void put_565(u16 *d, int n) { for (const u32 *q = band; n > 0; n--, q++) *d++ = (u16)((*q >> 27) << 11 | (*q >> 18 & 63) << 5 | (*q >> 11 & 31)); }
+static FAST int boxes_bring(void)                    /* one large or two small ones a round; 1: there are more */
+{
+    int k = 0;
+    for (int cost = 0; k < n_need && cost < 2; k++) {
+        int big = need_big[k], n = big ? LARGES : SMALLS, at = 0; box_slot *s = big ? slot_l : slot_s; cost += big ? 2 : 1;
+        for (int i = 1; i < n; i++) if (s[at].id >= 0 && (s[i].id < 0 || (u16)(round_no - s[i].seen) > (u16)(round_no - s[at].seen))) at = i;
+        box_paint(need_id[k], big ? BOX_L_W : BOX_S_W, big ? BOX_L_H : BOX_S_H);
+        put_565(slot_pix(big, at), big ? BOX_L_W * BOX_L_H : BOX_S_W * BOX_S_H);
+        s[at].id = need_id[k]; s[at].seen = round_no;
+    }
+    int left = k < n_need; n_need = 0; return left;
+}
+static FAST void paste_box(const u16 *s, int sw, int sh, int x, int y, int w, int h, u32 al)      /* x .. h: 1/16 px */
+{
+    int x0 = (x + 8) >> 4, x1 = (x + w + 8) >> 4, y0 = (y + 8) >> 4, y1 = (y + h + 8) >> 4, W = x1 - x0, H = y1 - y0; if (W < 2 || H < 2) return;
+    int cx0 = x0 < tx0 ? tx0 : x0, cx1 = x1 > tx1 ? tx1 : x1, cy0 = y0 < ty0 ? ty0 : y0, cy1 = y1 > ty1 ? ty1 : y1; u32 k = al + (al >> 7); if (cx0 >= cx1 || cy0 >= cy1) return;
+    int same = W == sw && H == sh, fx = (sw << 16) / W, fy = (sh << 16) / H; spent += (u32)((cx1 - cx0) * (cy1 - cy0)) * (same ? 16u : 60u);
+    for (int j = cy0; j < cy1; j++) {
+        u32 *d = band_row(j); int v = (2 * (j - y0) + 1) * (fy >> 1) - 32768; if (v < 0) v = 0;
+        const u16 *a = s + (v >> 16) * sw, *b = (v >> 16) + 1 < sh ? a + sw : a; int fv = v >> 8 & 255;
+        for (int i = cx0; i < cx1; i++) {
+            u32 c;
+            if (same) c = solid(box_565(s[(j - y0) * sw + i - x0]));
+            else { int u = (2 * (i - x0) + 1) * (fx >> 1) - 32768; if (u < 0) u = 0; int u0 = u >> 16, u1 = u0 + 1 < sw ? u0 + 1 : u0, fu = u >> 8 & 255; c = solid(blend(blend(box_565(a[u0]), box_565(a[u1]), fu), blend(box_565(b[u0]), box_565(b[u1]), fu), fv)); }
+            d[i] = k == 256 ? c : lay(d[i], dim(c, k));
         }
     }
-    int dim = on ? 256 : 198;
-    spent += (u32)(MBOX_W * MBOX_H) + (gbox ? 3000u : 2200u);
+}
+static void box_rim(int x0, int y0, int x1, int y1, u32 al)      /* light from above, and the edge below */
+{
+    u32 up = glass(0xFFFFFF, 41 * al / 255), dn = glass(0, 89 * al / 255); wash(x0, y0, x1, y0 + 1, up); wash(x0, y0 + 1, x0 + 1, y1, up); wash(x0, y1 - 1, x1, y1, dn); wash(x1 - 1, y0, x1, y1 - 1, dn);
+}
 
-    wipe(x - 1, y - 1, MBOX_W + 2, MBOX_H + 2);
-    for (int j = 0; j < MBOX_H; j++) {
-        int sy = y + j, by = 0;
-        if (g_half_y && (sy & 1)) continue;
-        u32 *d = osd + (g_half_y ? (sy >> 1) : sy) * GSTRIDE + x;
-        if (gbox) { by = (j * BOX_IMG_H) / MBOX_H; if (by >= BOX_IMG_H) by = BOX_IMG_H - 1; }
-        for (int u = 0; u < MBOX_W; u++) {
-            u32 c = gbox ? box_gbox_px(gbox, gpal, bx_tab[u], by) : mbox_px(&L, u, j);
-            if (!on) c = box_scale(c, dim);
-            if (u == 0 || j == 0) c = box_scale(c, on ? 286 : 258);
-            else if (u == MBOX_W - 1 || j == MBOX_H - 1) c = box_scale(c, 192);
-            d[u] = (c << 8) | 0xFFu;
-        }
-    }
-
-    /* Crisp two-tier authentic retail typography stamped onto procedural boxes (custom GBOX covers carry their own artwork!) */
-    if (!gbox) {
-        u32 a1 = on ? 242 : 200, a2 = on ? 250 : 210;
-        u32 f1 = on ? L.ink_top : box_scale(L.ink_top, 212), f2 = on ? L.ink_big : box_scale(L.ink_big, 212);
-        if (L.style == 0) {
-            /* Fujichrome diagonal box: stock name on white ribbed card (left) + ISO on gold/blue badge (right) */
-            int wide3 = s_len(L.line2) >= 3;
-            box_badge_text(L.line1, 8, 7, FACE_TEXT, x + (wide3 ? 13 : 15), y + 30, wide3 ? 22 : 26, f1, a1);
-            box_badge_text(L.line2, wide3 ? 9 : 11, 8, ours(L.line2, FACE_LABEL) ? FACE_LABEL : FACE_TEXT, x + MBOX_W - (wide3 ? 10 : 8), y + 30, wide3 ? 16 : 12, f2, a2);
-        } else if (L.style == 9 && !L.sub_mode) {
-            /* CineStill 800T: crisp CINE header + bold white "800" + fiery red "T" */
-            box_badge_text("CINE", 8, 7, FACE_LABEL, x + MBOX_W / 2, y + 8, MBOX_W - 8, 0xDCE4F0, a1);
-            box_badge_text("800", 12, 9, FACE_LABEL, x + MBOX_W / 2 - 4, y + 25, 28, 0xFFFFFF, a2);
-            box_badge_text("T", 12, 9, FACE_LABEL, x + MBOX_W / 2 + 12, y + 25, 10, on ? 0xEE342C : 0xB82A24, a2);
-        } else {
-            int y1 = L.style == 1 ? y + 17 : L.style == 4 ? y + 21 : L.style == 5 ? y + 18 : L.style == 6 ? y + 25 : L.style == 7 ? y + 28 : L.style == 8 ? y + 17 : L.style == 9 ? y + 8 : L.style == 11 ? y + 10 : L.style == 13 ? y + 7 : L.style == 14 ? y + 8 : y + 17;
-            int y2 = L.style == 1 ? y + 41 : L.style == 4 ? y + 32 : L.style == 5 ? y + 30 : L.style == 6 ? y + 38 : L.style == 7 ? y + 41 : L.style == 8 ? y + 41 : L.style == 9 ? y + 25 : L.style == 11 ? y + 21 : L.style == 13 ? y + 27 : L.style == 14 ? y + 29 : y + 33;
-            if (L.line1 && L.line1[0])
-                box_badge_text(L.line1, 9, 7, ours(L.line1, FACE_LABEL) ? FACE_LABEL : FACE_TEXT, x + MBOX_W / 2, y1, MBOX_W - 6, f1, a1);
-            if (L.line2 && L.line2[0])
-                box_badge_text(L.line2, s_len(L.line2) <= 3 ? 13 : 11, 8, ours(L.line2, FACE_LABEL) ? FACE_LABEL : FACE_TEXT, x + MBOX_W / 2, y2, MBOX_W - 6, f2, a2);
-        }
-    }
-    if (g_half_y) p_osd_clean(osd + ((y - 1) >> 1) * GSTRIDE + (x - 1), MBOX_W + 2, (MBOX_H + 4) >> 1);
-    else p_osd_clean(osd + (y - 1) * GSTRIDE + (x - 1), MBOX_W + 2, MBOX_H + 2);
+/* ---- the one box that stays: of the film in the camera, 48 x 64 pixels of the layer, always ready ---- */
+static volatile int rest_front, rest_id;             /* rest_id: 0 = no film, nothing stands there */
+static u32 rest_key;
+static u16 *rest_pix(int i) { return (u16 *)(gate_pool() + GATE_ARENA) + (i & 1) * BOX_R_W * BOX_R_H; }
+_Static_assert(GATE_ARENA + 4 * BOX_R_W * BOX_R_H <= GATE_POOL, "the box that stays");
+static int rest_make(void)                           /* when another film is in the camera; 1: it had to be made */
+{
+    int id = now_id(); u32 k = key_of(HASH + (u32)id * 31u, name_of(id)); if (k == rest_key) return 0;
+    rest_key = k; if (!id) { rest_id = 0; return 1; }
+    box_paint(id, BOX_R_W, BOX_R_H); box_rim(0, 0, BOX_R_W, BOX_R_H, 255);
+    put_565(rest_pix(rest_front ^ 1), BOX_R_W * BOX_R_H);
+    __asm__ volatile("" ::: "memory"); rest_front ^= 1; rest_id = id; return 1;
 }

@@ -43,7 +43,7 @@ brand or camera manufacturer.
   [`developer/licenses/Barlow-OFL.txt`](developer/licenses/Barlow-OFL.txt). Noto Sans and Material Symbols retain their
   respective upstream notices/licences when redistributed.
 - The Gate panel of the standard edition embeds outlines of **Barlow** and **Barlow Condensed** (SIL OFL 1.1, see above)
-  and of 315 Chinese characters from **Glow Sans SC** (SIL OFL 1.1), with fewer points:
+  and of the Chinese characters it shows from **Glow Sans SC** (SIL OFL 1.1), with fewer points:
   [`developer/licenses/GlowSans-OFL.txt`](developer/licenses/GlowSans-OFL.txt).
 - The S9 Menu Beta renders Chinese text directly through the camera's own stock font service. No external Chinese font
   file is included or redistributed in this repository.
@@ -155,6 +155,20 @@ precomputed 9×9×9 camera tables in `toolbox/films/tables/`), adapted under **C
 Full attributions and verbatim CC licence texts are included inside `toolbox/films/gate-films.zip` (`gate-pack.json`,
 `说明.txt`, `许可/`) and [`toolbox/films/README.md`](../toolbox/films/README.md). Any redistributed `MYLUTS.BIN`
 derived from these films must preserve the same licences and credits.
+
+### Gate 1.2: the materials of the menu (`GATESKIN.BIN`)
+
+- The stuff of the eight menu themes (leather, nylon, satin, linen, cream …), their straps and their handles are made from
+  pictures of the companion Android app **片门 GATE**, by the same author as Gate. They are part of this project and are
+  shared under its licence ([`LICENSE`](LICENSE)). The line drawing of the camera and the objects in the five pockets were
+  drawn for Gate 1.2. The file carries no pictures of the camera maker.
+- Three themes write in **Gate Song** (from Noto Serif SC) and **Gate Hand** (from LXGW WenKai Lite), SIL OFL 1.1, reduced
+  to the signs of the menu: [`GateSkin-Fonts-OFL.txt`](developer/licenses/GateSkin-Fonts-OFL.txt).
+
+### Gate 1.2：菜单的材质（`GATESKIN.BIN`）
+
+- 八套菜单主题的底子（皮、尼龙、缎面、亚麻、奶油等）、扣带和扣子，由同一作者的安卓应用 **片门 GATE** 里的图做成，随本项目按同一许可证（[`LICENSE`](LICENSE)）分享。相机线稿和五个口袋里的小物件是为 Gate 1.2 新画的。
+- 三套主题的字用 **Gate Song**（源自 Noto Serif SC，即思源宋体）和 **Gate Hand**（源自霞鹜文楷 Lite），SIL OFL 1.1，只留菜单用到的字：[`GateSkin-Fonts-OFL.txt`](developer/licenses/GateSkin-Fonts-OFL.txt)。
 
 ## Gate Toolbox
 

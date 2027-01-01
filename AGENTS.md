@@ -24,16 +24,16 @@
 ## 2. User Deployment Workflows
 
 ### Option 0 — Easiest for Windows Users (Recommended)
-Direct the user to download **`Gate-Toolbox-1.1-win64.zip`** from GitHub Releases, unpack completely, and launch `Gate Toolbox.exe`. It provides a full offline GUI (`127.0.0.1`) for:
-- Daily SD updates & rollback (`BACKUP_LDR`) + foolproof beginner walkthroughs & Gate 1.0 key cheat sheet
+Direct the user to download **`Gate-Toolbox-1.2-win64.zip`** from GitHub Releases, unpack completely, and launch `Gate Toolbox.exe`. It provides a full offline GUI (`127.0.0.1`) for:
+- Daily SD updates & rollback (`BACKUP_LDR`) + foolproof beginner walkthroughs & Gate 1.2 key guide
 - Guided RAM & Flash first-time setup
 - Live SD card LUT manager (inspect existing `MYLUTS.BIN` + root/`\LUTS\` `.CUB`/`.VLT` files, 1-click remove or lossless append preserving card-only LUTs & GBOX covers!)
 - Shutter sound management & waveform trimming (`SHUTTER.SND`)
-- LUT packing, custom `48×64` retro film-box cover upload (`GBOX`), bundled **73 G100D-calibrated master LUTs** + **29 GATE films** (`MYLUTS.BIN`)
+- LUT packing, custom `48×64` retro film-box cover upload (`GBOX`), bundled **112 G100D-calibrated LUTs** + **29 GATE films** (`MYLUTS.BIN`, at most 128 LUTs / 16 series)
 - Shareable Custom Firmware Packages (`.zip`, dual-compatible with mobile **「片门 GATE」**)
 - Diagnostics viewer (`PROBE.TXT`)
 
-If running the toolbox from a cloned source tree (no ARM GCC required — it automatically falls back to `dist/gate-1.1/G100DLDR.BIN`):
+If running the toolbox from a cloned source tree (no ARM GCC required — it automatically falls back to `dist/gate-1.2/G100DLDR.BIN`):
 ```powershell
 python -m pip install -r toolbox/requirements.txt
 python -B toolbox/gate_toolbox.py
@@ -51,16 +51,16 @@ python -B toolbox/gate_toolbox.py
    ```
 2. **Stage SD card root** (replace `E:\` with verified camera SD drive containing `DCIM\`):
    ```powershell
-   Copy-Item dist\gate-1.1\G100DLDR.BIN, dist\gate-1.1\MYLUTS.BIN, dist\gate-1.1\SHUTTER.SND, dist\gate-1.1\NOVALUTS.BIN E:\
+   Copy-Item dist\gate-1.2\*.BIN, dist\gate-1.2\SHUTTER.SND E:\
    ```
-   *(Verify filenames are strict 8.3 uppercase; `dist\gate-1.1\MYLUTS.BIN` includes all 96 G100D-calibrated master LUTs with retro film-box covers. Users can also drop 8.3 `.CUB` or Panasonic `.VLT` LUTs straight into SD root or `\LUTS\` for automatic in-camera loading.)*
+   *(Verify filenames are strict 8.3 uppercase; there are five: `G100DLDR.BIN`, `GATESKIN.BIN` (materials of the menu; without it the ground is plain), `MYLUTS.BIN` (112 LUTs with their boxes), `NOVALUTS.BIN`, `SHUTTER.SND`. Users can also drop 8.3 `.CUB` or Panasonic `.VLT` LUTs straight into SD root or `\LUTS\` for automatic in-camera loading.)*
 3. **Run single-session USB injection (62 halfwords total; automatic resume if interrupted):**
    - Instruct user: Insert SD card → Switch `OFF` → Plug USB → Hold `Fn4 + WB + DISP` + Switch `ON` → Wait **90 seconds**.
    - Execute:
      ```powershell
      python -B port/installer/g100d_installer.py ram
      ```
-   - Gate 1.1 follows upstream V0.914 (`setup_delay=0.03` pre-`_setup(1)`) and completes all 62 halfwords in **1 session**. If `USBTimeoutError: [Errno 10060]` happens: do **NOT** pull the battery! Warm-reboot (`unplug USB → OFF → Fn4+WB+DISP+ON → plug USB → wait 90–100 s`) and re-run to resume automatically.
+   - Gate follows upstream V0.914 (`setup_delay=0.03` pre-`_setup(1)`) and completes all 62 halfwords in **1 session**. If `USBTimeoutError: [Errno 10060]` happens: do **NOT** pull the battery! Warm-reboot (`unplug USB → OFF → Fn4+WB+DISP+ON → plug USB → wait 90–100 s`) and re-run to resume automatically.
 4. **Boot Gate:** After `ram` reports `installed`: **Unplug USB → Switch `OFF` → Switch `ON` (keep battery inside!)**. Top of LCD shows `Gate 已就绪` / `Gate ready`. Long-press `DISP` (0.4 s) to open Gate (configurable `Fn1–Fn4` + Hold/Short-press in `DISP → Display`).
 5. **Revert:** Pull battery for 5 seconds, or run `python -B port/installer/g100d_installer.py ram --undo`.
 
@@ -95,10 +95,10 @@ python -B toolbox/gate_toolbox.py
      ```
    - Verify `E:\` root contains **ONLY** `G100DV15.bin` (`8d80a2ac...`).
    - User inserts SD card → **normal power ON** (NO service mode needed!) → press **`▶ PLAYBACK`** → confirm **`Ver 1.52`** → wait for automatic reboot (~3 min, do not touch camera).
-5. **Deploy Gate 1.1 & Clean Up Updater:**
+5. **Deploy Gate 1.2 & Clean Up Updater:**
    ```powershell
    Remove-Item E:\G100DV15.bin
-   Copy-Item dist\gate-1.1\G100DLDR.BIN, dist\gate-1.1\MYLUTS.BIN, dist\gate-1.1\SHUTTER.SND, dist\gate-1.1\NOVALUTS.BIN E:\
+   Copy-Item dist\gate-1.2\*.BIN, dist\gate-1.2\SHUTTER.SND E:\
    ```
    - Verify persistence: user pulls battery for 5 seconds, reinserts battery, powers ON → LCD shows `Gate 已就绪` / `Gate ready`.
 6. **Temporary Stock Boot / Full `1.53` Restore:**
@@ -126,7 +126,7 @@ Create an empty 0-byte file `PROBE.REQ` in SD root (strict 8.3; **never** `NOVA_
   ```powershell
   python -B tools/make_luts.py <lut_folder> -o MYLUTS.BIN --no-hi17
   ```
-- **Regenerate the bundled 73-LUT calibrated pack & precomputed tables (if `lut_fit.py` or recipes change):**
+- **Regenerate the bundled 112-LUT pack, `dist/gate-1.2/MYLUTS.BIN` & precomputed tables (if `lut_fit.py` or recipes change). New series go to the end, so that the first ones keep their places:**
   ```powershell
   python -B tools/gen_world_luts.py
   python -B toolbox/films/make_tables.py
@@ -155,8 +155,10 @@ If asked to modify code in this repo:
    python -B port/developer/s9_bridge/gate_font.py
    ```
    (`gate_font.py` pulls full Glow Sans SC Medium outlines from `toolbox/web/gate_ui_medium.otf`, falling back to `design/ui2/fonts.json`.) Non-displayed UTF-8 matching literals in scanned C files must use `\x..` escapes so `gate_font.py` does not attempt to look up undisplayed glyphs.
-5. **Keep `port/installer/flash_manifest.json` `packages` hashes (`key`/`loader`/`restore`) untouched**; legacy `port/dist/firmware-v0.913/` and `dist/gate-{0.6,0.9,1.0}/` have been removed and `app_assets` now point exclusively to `dist/gate-1.1/` so `test_installer.py` stays 19/19 PASS.
-6. **Mandatory verification before shipping any change:**
-   - Firmware changes: `python -B port/developer/s9_bridge/arm.py standard` + `python -B port/developer/tests/run.py standard` (93/93 PASS, longest tick stretch < 6.0 M instructions).
-   - Toolbox changes: `python -B toolbox/tests/test_toolbox.py` (34/34 PASS) + `node --check toolbox/web/app.js`.
+5. **Keep `port/installer/flash_manifest.json` `packages` hashes (`key`/`loader`/`restore`) untouched**; `app_assets` point to `dist/gate-1.2/`; update their size and SHA-256 (and the one in `test_installer.py`) with every new build, so that it stays 19/19 PASS. `dist/gate-1.1/` stays for going back.
+6. **The materials of the menu:** after a change of a row, page or theme name, or of the words on the strap (`PLATE` in the script), run `python -B tools/gate_skin.py dist/gate-1.2/GATESKIN.BIN`. It reads pictures and fonts of the app 片门 GATE, which are **not** in this repository, so only the author can run it; anybody else leaves `GATESKIN.BIN` as it is (a missing letter falls back to the built-in font). It also writes `sim/gate_charms.inc`: if that changes, build the firmware again. **`GATESKIN.BIN` is the same file in `gate-on-g100`; copy it there.**
+7. **The UI files are shared with `gate-on-g100`** (`sim/gate_*`, `pick_g100d.inc`, `my_luts.inc`, `feat_g100d.c`): bring a change over and run the tests of both. Model differences stand behind `G100_MODEL`.
+8. **Mandatory verification before shipping any change:**
+   - Firmware changes: `python -B port/developer/s9_bridge/arm.py standard` + `python -B port/developer/tests/run.py standard` (103/103 PASS, longest tick stretch < 6.0 M instructions).
+   - Toolbox changes: `python -B toolbox/tests/test_toolbox.py` (35/35 PASS) + `node --check toolbox/web/app.js`.
    - Installer changes: `python -B port/installer/tests/test_installer.py` (19/19 PASS).

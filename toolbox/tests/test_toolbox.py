@@ -90,11 +90,31 @@ class Card(Base):
         self.assertEqual(f['BACKUP_LDR/NOVA_prev.CFG'], b'settings')
         self.assertEqual((f['DCIM/100_PANA/P1.JPG'], f['NOVA.CFG']), (b'photo', b'settings'))
         self.assertTrue(f['SHUTTER.SND'].startswith(b'GSND'))
+        self.assertEqual((f['NOVALUTS.BIN'], f['GATESKIN.BIN']), ((tb.RELEASE / 'NOVALUTS.BIN').read_bytes(), (tb.RELEASE / 'GATESKIN.BIN').read_bytes()))
         self.assertFalse([n for n in f if n.endswith('.gatetmp') or n == 'PROBE.REQ'])
         # the same version again must not push the older one out of the backup
         self.assertEqual(job('update', root=CARD, files='gate', probe=1)['state'], 'done')
         self.assertEqual(files(CARD)['BACKUP_LDR/G100DLDR_prev.BIN'], OLD)
         self.assertTrue((CARD / 'PROBE.REQ').is_file())
+
+    def test_the_old_pack_makes_room_for_the_new(self):
+        """Who never packed anything but the 96 LUTs of Gate 1.1 gets the 112; a pack of one's own stays."""
+        tb.DATA.mkdir(exist_ok=True)
+        mine, was = tb.DATA / 'MYLUTS.BIN', tb.OLD_DEFAULT
+        data = tb.default_myluts().read_bytes()[:-4] + b'mine'
+        mine.write_bytes(data)
+        try:
+            old = tb.TOP / 'dist' / 'gate-1.1' / 'MYLUTS.BIN'
+            self.assertEqual((old.stat().st_size, card.sha(old)), tb.OLD_DEFAULT)
+            self.assertEqual((tb.own_myluts(), call('state', 'GET')['ownLuts']), (mine, True))
+            tb.OLD_DEFAULT = len(data), card.sha(mine)
+            self.assertEqual((tb.own_myluts(), call('state', 'GET')['ownLuts']), (None, False))
+            self.assertEqual(job('update', root=CARD, files='gate,luts')['state'], 'done')
+            self.assertEqual((CARD / 'MYLUTS.BIN').read_bytes(), tb.default_myluts().read_bytes())
+            self.assertEqual(mine.read_bytes(), data, 'and nothing is taken away')
+        finally:
+            tb.OLD_DEFAULT = was
+            mine.unlink()
 
     def test_back_and_forth(self):
         job('update', root=CARD, files='gate')
@@ -358,24 +378,43 @@ class Luts(Base):
     def test_world_curated_luts_and_custom_box_covers(self):
         self.assertTrue(call('luts', 'GET')['world'])
         r = call('luts/world')
-        self.assertEqual((r['added'], r['there'], r['count'], r['world']), (96, 0, 96, False))
+        self.assertEqual((r['added'], r['there'], r['count'], r['world']), (112, 0, 112, False))
         all_ = [l for g in r['groups'] for l in g['luts']]
-        self.assertEqual(len(r['groups']), 12)
+        self.assertEqual(len(r['groups']), 14)
         names = {l['name'] for l in all_}
-        self.assertTrue({'富士 Velvia 50', '富士 Provia 100F', '安大略湖', '大地青绿'}.issubset(names))
+        self.assertTrue({'富士 Velvia 50', '富士 Provia 100F', '安大略湖', '大地青绿', '柯达 CP200', '富士 C200'}.issubset(names))
         self.assertTrue(all(len(l['bands']) == 3 and not l['private'] and l.get('box', '').startswith('data:image/png;base64,') for l in all_))
         t = time.time()
         self.assertEqual(job('luts/pack')['state'], 'done')
         self.assertLess(time.time() - t, 12)
         parsed = luts.parse((TMP / 'data' / 'MYLUTS.BIN').read_bytes())
-        self.assertEqual(len(parsed), 96)
+        self.assertEqual(len(parsed), 112)
+        raw = luts.parse_raw((TMP / 'data' / 'MYLUTS.BIN').read_bytes())
+        self.assertTrue(all(len(e['box']) == luts.lut_box.REC and len(e['big']) == luts.lut_box.REC_BIG for e in raw))
+        self.assertEqual(luts.build_raw(raw), (TMP / 'data' / 'MYLUTS.BIN').read_bytes())
+        ours = luts.parse_raw((tb.RELEASE / 'MYLUTS.BIN').read_bytes())       # the one that comes with the firmware: the same LUTs
+        key = lambda e: (e['group'], e['name'])
+        self.assertEqual({key(e): (e['tables'], e['box'], e['big'], e['tone']) for e in raw}, {key(e): (e['tables'], e['box'], e['big'], e['tone']) for e in ours})
+        # a Gate before 1.2 reads 96 at most: nothing is written that it would not show
+        j = job('luts/pack', root=CARD)
+        self.assertEqual((j['state'], (CARD / 'MYLUTS.BIN').exists()), ('failed', False), j)
+        self.assertIn('96', j['lines'][-1]['zh'])
+        j = job('update', root=CARD, files='luts')
+        self.assertEqual((j['state'], (CARD / 'MYLUTS.BIN').exists()), ('failed', False), j)
+        (CARD / 'MYLUTS.BIN').write_bytes(luts.build_raw(raw[:96]))
+        self.assertEqual(job('update', root=CARD, files='gate,luts')['state'], 'done')
+        self.assertEqual(card.count(CARD / 'MYLUTS.BIN'), 112)
+        # back to the old version: its own pack comes back with it, and forth again
+        self.assertEqual((call('swap', root=CARD)['name'], card.count(CARD / 'MYLUTS.BIN')), ('Gate 0.4', 96))
         self.assertTrue(all(p.get('box', '').startswith('data:image/png;base64,') for p in parsed))
         # Custom upload & clear on one LUT
         target = all_[0]['file']
         old_uri = all_[0]['box']
         self.assertFalse(call('luts/box', body=b'short', file=target)['ok'])
-        rgb = np.full((64, 48, 3), (220, 40, 160), np.uint8).tobytes()
+        self.assertFalse(call('luts/box', body=bytes(48 * 64 * 3), file=target)['ok'])
+        rgb = np.full((128, 96, 3), (220, 40, 160), np.uint8).tobytes()
         u = call('luts/box', body=rgb, file=target)
+        self.assertEqual(sorted(p.stat().st_size for p in (TMP / 'data' / 'boxes').glob(tb.shelf().sha(tb.shelf().path(target)) + '.*')), [luts.lut_box.REC, luts.lut_box.REC_BIG])
         self.assertTrue(u['ok'] and u['hasBox'] and u['stale'])
         new_uri = next(l['box'] for g in u['groups'] for l in g['luts'] if l['file'] == target)
         self.assertNotEqual(new_uri, old_uri)
@@ -467,15 +506,17 @@ class Packages(Base):
 
     def test_made_and_opened(self):
         gate_ver = card.version_of(tb.firmware() / card.LOADER)['name']
-        rgb = np.full((64, 48, 3), (40, 180, 120), np.uint8).tobytes()
+        rgb = np.full((128, 96, 3), (40, 180, 120), np.uint8).tobytes()
         self.assertTrue(call('luts/box', body=rgb, file='晴天/Azure 100.cube')['ok'])
         j = self.make()
         data = self.made(j)
         self.assertEqual(j['result']['file'], f'周末散步 {gate_ver}.zip')
         z = unzipped(data)
-        self.assertEqual({n for n in z if n.startswith('SD/')}, {'SD/G100DLDR.BIN', 'SD/NOVALUTS.BIN', 'SD/MYLUTS.BIN', 'SD/SHUTTER.SND'})
+        self.assertEqual({n for n in z if n.startswith('SD/')}, {'SD/G100DLDR.BIN', 'SD/NOVALUTS.BIN', 'SD/GATESKIN.BIN', 'SD/MYLUTS.BIN', 'SD/SHUTTER.SND'})
+        m = json.loads(z['gate-firmware.json'])
+        self.assertEqual((set(m['files']), set(m['more'])), ({'G100DLDR.BIN', 'NOVALUTS.BIN', 'MYLUTS.BIN', 'SHUTTER.SND'}, {'GATESKIN.BIN'}))      # older toolboxes open it too
         self.assertEqual(z['SD/G100DLDR.BIN'], (tb.firmware() / card.LOADER).read_bytes())
-        self.assertTrue({'许可/Gate-LICENSE.txt', '许可/NOVA-LICENSE.txt', '许可/THIRD_PARTY_NOTICES.md', '许可/shutter-sounds.md', '说明.txt'} <= set(z))
+        self.assertTrue({'许可/Gate-LICENSE.txt', '许可/NOVA-LICENSE.txt', '许可/THIRD_PARTY_NOTICES.md', '许可/shutter-sounds.md', '许可/GateSkin-Fonts-OFL.txt', '说明.txt'} <= set(z))
         d = self.app(data)
         self.assertEqual((d['name'], d['shareable'], len(d['films'])), ('周末散步', True, 3))
         by = {c['key']: c for c in d['credits']}
@@ -521,7 +562,7 @@ class Packages(Base):
         self.assertFalse(call('packs/install', root=SECOND, file=name)['ok'])
         self.assertEqual(job('packs/install', root=CARD, file=name)['state'], 'done')
         z, f = unzipped((TMP / 'data' / 'packages' / name).read_bytes()), files(CARD)
-        for n in ('G100DLDR.BIN', 'NOVALUTS.BIN', 'MYLUTS.BIN', 'SHUTTER.SND'):
+        for n in ('G100DLDR.BIN', 'NOVALUTS.BIN', 'GATESKIN.BIN', 'MYLUTS.BIN', 'SHUTTER.SND'):
             self.assertEqual(f[n], z['SD/' + n], n)
         self.assertEqual((f['BACKUP_LDR/G100DLDR_prev.BIN'], f['BACKUP_LDR/MYLUTS_prev.BIN'], f['NOVA.CFG'], f['DCIM/100_PANA/P1.JPG']), (OLD, b'mine', b'settings', b'photo'))
         self.assertNotIn('PROBE.REQ', f)
@@ -566,7 +607,7 @@ class Packages(Base):
             'a film pack': zipped({'a/x.cube': WARM}), 'changed': zipped({**z, 'SD/MYLUTS.BIN': at(t, len(t) // 2, 'B', 1)}), 'missing': zipped({k: v for k, v in z.items() if k != 'SD/SHUTTER.SND'}),
             'other camera': zipped({**z, 'gate-firmware.json': {**m, 'camera': 'DC-G9 V2.5'}}), 'newer form': zipped({**z, 'gate-firmware.json': {**m, 'form': 2}}), 'sheet is a list': zipped({**z, 'gate-firmware.json': [1]}),
             'files is a list': zipped({**z, 'gate-firmware.json': {**m, 'files': [1]}}), 'more on the card': signed('AUTORUN.BIN', b'x'), 'a path': signed('../x', b'x'), 'large': signed('MYLUTS.BIN', b'\0' * (5 << 20)),
-            'too many LUTs': signed('MYLUTS.BIN', at(t, 6, '<H', 97)), 'table outside': signed('MYLUTS.BIN', at(t, entry + 22, '<H', 60000)), 'series outside': signed('MYLUTS.BIN', at(t, entry + 20, 'B', 16)),
+            'too many LUTs': signed('MYLUTS.BIN', at(t, 6, '<H', 129)), 'table outside': signed('MYLUTS.BIN', at(t, entry + 22, '<H', 60000)), 'series outside': signed('MYLUTS.BIN', at(t, entry + 20, 'B', 16)),
             'cut off': signed('MYLUTS.BIN', t[:3000]), 'colour outside': signed('MYLUTS.BIN', at(t, struct.unpack_from('<I', t, 12)[0] + 5, 'B', 64)), 'name without end': signed('MYLUTS.BIN', at(t, entry, '20s', b'x' * 20)),
             'too many sounds': signed('SHUTTER.SND', at(s, 6, '<H', 9)), 'sound outside': signed('SHUTTER.SND', at(s, snd + 20, '<I', 1 << 30)), 'sound too long': signed('SHUTTER.SND', at(s, snd + 24, '<I', 0x7802)),
             'part outside': signed('SHUTTER.SND', at(s, snd + 32, '<I', 0x7802)), 'empty': signed('SHUTTER.SND', b''),
@@ -663,11 +704,10 @@ class CardLutManager(Base):
             f.unlink(missing_ok=True)
 
     def test_inspect_append_and_remove_preserving_card_only_luts(self):
-        import lut_box
         # Seed SD card with two LUTs + a custom GBOX cover, then wipe PC shelf so these LUTs exist ONLY on SD card!
         call('luts/add', body=WARM, name='暖阳.cube', group='旧系列')
         call('luts/add', body=GREY, name='银盐.cube', group='旧系列')
-        rgb = np.full((lut_box.H, lut_box.W, 3), (220, 60, 40), np.uint8)
+        rgb = np.full((128, 96, 3), (220, 60, 40), np.uint8)
         call('luts/box', body=rgb.tobytes(), file='旧系列/暖阳.cube')
         self.assertEqual(job('luts/pack', root=CARD)['state'], 'done')
         # Add standalone direct-read root .CUB and \LUTS\ .VLT

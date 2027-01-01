@@ -38,7 +38,7 @@ def gate_port(s):
                 dcache_clean((void *)dst, (u32)HUD_CHIP_W * 4u);
             }''')
 
-    edit('static u8  g_lease_pool[96256] FAR', 'static u8  g_lease_pool[96384] FAR')      # four labels with their own colours
+    edit('static u8  g_lease_pool[96256] FAR', 'static u8  g_lease_pool[118784] FAR')     # gate.h: GATE_POOL, the stuff of the menu or the boxes of the films, and the box that stays
 
     # Shared 1024x768 OSD framebuffer support with authoritative G100D hardware display-mode register:
     # 0x084753F4: 0 = LCD (960x640), 1 = EVF (1024x768), 12 = EVF half-height (1024x384).
@@ -281,12 +281,74 @@ static void osd_probe_dump(void)
                 update_boot_chip_sprite();
             }''', '''                /* Update double-buffered boot/status chip sprite */
                 shot_log_poll();
-                if ((hud_div & 7u) == 0u) sync_fb_dims();
+                if ((hud_div & 7u) == 0u) { sync_fb_dims(); gate_rest_make(); (void)gd_rest_alt(); g_rest_ready = 1u; }
                 update_boot_chip_sprite();
                 osd_probe_dump();
             }''')
     edit('                        g100d_probe_poll(g_ticks_ms, hm, 0);',
          '                        g100d_probe_poll(g_ticks_ms, hm, 0);\n                        shot_log_flush();')
+
+    # The one box that stays in the corner of the live view, 48 x 64 pixels of the layer. Where the camera itself writes in
+    # that corner (the count of the pictures, the touch tabs) it stands a little higher and further in.
+    edit('static void restore_stock_fb_if_needed(void)\n{', '''unsigned char *gate_pool(void) { return g_lease_pool; }
+extern const u16 *gate_rest(void); extern int gate_rest_make(void);
+static u32 g_rest_alt;
+/* Does the camera write in this field of its own picture? Letters cover rows and columns; a line of the frame guide covers one
+ * of them, and what it darkens has no colour. */
+static int rest_used(u32 fb, u32 x0, u32 x1, u32 y0, u32 y1, u32 dy)
+{
+    u32 dm = g100d_eff_disp_mode(), ox = dm ? 32u : 0u, oy = dm ? 64u : 0u, half = dm == 12u, rows = 0u, cols = 0u;
+    for (u32 y = y0; y < y1; y += dy) {
+        u32 *p = (u32 *)fb + ((y + oy) >> half) * G100D_OSD_STRIDE + ox, hit = 0u; dcache_clean_inv(p + x0, (x1 - x0) * 4u);
+        for (u32 x = x0; x < x1; x += 4u) if ((p[x] & 0xffu) > 96u && p[x] >> 8) hit |= 1u << ((x - x0) >> 2);
+        rows += hit != 0u; cols |= hit;
+    }
+    return rows > 2u && (cols & (cols - 1u));
+}
+int gd_rest_alt(void)
+{
+    u32 front, back;
+    if (get_lcd_fbs(&front, &back, 0) && back) g_rest_alt = rest_used(back, 808u, 888u, 590u, 626u, 4u) || rest_used(back, 916u, 956u, 276u, 548u, 8u);
+    return (int)g_rest_alt;
+}
+static volatile u32 g_rest_ready; static u32 g_rest_was;      /* it may stand there; where it was drawn last: 1, 2, 0 = nowhere */
+static void rest_rows(u32 fb, u32 alt, const u16 *s)      /* s = 0: take it away */
+{
+    u32 dm = g100d_eff_disp_mode(), half = dm == 12u, x = (alt ? 856u : 892u) + (dm ? 32u : 0u), y = (alt ? 504u : 556u) + (dm ? 64u : 0u);
+    for (u32 j = 0u; j < 64u; j += 1u + half) {
+        u32 *d = (u32 *)fb + ((y + j) >> half) * G100D_OSD_STRIDE + x; dcache_clean_inv(d, 192u);
+        for (u32 i = 0u; i < 48u; i++) { u32 c = s ? s[j * 48u + i] : 0u, r = c >> 11, g = c >> 5 & 63u, b = c & 31u; d[i] = s ? (r << 3 | r >> 2) << 24 | (g << 2 | g >> 4) << 16 | (b << 3 | b >> 2) << 8 | 255u : 0u; }
+        dcache_clean(d, 192u);
+    }
+}
+static void rest_draw(u32 fb) { const u16 *s = gate_rest(); if (s && fb) { rest_rows(fb, g_rest_alt, s); g_rest_was = 1u + (g_rest_alt != 0u); } }
+static void restore_stock_fb_if_needed(void)
+{''')
+    # what the camera drew before came back together with the box of then: it goes, and the one of now stands there at once
+    edit('        osd_copy_rows_clean(front, back, 0u, rh);', '''        osd_copy_rows_clean(front, back, 0u, rh);
+        u32 live = *(volatile u32 *)0x06A41D8Cu == 1u;
+        if (g_rest_was && (!live || !gate_rest() || g_rest_was != 1u + (g_rest_alt != 0u))) { rest_rows(front, g_rest_was - 1u, 0); g_rest_was = 0u; }
+        if (live) rest_draw(front);''')
+    edit('''    if (g_chip_ready && !g_lease_used) {
+        u32 front = 0u''', '''    if (g_rest_ready && !g_lease_used && *(volatile u32 *)0x06A41D8Cu == 1u) {
+        u32 front = 0u, back = 0u;
+        if (get_lcd_fbs(&front, &back, 0)) rest_draw(back);
+    } else g_rest_was = 0u;
+    if (g_chip_ready && !g_lease_used) {
+        u32 front = 0u''')
+    edit('''            } else if (!gd_card_ok()) {
+                g_chip_ready = 0u;''', '''            } else if (!gd_card_ok()) {
+                g_chip_ready = 0u; g_rest_ready = 0u;''')
+    # The rear dial is not the same as up and down while Gate is open
+    edit('    if (g & GKEY_DIAL_L) k |= horiz ? K_LEFT  : K_UP;\n    if (g & GKEY_DIAL_R) k |= horiz ? K_RIGHT : K_DOWN;\n', '''    int open_ = g100d_quick_open();
+    if (g & GKEY_DIAL_L) k |= open_ ? 0x100000u : horiz ? K_LEFT  : K_UP;
+    if (g & GKEY_DIAL_R) k |= open_ ? 0x200000u : horiz ? K_RIGHT : K_DOWN;
+''')
+    edit('/* ---- Map G100D raw key bits -> NOVA K_* bits ---- */', '''/* 1 = the camera talks to a lens, the same sign its own curtain logic uses (see efc_attach) */
+int g100d_lens_on(void) { return *(volatile u8 *)0x06A47798u == 1u; }
+
+/* ---- Map G100D raw key bits -> NOVA K_* bits ---- */
+extern int g100d_quick_open(void);''')
 
     # Fast 0.3s boot restore without progress animation
     a = s.index('    /* 5. Exact GX80 boot progress sequence')

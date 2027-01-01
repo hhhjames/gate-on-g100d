@@ -1,4 +1,9 @@
-"""Draws web/screen.jpg and screen_en.jpg: the film page of the firmware that was built last, over a drawn landscape (no photograph)."""
+"""Pictures of the firmware that was built last, over a drawn landscape (no photograph).
+
+    python make_screen.py           web/screen.jpg and screen_en.jpg, the two the toolbox shows
+    python make_screen.py --docs    docs/media/gate12-*.jpg as well
+"""
+import struct
 import sys
 from pathlib import Path
 
@@ -7,7 +12,7 @@ from PIL import Image, ImageFilter
 
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE.parent / 'port' / 'developer' / 'tests'))
-from camera import DISP, PACK, Camera  # noqa: E402
+from camera import DISP, DOWN, LEFT, PACK, RIGHT, SET, Camera  # noqa: E402
 from shots import look  # noqa: E402
 
 W, H = 960, 640
@@ -33,12 +38,76 @@ for i, (base, height, rough, far, near) in enumerate(((330, 46, .7, (150, 142, 1
     im = im * (1 - m) + mix(far, near, np.clip((yy - top[None]) / 110, 0, 1)[..., None]) * m
 im = Image.fromarray(np.clip(im + rng.normal(0, 1.6, im.shape), 0, 255).astype(np.uint8)).filter(ImageFilter.GaussianBlur(.7))
 
-for lang, name in ((0, 'screen.jpg'), (1, 'screen_en.jpg')):
-    cam = Camera('standard', {'A:\\NOVALUTS.BIN': PACK.read_bytes()}).boot(1500)
+STATE = {0x04ABF004: struct.pack('<I', 4286), 0x04ABF000: struct.pack('<I', 731), 0x06A47798: b'\1'}      # an example: shutter count, power-ons, a lens
+DIST = HERE.parent / 'dist' / 'gate-1.2'
+
+
+def camera(lang=0):
+    cam = Camera('standard', {'A:\\NOVALUTS.BIN': PACK.read_bytes(), **{f'A:\\{n}.BIN': (DIST / f'{n}.BIN').read_bytes() for n in ('MYLUTS', 'GATESKIN') if (DIST / f'{n}.BIN').is_file()}}).boot(1500)
     cam.cfg('lang', lang)
+    for at, d in STATE.items():
+        cam.u.mem_write(at, d)
     cam.call('i18n_init')
+    return cam
+
+
+def films(cam):
+    """Open, with CP200 chosen: number 96 of the pack, the first of the series that came with 1.2."""
     cam.hold(DISP, 700)
     cam.run(900)
-    cam.dial(1, 2)
+    for _ in range(cam.num('gal_ng')):
+        if cam.cfg('lut') == cam.num('n_luts') - cam.num('n_my') + 96 + 1:
+            break
+        cam.tap(LEFT)
+        cam.run(500)
     cam.run(900)
-    cam.screen(look(cam, im)).convert('RGB').save(HERE / 'web' / name, quality=90)
+
+
+def shot(cam):
+    return cam.screen(look(cam, im)).convert('RGB')
+
+
+def sheet(pictures, name, cols, w, gap=12):
+    h = w * H // W
+    out = Image.new('RGB', (cols * w + (cols - 1) * gap, -(-len(pictures) // cols) * (h + gap) - gap), (20, 21, 19))
+    for i, a in enumerate(pictures):
+        out.paste(a.resize((w, h), Image.LANCZOS), (i % cols * (w + gap), i // cols * (h + gap)))
+    out.save(HERE.parent / 'docs' / 'media' / name, quality=88)
+
+
+if __name__ == '__main__':
+    for lang, name in ((0, 'screen.jpg'), (1, 'screen_en.jpg')):
+        cam = camera(lang)
+        films(cam)
+        shot(cam).save(HERE / 'web' / name, quality=90)
+    if '--docs' in sys.argv:
+        cam = camera()
+        films(cam)
+        four = [shot(cam)]
+        cam.dial(1, 2, front=True)
+        cam.dial(1, 3)
+        cam.run(700)
+        four.append(shot(cam))
+        cam.tap(SET)
+        cam.run(1200)
+        four.append(shot(cam))
+        cam.hold(DISP, 700)
+        cam.run(600)
+        cam.tap(DISP)
+        cam.run(1200)
+        four.append(shot(cam))
+        sheet(four, 'gate12-overview.jpg', 2, 960)
+        eight = []
+        for t in range(8):
+            cam.cfg('theme', t)
+            cam.call('gate_skin_changed')
+            cam.run(1800)
+            eight.append(shot(cam))
+        sheet(eight, 'gate12-themes.jpg', 4, 560)
+        cam.cfg('theme', 7)
+        cam.call('gate_skin_changed')
+        cam.tap(SET)
+        cam.run(600)
+        cam.tap(DOWN)
+        cam.run(1200)
+        sheet([eight[7], shot(cam)], 'gate12-leica-red.jpg', 2, 960)

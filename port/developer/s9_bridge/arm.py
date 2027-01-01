@@ -46,8 +46,8 @@ def make(name):
   if name=='standard':                                # the Gate edition: its own menu, letters and messages, see sim/gate_main.c
    from asset_pack import keep_fonts
    from gate_port import gate_port
-   srcs[7]=emit('assets.c',keep_fonts(assets,['F_LSM','F_LNAME','F_LBIG']))     # the lettering on the cans
-   srcs[2]=pc/'gate_main.c';srcs[3]=None;srcs[13]=pc/'gate_i18n.c'
+   srcs[7]=emit('assets.c',keep_fonts(assets,[]))
+   srcs[2]=pc/'gate_main.c';srcs[3]=None;srcs[4]=pc/'gate_can.c';srcs[13]=pc/'gate_i18n.c'
    srcs[14]=emit('plat_g100d.c',gate_port(read(srcs[14])))
    srcs+=[here/'livend_g100d.c',here/'probe_g100d.c',here/'sound_g100d.c',here/'s9_std_stub.c']
   else:
@@ -71,7 +71,6 @@ def make(name):
  if lean and name!='standard':ld=ld.replace('*cube.o(', '*s9.o(.bss.rows .bss.nv .bss.nvpg .bss.subs .bss.lab .bss.val)\n        *cube.o(')
  if slots:
   if name=='standard':
-   ld=ld.replace('        KEEP(*(.bss.state))\n        . = ALIGN(64);','        KEEP(*(.bss.state))\n        . = ALIGN(64);\n        *can_g100d_generated.o(.bss.cols)')
    ld=ld.replace('    /* Diagnostic state','''    .far_ldr (NOLOAD) : { __far_ldr_start = .; __far_ldr_end = .; } > LDR
     .glyphcache (NOLOAD) : { __cache_start = .; *(.glyphcache) __cache_end = .; } > LDR
     .soundram (NOLOAD) : { *(.soundram) __sound_end = .; } > LDR
@@ -118,7 +117,8 @@ def make(name):
  sizes=sp.check_output([tool+'nm','-S',str(out/'layout.elf')],text=True)
  sz={x[3]:int(x[1],16) for line in sizes.splitlines() if len(x:=line.split())==4}
  assert sy['g_state']==sy['__bss_start']==0x053E50C0 and sy['__bss_end']<=0x053F0000 and sy['__far_end']<=0x05380000
- assert sz['g_lease_pool']>=4*sz['slot0'],'canister pool'
+ if name=='standard':assert sz['g_lease_pool']==118784,'gate.h: GATE_POOL'
+ else:assert sz['g_lease_pool']>=4*sz['slot0'],'canister pool'
  binary=out/'G100DLDR.BIN'
  sp.check_call([tool+'objcopy','-O','binary',str(out/'layout.elf'),str(binary)])
  assert binary.stat().st_size==used[0]
