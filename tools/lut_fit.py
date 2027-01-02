@@ -10,7 +10,10 @@
 """
 from pathlib import Path
 import math
-import numpy as np
+import os
+
+os.environ.setdefault('OPENBLAS_NUM_THREADS', '1')        # 矩阵很小，多开线程反而慢一倍；结果一样
+import numpy as np  # noqa: E402
 
 AX = np.array([0, 32, 64, 96, 128, 160, 192, 224, 255.])
 GRID = np.stack(np.meshgrid(AX, AX, AX, indexing='ij'), -1).reshape(-1, 3)      # Y, Cb, Cr
@@ -22,6 +25,9 @@ STATS = Path(__file__).with_name('photo_stats.npz')
 UNIFORM = 15000
 # G100D V-Log L 14-bit 线性光标定常数（与官方 Panasonic V-Log 曲线全段平均误差 0.00043）
 X14_PER_L = 3987.0
+
+# 算出来的表有没有变，只看这个记号：已经算好的表靠它认出来。改动会让结果不同的时候，把它换掉。
+SOLVER = 'cf89f18232211adcbaa6fe15fdb327df37de3348aa90a23da1143e8ef8b06aab'
 
 LOG_BASES = ('vlog', 'flog', 'flog2', 'slog3', 'clog3', 'logc3')
 ALL_BASES = ('709',) + LOG_BASES
@@ -271,12 +277,27 @@ def standard_to_vlog():
     return f
 
 
+def vlog_to_standard():
+    """原厂 V-Log L 的画面 -> 同一场景的「标准」画面：standard_to_vlog 倒过来走。
+    V-Log L 多留的那一档高光平滑收进「标准」的白里，不会一刀切掉。"""
+    fine, std, white, _, _, vlog_y = _camera_curves()
+    t = np.linspace(0, 1, 4001)
+    back = np.linalg.inv(GAMUT)
+
+    def f(rgb):
+        x = np.interp(np.clip((rgb - 32 / 255) / 0.875, 0, 1) * 16384, vlog_y, fine) @ back.T
+        return np.interp(np.interp(x, t * white / (2 - t * t), t * white), fine, std) / 16384
+
+    return f
+
+
 def make_pre_transform(base):
     """构造相机输入 RGB [0,1] -> LUT 目标输入空间 RGB [0,1] 的前置变换。
 
     支持：
       'raw' / '709' / 'vlog_raw' : 恒等（相机输出直入 LUT）
       'std' / 'vlog_std'         : G100D「标准」-> V-Log L（精确使用机内 rec_vlog）
+      '709_vlog'                 : G100D 原厂「V-Log L」-> G100D「标准」（给普通画面用的 LUT 在 V-Log L 下也对）
       '<log>_std'                : G100D「标准」-> F-Log / F-Log2 / S-Log3 / C-Log3 / LogC3
       '<log>_vlog'               : G100D 原厂「V-Log L」-> F-Log / F-Log2 / S-Log3 / C-Log3 / LogC3
     """
@@ -284,6 +305,8 @@ def make_pre_transform(base):
         return lambda v: v
     if base in ('std', 'vlog_std'):
         return standard_to_vlog()
+    if base == '709_vlog':
+        return vlog_to_standard()
 
     parts = base.split('_')
     if len(parts) != 2 or parts[0] not in _LOG_PRIMARIES or parts[1] not in ('std', 'vlog'):

@@ -376,40 +376,22 @@ static void make_piece(int x0, int y0, int x1, int y1)
     hand_over();
 }
 static void band_set(void) { u32 n; u8 *p = (u8 *)p_scratch(&n); band = (u32 *)p; cov = p + BAND_PX * 4; acc = (short *)(cov + COV_MAX); }
-/* uncovering a new screen: the cells that wait for their turn */
-enum { OPENED, UP, DOWN, GROW, SHRINK };             /* from below, from above, out of a rectangle, into it */
-static u32 veil[LAYER_H / 16]; static int veil_kind; static short veil_r[4]; static u32 veil_at;
-static void uncover(int kind, int x0, int y0, int x1, int y1) { veil_kind = kind; veil_at = now; veil_r[0] = (short)x0; veil_r[1] = (short)y0; veil_r[2] = (short)x1; veil_r[3] = (short)y1; }
-static void veil_set(void)
-{
-    enum { MS = 300 }; u32 d = now - veil_at; int k = d >= MS ? 1024 : (int)(d * 1024 / MS), e = 1024 - k, rows = (vy1 - vy0) >> 4; if (k == 1024) veil_kind = OPENED;
-    for (int r = 0; r < LAYER_H / 16; r++) veil[r] = 0;
-    if (!veil_kind) return;
-    k = 1024 - (e * e >> 10);                        /* quick at first */
-    if (veil_kind == UP) { int n = rows - rows * k / 1024; for (int r = 0; r < n; r++) veil[r] = ~0u; return; }
-    if (veil_kind == DOWN) { for (int r = rows * k / 1024; r < rows; r++) veil[r] = ~0u; return; }
-    if (veil_kind == SHRINK) k = 1024 - k;
-    int a = (veil_r[0] * (1024 - k) + vx0 * k) / 1024, b = (veil_r[1] * (1024 - k) + vy0 * k) / 1024, c = (veil_r[2] * (1024 - k) + vx1 * k) / 1024, f = (veil_r[3] * (1024 - k) + vy1 * k) / 1024;
-    a = clampi((a - vx0) / CELL, 0, 31); c = clampi((c - vx0 - 1) / CELL, 0, 31); b = (b - vy0) >> 4; f = (f - vy0 - 1) >> 4;
-    for (int r = 0; r < rows; r++) { u32 in = r >= b && r <= f ? (0xffffffffu >> (31 - c)) & (0xffffffffu << a) : 0; veil[r] = veil_kind == GROW ? ~in : in; }
-}
-
 enum { ENOUGH = 1800000, WIDE = 320 / CELL };                           /* for one round, then look at the keys; one of these is 2.5 instructions */
 static int next_row;
-static int make_pieces(int r0, int r1, int up)       /* the dirty cells in rows r0..r1-1 of the view; 1: something is left */
+static int make_pieces(int rows)                     /* the dirty cells in these rows of the view; 1: something is left */
 {
-    int rows = r1 - r0, left = 0; u32 big = 0;       /* the dearest piece of this round: the next may be as dear */
+    int left = 0; u32 big = 0;       /* the dearest piece of this round: the next may be as dear */
     if (rows <= 0) return 0;
     band_set();
-    if (next_row < r0 || next_row >= r1) next_row = up ? r1 - 1 : r0;
+    if (next_row >= rows) next_row = 0;
     for (int k = 0; k < rows; ) {
-        int r = next_row; u32 m = dirty[r] & ~veil[r];
-        if (!m) { k++; next_row = up ? (r > r0 ? r - 1 : r1 - 1) : (r + 1 < r1 ? r + 1 : r0); continue; }
+        int r = next_row; u32 m = dirty[r];
+        if (!m) { k++; next_row = r + 1 < rows ? r + 1 : 0; continue; }
         if (big && spent + big > ENOUGH) { left = 1; break; }
         k = 0; int a = 0; while (!(m >> a & 1)) a++;
         int b = a + 1; while (b < 32 && b - a < WIDE && m >> b & 1) b++;
         u32 run = (b - a == 32 ? 0xffffffffu : (1u << (b - a)) - 1u) << a; int h = 1, most = 8192 / ((b - a) * CELL * 16);
-        if (up) { while (h < most && r - h >= r0 && (dirty[r - h] & ~veil[r - h] & run) == run) h++; r -= h - 1; } else while (h < most && r + h < r1 && (dirty[r + h] & ~veil[r + h] & run) == run) h++;
+        while (h < most && r + h < rows && (dirty[r + h] & run) == run) h++;
         for (int i = 0; i < h; i++) dirty[r + i] &= ~run;
         int y1 = vy0 + 16 * (r + h); if (y1 > vy1) y1 = vy1;
         int x1 = vx0 + CELL * b; if (x1 > vx1) x1 = vx1;

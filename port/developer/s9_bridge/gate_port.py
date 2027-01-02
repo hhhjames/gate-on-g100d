@@ -295,13 +295,15 @@ static unsigned char g_shot_mem[22528] __attribute__((aligned(64)));
 unsigned char *gate_shot_mem(void) { return g_shot_mem; }
 extern const u16 *gate_rest(void); extern int gate_rest_make(void);
 static u32 g_rest_alt;
+#include "gate.h"
 /* Does the camera write in this field of its own picture? Letters cover rows and columns; a line of the frame guide covers one
  * of them, and what it darkens has no colour. */
 static int rest_used(u32 fb, u32 x0, u32 x1, u32 y0, u32 y1, u32 dy)
 {
-    u32 dm = g100d_eff_disp_mode(), ox = dm ? 32u : 0u, oy = dm ? 64u : 0u, half = dm == 12u, rows = 0u, cols = 0u;
+    u32 dm = g100d_eff_disp_mode(), half = dm == 12u, rows = 0u, cols = 0u;
+    if (dm) { x0 = x0 * 16u / 15u & ~3u; x1 = x1 * 16u / 15u; y0 = y0 * 16u / 15u + 42u; y1 = y1 * 16u / 15u + 42u; }      /* the finder: the same signs, a little larger */
     for (u32 y = y0; y < y1; y += dy) {
-        u32 *p = (u32 *)fb + ((y + oy) >> half) * G100D_OSD_STRIDE + ox, hit = 0u; dcache_clean_inv(p + x0, (x1 - x0) * 4u);
+        u32 *p = (u32 *)fb + (y >> half) * G100D_OSD_STRIDE, hit = 0u; dcache_clean_inv(p + x0, (x1 - x0) * 4u);
         for (u32 x = x0; x < x1; x += 4u) if ((p[x] & 0xffu) > 96u && p[x] >> 8) hit |= 1u << ((x - x0) >> 2);
         rows += hit != 0u; cols |= hit;
     }
@@ -316,7 +318,7 @@ int gd_rest_alt(void)
 static volatile u32 g_rest_ready; static u32 g_rest_was;      /* it may stand there; where it was drawn last: 1, 2, 0 = nowhere */
 static void rest_rows(u32 fb, u32 alt, const u16 *s)      /* s = 0: take it away */
 {
-    u32 dm = g100d_eff_disp_mode(), half = dm == 12u, x = (alt ? 856u : 892u) + (dm ? 32u : 0u), y = (alt ? 504u : 556u) + (dm ? 64u : 0u);
+    u32 dm = g100d_eff_disp_mode(), half = dm == 12u, x = (u32)rest_x(dm != 0u, (int)alt) + (dm ? 32u : 0u), y = (u32)rest_y(dm != 0u, (int)alt) + (dm ? 64u : 0u);
     for (u32 j = 0u; j < 64u; j += 1u + half) {
         u32 *d = (u32 *)fb + ((y + j) >> half) * G100D_OSD_STRIDE + x; dcache_clean_inv(d, 192u);
         for (u32 i = 0u; i < 48u; i++) { u32 c = s ? s[j * 48u + i] : 0u, r = c >> 11, g = c >> 5 & 63u, b = c & 31u; d[i] = s ? (r << 3 | r >> 2) << 24 | (g << 2 | g >> 4) << 16 | (b << 3 | b >> 2) << 8 | 255u : 0u; }
@@ -324,19 +326,33 @@ static void rest_rows(u32 fb, u32 alt, const u16 *s)      /* s = 0: take it away
     }
 }
 static void rest_draw(u32 fb) { const u16 *s = gate_rest(); if (s && fb) { rest_rows(fb, g_rest_alt, s); g_rest_was = 1u + (g_rest_alt != 0u); } }
+#include "gate_batt.inc"
+extern int gate_batt, g100d_battery_percent(void);
+static void batt_draw(u32 fb)
+{
+    u32 dm = g100d_disp_mode(); int evf = dm == 1u || dm == 12u, half = dm == 12u, x1 = evf ? 1007 : 944, y = evf ? 98 : 52, pct = gate_batt ? g100d_battery_percent() : 0;
+    batt_put((u32 *)fb, G100D_OSD_STRIDE, x1, y, half, pct > 0 && batt_room((u32 *)fb, G100D_OSD_STRIDE, x1, y, half) ? pct : 0);
+}
+/* The picture with the camera's own signs on it: not a picture that is played, not the panel that fills the screen with settings. */
+static int on_picture(u32 fb)
+{
+    if (!fb || *(volatile u32 *)0x06A41D8Cu != 1u) return 0;
+    u32 dm = g100d_eff_disp_mode(), ox = dm ? 352u : 320u, oy = dm ? 284u : 220u, full = 0u;
+    for (u32 i = 0u; i < 4u; i++) { u32 *p = (u32 *)fb + ((oy + 200u * (i >> 1)) >> (dm == 12u)) * G100D_OSD_STRIDE + ox + 320u * (i & 1u); dcache_clean_inv(p, 4u); full += (*p & 255u) >= 0xC0u; }
+    return full < 3u;
+}
 static void restore_stock_fb_if_needed(void)
 {''')
     # what the camera drew before came back together with the box of then: it goes, and the one of now stands there at once
     edit('        osd_copy_rows_clean(front, back, 0u, rh);', '''        osd_copy_rows_clean(front, back, 0u, rh);
-        u32 live = *(volatile u32 *)0x06A41D8Cu == 1u;
+        u32 live = (u32)on_picture(front);
         if (g_rest_was && (!live || !gate_rest() || g_rest_was != 1u + (g_rest_alt != 0u))) { rest_rows(front, g_rest_was - 1u, 0); g_rest_was = 0u; }
-        if (live) rest_draw(front);''')
+        if (live) { rest_draw(front); batt_draw(front); }''')
+    edit('    if ((cfg.guides || cfg.safe) && !g_lease_used) {', '''    u32 shown_back = 0u; int over = !g_lease_used && get_lcd_fbs(0, &shown_back, 0) && on_picture(shown_back);
+    if ((cfg.guides || cfg.safe) && over) {''')
     edit('''    if (g_chip_ready && !g_lease_used) {
-        u32 front = 0u''', '''    if (g_rest_ready && !g_lease_used && *(volatile u32 *)0x06A41D8Cu == 1u) {
-        u32 front = 0u, back = 0u;
-        if (get_lcd_fbs(&front, &back, 0)) rest_draw(back);
-    } else g_rest_was = 0u;
-    if (g_chip_ready && !g_lease_used) {
+        u32 front = 0u''', '''    if (g_rest_ready && over) { rest_draw(shown_back); batt_draw(shown_back); } else g_rest_was = 0u;
+    if (g_chip_ready && !g_lease_used && (over || g_chip_prev_k != 1)) {
         u32 front = 0u''')
     edit('''            } else if (!gd_card_ok()) {
                 g_chip_ready = 0u;''', '''            } else if (!gd_card_ok()) {

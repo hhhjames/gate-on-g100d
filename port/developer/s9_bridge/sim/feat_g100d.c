@@ -102,7 +102,7 @@ int look_curve_y(int look, int x)
 #include "pstyle.h"
 static int look_on;
 static void companion_lut(void);
-#include "vlogluts.h"
+#include "vlog_tables.h"
 static int lut_vbase(void);               /* 1 = the active Live LUT has the V-Log L base (Real Time LUT model) */
 #define LOOK_STYLES 7                                    /* Standard .. Portrait (Custom resolves to one of them) */
 static void family_edit_all(int nfam, void (*fn)(u32 base, void *ctx), void *ctx) { for (int f = 0; f < nfam; f++) fn(FW_FAMILY_TABLE + (u32)f * FW_FAMILY_SIZE, ctx); }
@@ -186,11 +186,14 @@ int feat_grain_level(void)
 static int grain_session;
 void feat_grain_changed(void) { grain_session = 1; }
 #ifdef GATE_UI
-extern int gate_grain_all;
+extern int gate_grain_all, gate_soft;
+/* Soft light is the camera's own soft filter on the finished JPEG. A JPEG takes one filter, so there is no grain with it. */
+int g100d_active_soft(void) { return gate_soft >= 1 && gate_soft <= 5 ? gate_soft : 0; }
 #endif
 int g100d_active_grain(void)
 {
 #ifdef GATE_UI
+    if (g100d_active_soft()) return 0;
     if (gate_grain_all == 1) return 0;
     if (gate_grain_all >= 2 && gate_grain_all <= 4) return gate_grain_all - 1;
 #endif
@@ -726,7 +729,7 @@ int feat_lut_table(int idx, u8 *dst)
         int rc = cube_convert(path, dst, 0, cube_work, wl, 0); if (c < MAXCUBE) cube_rc[c] = rc;
         return rc == CUBE_OK;
     }
-    if (idx >= n_pack_luts && idx < first_gx3) { const u8 *t = vlog_lut[idx - n_pack_luts]; for (int i = 0; i < 2187; i++) dst[i] = t[i]; return 1; }
+    if (idx >= n_pack_luts && idx < first_gx3) { up6(dst, vlog_lut[idx - n_pack_luts]); return 1; }
     if (idx >= first_gx3) {                                              /* a single .GX3 file */
         static char path[] = "a:\\LUT00.GX3"; int no = user_lut_no[idx - first_gx3]; path[6] = (char)('0' + no / 10); path[7] = (char)('0' + no % 10);
         if (p_fopen(path)) return 0;
@@ -938,8 +941,10 @@ static void g100d_sound_card(void) { }
 #endif
 void feat_card_back(void) { g100d_sound_card(); film_key = lut_loaded = -1; feat_apply_look(); }
 static u8 use_film, use_lut;                                              /* what the baker (lut_bake.h) puts on top of the camera's picture */
+static u8 baked_vlog;                                                     /* ... for the camera's own V-Log L style */
 void feat_apply_engine(void)
 {
+    baked_vlog = (u8)g100d_native_vlog();
     int want_lut = cfg.lut > 0 && cfg.lut <= n_luts, have_look = cfg.look > 0 && cfg.look <= look_count();
     int want_tone = cfg.live && (have_look || tone_active()), want_sat = cfg.live && cfg.look_sat, want_tex = cfg.texture > 0 && cfg.texture <= 3;
     if (want_lut && !lut_load(cfg.lut - 1)) { want_lut = 0; if (!g_card_miss) cfg.lut = 0; set_status("Could not read that LUT (file missing or not a 3D .cube)"); }
@@ -976,6 +981,14 @@ int g100d_wb_gains(int *r, int *g, int *b)
 }
 const u8 *g100d_film_table(int *strength) { *strength = cfg.look_strength; return use_film ? film_tab : 0; }
 const u8 *g100d_live_table(int *strength) { *strength = ui_lut_strength; return use_lut ? lut_tab : 0; }
+/* The camera is on its own V-Log L style, and a film or a LUT made for an ordinary picture is in it: that picture has to come
+ * first (packed, 0: no need). A LUT made for V-Log takes the picture as it is, and so does the second table of a LUT. */
+static int curve_film(void);
+const u8 *g100d_plain_first(void)
+{
+    if (!baked_vlog || !(use_film || curve_film() || (use_lut && !feat_lut_base(cfg.lut - 1) && !(lut_loaded_base & 2)))) return 0;
+    return vlog_plain;
+}
 static int curve_film(void) { return cfg.look > 0 && cfg.look <= look_count() && !feat_film_is_lut(cfg.look); }
 int g100d_film_curve(u16 out[256])
 {
@@ -993,12 +1006,7 @@ int g100d_tone_curve(u16 out[256])
 }
 void g100d_vlog_poll(void)
 {
-    if (lut_vbase() && lut_loaded == cfg.lut - 1 &&
-        lut_loaded_base != vlog_emu_for(1))
-        feat_apply_engine();
-    if (cfg.lut > 0 && my_index(cfg.lut - 1) >= 0 && lut_loaded == cfg.lut - 1 &&
-        lut_loaded_base != my_variant(cfg.lut - 1) << 1 && nova_fs_ok())
-        feat_apply_engine();                                              /* the Photo Style changed: its other table */
+    if (baked_vlog != (u8)g100d_native_vlog() && (!cfg.lut || nova_fs_ok())) feat_apply_engine();      /* the Photo Style changed: other tables */
 }
 int g100d_film_sat_pct(void)
 {
@@ -1205,14 +1213,15 @@ extern int og_uv; void og_uv_changed(void);
 /* settings that are not fields of cfg: {key, variable, min, max, default} */
 #ifdef GATE_UI
 #include "sound_g100d.h"
-extern int gate_view, gate_view_key, gate_hint, gate_grain_all, gate_evf_ui, gate_builtin_mask, gate_corner, gate_side;
-#ifdef G100_MODEL                                          /* the DC-G100: the shape of the picture and the key that opens Gate */
-extern int g100_shape, g100_open_key;
-#define MODEL_ITEMS(X) X(pic_shape, g100_shape, 0, 3, 0) X(g100_open, g100_open_key, 0, 1, 0)
+int gate_film_for(const char *name);
+extern int gate_view, gate_view_key, gate_hint, gate_grain_all, gate_evf_ui, gate_films, gate_corner, gate_side, gate_soft, gate_batt;
+#ifdef G100_MODEL                                          /* the DC-G100: the shape of the picture, the key that opens Gate, and whether the camera's Photo Style is V-Log L */
+extern int g100_shape, g100_open_key, g100_vlog;
+#define MODEL_ITEMS(X) X(pic_shape, g100_shape, 0, 3, 0) X(g100_open, g100_open_key, 0, 1, 0) X(g100_vlog, g100_vlog, 0, 1, 0)
 #else
 #define MODEL_ITEMS(X)
 #endif
-#define GATE_ITEMS(X) X(view, gate_view, 0, 2, 0) X(view_key, gate_view_key, 0, 1, 1) X(hint, gate_hint, 0, 1, 1) X(shutter, gate_shutter, 0, 8, 0) X(grain_all, gate_grain_all, 0, 4, 0) X(evf_ui, gate_evf_ui, 0, 2, 0) X(builtin, gate_builtin_mask, 0, 127, 127) X(corner, gate_corner, 0, 2, 1) X(side, gate_side, 0, 1, 0) MODEL_ITEMS(X)
+#define GATE_ITEMS(X) X(view, gate_view, 0, 2, 0) X(view_key, gate_view_key, 0, 1, 1) X(hint, gate_hint, 0, 1, 1) X(shutter, gate_shutter, 0, 8, 0) X(grain_all, gate_grain_all, 0, 4, 0) X(evf_ui, gate_evf_ui, 0, 2, 0) X(films, gate_films, 0, 255, 255) X(corner, gate_corner, 0, 2, 1) X(side, gate_side, 0, 1, 0) X(soft, gate_soft, 0, 5, 0) X(batt, gate_batt, 0, 1, 1) MODEL_ITEMS(X)
 #define GATE_CFG 3200                                     /* bytes of NOVA.CFG kept free for the case and the values of the films */
 #else
 #define GATE_ITEMS(X)
@@ -1387,6 +1396,9 @@ static void cfg_parse(char *buf)
     if (cfg.look > look_count()) cfg.look = 0;
     if (cfg.lut > 0 && lutname[0]) {                                     /* same LUT as before, wherever it is in today's list */
         if (cfg.lut > n_luts || !name19(lut_name[cfg.lut - 1], lutname)) { int f = 0; for (int i = n_luts; i-- > 0 && !f;) if (name19(lut_name[i], lutname)) f = i + 1; cfg.lut = f; }        /* the user's own come last */
+#ifdef GATE_UI
+        if (!cfg.lut && cfg.look <= 0) { int f = gate_film_for(lutname); if (f < 0x4000) cfg.look = f; else cfg.lut = f - 0x4000 + 1; }
+#endif
     }
     if (cfg.lut > n_luts) cfg.lut = 0;
 }

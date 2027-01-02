@@ -16,7 +16,7 @@ static u32 nova_trig_mask(void)
     case 0: return GKEY_CENTER;
     case 2: return GKEY_FN1;        /* Physical Fn1 (top Exp Comp):    0x00080000 */
     case 3: return GKEY_DEL;        /* Physical Fn2 (back Q.MENU/Del): 0x00000080 */
-    case 4: return 0x00004000u;     /* Physical Fn3 (top LVF switch):  0x00004000 */
+    case 4: return 0x00004000u;     /* Physical Fn3 (top LVF switch):  0x00004000, on other bodies GKEY_FN3 */
     case 5: return GKEY_FN4;        /* Physical Fn4 (top Send/AF-AE):  0x00400000 */
     default: return GKEY_DISP;
     }
@@ -94,6 +94,7 @@ void key_scan_pre(u32 *kbuf)
     }
 
     u32 trig = nova_trig_mask();
+    if (cfg.open_combo == 4 && (held & GKEY_FN3)) trig = GKEY_FN3;
     u32 app_now = *(volatile u32 *)0x06A41D8Cu;
     int short_mode = (nova_trig_mode == 1 && trig != GKEY_CENTER && app_now == 1u);
     int s9_ready = s9_enabled && (app_now == 1u);

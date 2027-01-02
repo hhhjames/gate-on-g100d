@@ -128,10 +128,11 @@ static void shot_time(u32 ms, int dt)
 static struct { short id, nd; signed char v[T_N]; u8 is; } before;      /* as it was: the film, LiveND, the values the film of the recipe had; is: 1 + which recipe is set */
 static const gate_row *nd_row(void) { for (int i = 0; i < gate_tabs[1].n; i++) if (gate_tabs[1].rows[i].k.val == &livend_mode) return &gate_tabs[1].rows[i]; return 0; }
 static void nd_set(int v) { const gate_row *r = nd_row(); if (r && *r->k.val != v) turn(&r->k, v); }
+static int rec_film(const recipe *r) { int c = card_id(r->film); return c ? c : r->film; }
 static int rec_set(void)                             /* 1 + the recipe that is set, as long as nothing else was chosen since */
 {
     if (!before.is) return 0;
-    const recipe *r = &RECIPES[before.is - 1]; if (now_id() != r->film || livend_mode != r->nd) before.is = 0;
+    const recipe *r = &RECIPES[before.is - 1]; if (now_id() != rec_film(r) || livend_mode != r->nd) before.is = 0;
     return before.is;
 }
 static void rec_back(void)
@@ -142,8 +143,8 @@ static void rec_back(void)
 }
 static int rec_do(const recipe *r)
 {
-    rec_back(); int id = now_id(), nd = livend_mode; choose(r->film); if (now_id() != r->film) return 0;
-    for (int t = 0; t < T_N; t++) { before.v[t] = (signed char)*t_live(t, r->film); *t_live(t, r->film) = t_default(t); }
+    rec_back(); int id = now_id(), nd = livend_mode, f = rec_film(r); choose(f); if (now_id() != f) return 0;
+    for (int t = 0; t < T_N; t++) { before.v[t] = (signed char)*t_live(t, f); *t_live(t, f) = t_default(t); }
     for (int i = 0; i < 4; i++) *value_of(REC_W[i])->val = r->v[i];
     relook(0); feat_grain_changed(); nd_set(r->nd); tune_keep(); before.id = (short)id; before.nd = (short)nd; before.is = (u8)(r - RECIPES + 1); gal_g = 0; gal_locate(now_id()); return 1;
 }
@@ -203,7 +204,7 @@ static void put_recipe(const recipe *r)              /* the steps, and what the 
         for (const char *s = r->step[en][i]; *s; y += 28) { const char *e = take_line(s, px, ROW_X1 - ROW_X0 - 34, b); if (e == s) break; s = e; inked(b, px, ROW_X0 + 34, y, skin->ink, 255); }
         y += 11;
     }
-    one_face = 1; put_rec_row(458, T("胶片", "Film"), film_name(r->film)); b[0] = 0;
+    one_face = 1; put_rec_row(458, T("胶片", "Film"), name_of(rec_film(r))); b[0] = 0;
     for (int i = 0; i < 4; i++) if (r->v[i]) { char n[16]; const knob *k = value_of(REC_W[i]); show_value(REC_W[i], k, r->v[i], n); if (b[0]) s_cat(b, "   "); s_cat(s_cat(s_cat(b, T(WORD_ZH[REC_W[i]], WORD_EN[REC_W[i]])), " "), n); }
     put_rec_row(488, T("参数", "Values"), b); put_rec_row(518, T("实时减光", "LiveND"), nd_row()->words[en][r->nd]); one_face = 0;
 }

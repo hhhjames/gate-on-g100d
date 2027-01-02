@@ -58,7 +58,7 @@ static void cam_round(void)                          /* turn it; what has a plac
     if (cam_turn != (cam_back() ? 1024 : 0)) return; /* it is still turning */
     int p = mix ? P_SENSOR : row()->part; if (hub || p == P_SENSOR || p == P_WHOLE) gate_side = !gate_side; else flip = !flip;
 }
-static void menu_settle(void) { row_pos = row_now() * 256; }
+static void menu_settle(void) { row_pos = row_now() * 256; tape_row = -1; }
 static void menu_enter(void) { les = mix = dialing = flip = 0; sure = 0; hub = 1; cam_turn = gate_side * 1024; if (tab < 0 || tab >= GATE_TABS) tab = 0; for (int i = 0; i < GATE_TABS; i++) up_[i] = i == tab ? 256 : 0; menu_settle(); }
 static void menu_leave(void) { unpeek(); les = mix = dialing = 0; sure = 0; say_until = 0; }
 static int menu_busy(u32 t)
@@ -93,7 +93,7 @@ static int row_moved(const gate_row *r)              /* changed from what the ca
     if (r->mixer) { for (int i = 0; i < 8; i++) if ((&cfg.cm_s0)[i] || (&cfg.cm_h0)[i]) return 1; return 0; }
     for (int t = TAB_SHOW; t < GATE_TABS; t++) if (r >= gate_tabs[t].rows && r < gate_tabs[t].rows + gate_tabs[t].n) return 0;
 #ifdef G100_MODEL
-    if (r->k.val == &g100_shape) return 0;
+    if (r->k.val == &g100_shape || r->k.val == &g100_vlog) return 0;
 #else
     if (r->k.val == &edit_hz) return 0;
 #endif
@@ -494,7 +494,9 @@ static void put_room(void)
     put_charm((ROW_X0 - 17) * 16, y * 16, HAND[g_style] * 16, 255, 1);
     if (PARTS[part].back * 1024 != cam_turn) return;
     int x0 = 40 + PARTS[part].x * 10 / 29, y0 = 142 + PARTS[part].y * 10 / 29, x1 = MAX(x0 + 6, MIN(x0 + ABS(y - y0), 474)); u32 c = g_style >= BAG_SATIN && g_style <= BAG_CAKE ? 0xFFFFFF : 0;
-    put_way(x0, y0, x1, y, 64, c, 128); put_way(x1, y, 500, y, 64, c, 128); put_way(x0, y0, x1, y, 32, skin->hi, 255); put_way(x1, y, 500, y, 32, skin->hi, 255); put_dot(x0, y0, 67, skin->hi);
+    int ym = MIN(y, 430);                            /* beside the explanation it goes straight down */
+    for (int i = 0; i < 2; i++) { int w = i ? 32 : 64; u32 col = i ? skin->hi : c, al = i ? 255 : 128; put_way(x0, y0, x1, ym, w, col, al); if (y > ym) put_way(x1, ym, x1, y, w, col, al); put_way(x1, y, 500, y, w, col, al); }
+    put_dot(x0, y0, 67, skin->hi);
 }
 static void scene_menu(void)
 {
@@ -520,12 +522,12 @@ static void menu_step(int d, int wrap)
     if (v == *k.val) return;
     say_until = 0; turn(&k, v);
 }
-static void menu_open_pocket(int i, int at)          /* it grows out of its place */
+static void menu_open_pocket(int i, int at)
 {
-    const tile_t *t = &TILE[i]; tab = i; if (at >= 0) row_at[i] = at;
-    les = hub = mix = dialing = flip = 0; sure = 0; say_until = 0; menu_settle(); uncover(GROW, t->x, t->y, t->x + t->w, t->y + t->h);
+    tab = i; if (at >= 0) row_at[i] = at;
+    les = hub = mix = dialing = flip = 0; sure = 0; say_until = 0; menu_settle();
 }
-static void menu_to_hub(void) { const tile_t *t = &TILE[tab]; hub = 1; les = mix = dialing = flip = 0; sure = 0; say_until = 0; cam_turn = gate_side * 1024; uncover(SHRINK, t->x, t->y, t->x + t->w, t->y + t->h); }
+static void menu_to_hub(void) { hub = 1; les = mix = dialing = flip = 0; sure = 0; say_until = 0; cam_turn = gate_side * 1024; }
 static void menu_page(int d) { dialing = flip = 0; sure = 0; say_until = 0; if (mix) { mix_hue = !mix_hue; return; } tab = (tab + d + GATE_TABS) % GATE_TABS; menu_settle(); }
 static void menu_row(int d)
 {

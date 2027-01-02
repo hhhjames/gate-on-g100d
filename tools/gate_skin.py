@@ -1,4 +1,4 @@
-"""The stuff of the eight themes for the menu of Gate 1.2 -> GATESKIN.BIN (on the card), and the eight handles -> sim/gate_charms.inc (in the firmware).
+"""The stuff of the eight themes for the menu of Gate 1.3 -> GATESKIN.BIN (on the card), and the eight handles -> sim/gate_charms.inc (in the firmware).
 
     python tools/gate_skin.py <GATESKIN.BIN> [preview.png]
 
@@ -36,7 +36,7 @@ PERIOD, ROOM = 192, 106496                            # the work memory of the m
 CUT = [(6, 200, 264, 0), (60, 200, 328, 0), (44, 180, 244, 104), None, (50, 200, 280, 148), (68, 200, 264, 162), (106, 230, 294, 180), (60, 200, 328, 0)]
 HAND = [None, 'gate_song.ttf', None, None, 'gate_song.ttf', 'gate_hand.ttf', None, None]
 PLATE = '固件开关用不机次未装已接电源镜头电量快门次数色相饱和分原样照厂识别外前拨轮看背正面胶片'   # written by gate_menu.inc itself
-G100 = '画幅比例当前显示颗粒计数移植'                       # the rows only the DC-G100 has: one GATESKIN.BIN for both cameras
+G100 = '画幅比例照片格调当前显示颗粒计数移植'                       # the rows only the DC-G100 has: one GATESKIN.BIN for both cameras
 SCALE = (1.08, .74, .74, .74, .74)
 BIG = (46, 38, 46, 26, 42, 50, 48, 34)                 # how high the handle stands on the key
 

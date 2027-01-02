@@ -1,7 +1,7 @@
 /* lut_bake.h - everything NOVA does to colour, baked into the one 9x9x9 table the G100D's image pipeline applies.
  *
  * Each node goes through all stages at 8.8 bits and is rounded to the table's 6 bits once, at the end:
- *   white balance -> film (curve or table, at its strength) -> Live LUT (at its opacity) -> tone -> saturation -> mixer
+ *   (the camera's V-Log L picture -> an ordinary one) -> white balance -> film (curve or table, at its strength) -> Live LUT (at its opacity) -> tone -> saturation -> mixer
  * Curves work on R, G and B separately, as the camera's own tone curve does. Integers only.
  */
 #pragma once
@@ -49,6 +49,7 @@ int g100d_film_curve(u16 out[256]);              /* 8-bit code -> Q8 code; 0: th
 int g100d_tone_curve(u16 out[256]);              /* the tone tuner; 0: neutral */
 int g100d_film_sat_pct(void);                    /* colour of a curve film at its strength, 100 = unchanged */
 const u8 *g100d_film_table(int *strength), *g100d_live_table(int *strength);
+const u8 *g100d_plain_first(void);               /* six bits a value; 0: the picture is an ordinary one, or what comes takes it as it is */
 
 typedef union {
     u32 scale_row[1024];
@@ -109,10 +110,12 @@ static int lut_bake_final(u8 dst[LUT9_BYTES])
     int has_wb = g100d_wb_gains(&wb[0], &wb[1], &wb[2]), has_curve = g100d_film_curve(film_y), has_tone = g100d_tone_curve(tone_y);
     int film_sat = has_curve ? g100d_film_sat_pct() : 100, sat = lb_clamp(100 + cfg.look_sat, 0, 200), has_mixer = mixer_active();
     const u8 *film = g100d_film_table(&film_s), *live = g100d_live_table(&live_s);
+    const u8 *plain = g100d_plain_first(); u32 acc = 0; int nb = 0;
     if (!has_wb && !has_curve && !has_tone && !has_mixer && !film && !live && film_sat == 100 && sat == 100) return 0;
     if (has_mixer) lb_mixer_tables(mix_s, mix_h);
     for (int i = 0; i < 729; i++) {
         int p[3]; lb_node(i, p);
+        if (plain) for (int k = 0; k < 3; k++) { while (nb < 6) { acc |= (u32)*plain++ << nb; nb += 8; } p[k] = lb_code((int)(acc & 63) << 8); acc >>= 6; nb -= 6; }
         if (has_wb) {
             int c[3], e[3]; lb_split(p, c, e);
             for (int k = 0; k < 3; k++) c[k] = lb_clamp((c[k] * wb[k] + 50) / 100, 0, 255 << 8);

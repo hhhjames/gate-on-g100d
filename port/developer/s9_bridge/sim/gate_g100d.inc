@@ -1,14 +1,14 @@
 /* The films and their values: what is chosen, what belongs to a film, the user's case. How it looks is in gate_films.inc,
- * the keys too. The first series is the user's own (the case), then the LUTs of the user, the built-in films and the LUTs
- * of the pack. Every film keeps the values that were set for it. Both are kept in NOVA.CFG (film=, tune=). */
+ * the keys too. The first series is the user's own (the case), then the others follow. Every film keeps the values that were set for it. Both are kept in NOVA.CFG (film=, tune=). */
 enum { SETTLE = 120, ROWS = 7, G_MAX = 32 };
 enum { W_FILM, W_AMOUNT, W_WARM, W_CONTRAST, W_HIGH, W_SHADOW, W_SAT, W_GRAIN, W_N };
 static const char *const WORD_ZH[W_N] = { "胶片", "浓度", "冷暖", "对比", "高光", "阴影", "饱和", "颗粒" };
 static const char *const WORD_EN[W_N] = { "Film", "Amount", "Warmth", "Contrast", "Lights", "Darks", "Colour", "Grain" };
 static const char *tip_text(int w)                   /* what a value does */
 {
-    static const char *const ZH[W_N] = { "", "这款胶片上得多重。", "负数偏冷，正数偏暖。", "明暗拉开或收拢。", "只动亮部。", "只动暗部。", "颜色浓淡。", "写进照片，取景里看不到。" };
+    static const char *const ZH[W_N] = { "", "这款胶片上得多重。", "负数偏冷，正数偏暖。", "明暗差得大一些，或小一些。", "只动亮部。", "只动暗部。", "颜色浓淡。", "写进照片，取景里看不到。" };
     static const char *const EN[W_N] = { "", "How much of the film is laid on.", "Minus is cooler, plus is warmer.", "Lights and darks apart, or together.", "Only the bright parts.", "Only the dark parts.", "How strong the colours are.", "In the photo, not in the live view." };
+    if (w == W_GRAIN && gate_soft) return T("柔光开着，颗粒不生效。", "No grain while soft light is on.");
     if (w == W_GRAIN && gate_grain_all) return gate_grain_all == 1 ? T("菜单里关掉了全部颗粒。", "All grain is off in the menu.") : T("菜单里定了统一的颗粒。", "The menu sets one grain for all films.");
     return T(ZH[w], EN[w]);
 }
@@ -27,6 +27,15 @@ static int ref_id(const film_ref *r)                 /* -1: not on this card */
     for (int i = n_luts; i-- > 0;) if (s_eq(lut_name[i], r->lut)) return CAN_LUT + i;      /* from the end: a LUT of the user may be called like a built-in one */
     return -1;
 }
+/* Fourteen films are, or were up to Gate 1.2, in the LUT pack as well as built in. Who has chosen one that is not on the card any more gets
+ * the built-in film. The names are kept as their key_of, Chinese and English. */
+static int film_for(const char *name)
+{
+    static const u32 KEY_[27] = { 0x4D2B5591u, 0x14E525FBu, 0x7D999AC5u, 0x09D1FEDBu, 0x61C60DE9u, 0xCD0C41BFu, 0x78705355u, 0x91001B25u, 0x4ADF6CBBu, 0xFFE2F88Bu, 0x7D505417u, 0x0ABB6229u, 0x8ED30A3Fu, 0x40816CB9u, 0x90D3989Fu, 0x9B0C1C6Fu, 0x2281D1C5u, 0x31BF0355u, 0x7922880Bu, 0xB454C7C5u, 0x118CDB63u, 0x4101B703u, 0xE3C2AC05u, 0xFD2DB4A7u, 0x2F231967u, 0xD08AEAE5u, 0x212A7E57u };
+    static const u8 FILM_[27] = { 4, 4, 10, 10, 11, 11, 36, 36, 67, 26, 26, 34, 34, 29, 29, 27, 27, 15, 15, 46, 46, 74, 74, 73, 73, 70, 70 };
+    u32 h = key_of(HASH, name); for (int i = 0; i < N(KEY_); i++) if (KEY_[i] == h) return FILM_[i];
+    return 0;
+}
 
 /* ---- the values that belong to a film ---- */
 enum { T_VAR, T_AMOUNT, T_WARM, T_CONTRAST, T_HIGH, T_SHADOW, T_SAT, T_GRAIN, T_N, TUNES = 40, CASE = 11 };
@@ -34,6 +43,14 @@ static const signed char T_LO[T_N] = { 0, 0, -12, -50, -50, -50, -100, 0 }, T_HI
 typedef struct { film_ref f; signed char v[T_N]; } tune_rec;
 static tune_rec tunes[TUNES]; static int tune_n;
 static film_ref mine[CASE]; static int mine_n;       /* the user's case; -1: nothing was ever chosen */
+static short card_of[96];                            /* a film that the pack of the card has too: that LUT, from 1. It stands in the place of the built-in one */
+static void card_films(void)
+{
+    p_memset(card_of, 0, sizeof card_of);
+    for (int i = 0; i < n_luts; i++) if (lut_group[i] >= N_LUT_GROUPS && lut_group[i] < N_LUT_GROUPS + g100d_my_groups()) { int f = film_for(lut_name[i]); if (f) card_of[f] = (short)(i + 1); }
+}
+static int card_id(int f) { return card_of[f] ? CAN_LUT + card_of[f] - 1 : 0; }
+int gate_film_for(const char *name) { int f = film_for(name), c; card_films(); c = card_id(f); return c ? c : f; }      /* 0: none of them */
 static int t_default(int t) { return t == T_AMOUNT ? 100 : 0; }
 static int *t_live(int t, int id)
 {
@@ -68,12 +85,12 @@ static void mine_first(void)
 {
     static const u8 FIRST[] = { 4, 36, 67, 45, 26 };     /* Portra 400, Kodachrome 64, 800T, Tri-X 400, Classic Neg */
     if (mine_n >= 0) return;
-    if (gate_builtin_mask == 0 && n_luts > 0) {
+    if (!gate_films && n_luts > 0) {
         int n = n_luts < 5 ? n_luts : 5;
         for (mine_n = 0; mine_n < n; mine_n++) ref_set(&mine[mine_n], CAN_LUT + mine_n);
         return;
     }
-    for (mine_n = 0; mine_n < 5; mine_n++) ref_set(&mine[mine_n], FIRST[mine_n]);
+    card_films(); for (mine_n = 0; mine_n < 5; mine_n++) { int f = FIRST[mine_n], c = card_id(f); ref_set(&mine[mine_n], c ? c : f); }
 }
 static int mine_find(int id) { film_ref f; mine_first(); ref_set(&f, id); for (int i = 0; id && i < mine_n; i++) if (ref_is(&mine[i], &f)) return i; return -1; }
 static int mine_add(const film_ref *f)
@@ -107,6 +124,11 @@ static int take_num(const char **s, int *v)          /* a number and its comma *
     *v = neg ? -x : x; return 1;
 }
 static void take_name(const char *s, char *b) { int k = 0; for (; k < 19 && *s && *s != '\n' && *s != '\r'; k++) b[k] = *s++; for (; k < 20; k++) b[k] = 0; }
+static void take_film(film_ref *f, int look, const char *s)
+{
+    f->look = (short)look; take_name(s, f->lut); if (look || !f->lut[0] || ref_id(f) >= 0) return;
+    if ((look = gate_film_for(f->lut)) != 0) ref_set(f, look);
+}
 int gate_cfg_line(const char *key, int n, const char *s)
 {
     film_ref f; signed char v[T_N]; int x;
@@ -114,14 +136,14 @@ int gate_cfg_line(const char *key, int n, const char *s)
     if (n == 4 && KEY('c', 'a', 's', 'e')) { mine_n = 0; return 1; }
     if (n == 4 && KEY('f', 'i', 'l', 'm')) {
         if (!take_num(&s, &x) || x < 0 || x > look_count()) return 1;
-        f.look = (short)x; take_name(s, f.lut); if (mine_n >= 0 && (x > 0) != (f.lut[0] != 0)) mine_add(&f);
+        take_film(&f, x, s); if (mine_n >= 0 && (f.look > 0) != (f.lut[0] != 0)) mine_add(&f);
         return 1;
     }
     if (n == 4 && KEY('t', 'u', 'n', 'e')) {
         if (!take_num(&s, &x) || x < 0 || x > look_count()) return 1;
-        f.look = (short)x;
+        int look = x;
         for (int t = 0; t < T_N; t++) { if (!take_num(&s, &x)) return 1; v[t] = (signed char)(x >= T_LO[t] && x <= T_HI[t] ? x : t_default(t)); }
-        take_name(s, f.lut); if (!f.look || !f.lut[0]) tune_put(&f, v);
+        take_film(&f, look, s); if (!f.look || !f.lut[0]) tune_put(&f, v);
         return 1;
     }
     if (n == 5 && KEY('r', 'o', 'l', 'l') && key[4] >= '0' && key[4] <= '4') {       /* up to Gate 0.4: five rolls, each a film with its values */
@@ -137,6 +159,7 @@ int gate_cfg_line(const char *key, int n, const char *s)
         f.look = (short)look; if (look < 0 || look > look_count() || (!look && !f.lut[0])) return 1;
         mine_add(&f); tune_put(&f, v); return 1;
     }
+    if (n == 7 && KEY('b', 'u', 'i', 'l')) { gate_films = s[0] == '0' ? 0 : s[0] == '1' && s[1] == '6' ? 1 : 255; return 1; }       /* up to Gate 1.2: seven kinds of film */
     return n == 7 && KEY('r', 'o', 'l', 'l');
 #undef KEY
 }
@@ -173,64 +196,94 @@ static void show_value(int w, const knob *it, int v, char *b)
     fmt_int(b + s_len(b), v < 0 ? -v : v); if (it->unit) s_cat(b, it->unit);
 }
 
-/* ---- the cases on the shelf ---- */
-enum { G_FILMS, G_LUTS, G_MINE };
+/* ---- the series ----
+ * Every film stands in one of them, and only there: first the user's own, then the series of the card in their order. A built-in
+ * film joins the series of its kind; a kind the card does not have follows behind them by itself. Where the pack of the card has
+ * the same film, the one of the card stands there alone. */
+enum { G_FILMS, G_LUTS, G_MINE, G_CARD, GAL_ALL = 320 };
+enum { S_LUMIX, S_KODAK, S_FUJI, S_FUJI_X, S_RARE, S_INSTANT, S_BW, S_CINE, S_N };                       /* the bits of gate_films, too */
+static const struct { const char *zh, *en; u8 last, film[9]; } SERIES[S_N] = {      /* last: they stand behind the LUTs of the card */
+    { "LUMIX", "LUMIX", 1, { 92, 90, 91, 93, 94, 95 } },                 /* Like709, Cinelike D, V, HLG, V-709, V-Log L */
+    { "柯达", "Kodak", 0, { 4, 1, 8, 9, 10, 11, 36, 38 } },              /* Portra 400, 160, 800, Ektar 100, Gold 200, UltraMax 400, Kodachrome 64, Ektachrome E100GX */
+    { "富士胶卷", "Fuji Film", 0, { 15, 17, 20, 22, 27, 28, 29, 32 } },  /* Pro 400H, Reala 100, Superia 400, 1600, Velvia 50, 100, Provia 100F, Astia 100F */
+    { "富士直出", "Fuji X", 0, { 26, 34 } },                             /* Classic Neg, Classic Chrome */
+    { "小众胶卷", "Rare Film", 1, { 24, 43, 75, 78, 80 } },              /* Vista 200, Precisa 100, Redscale 100, X-Pro Slide 200, Aerochrome */
+    { "拍立得", "Instant", 1, { 79 } },                                  /* 600 */
+    { "黑白", "Black & White", 0, { 45, 48, 46, 44, 66 } },              /* Tri-X 400, T-MAX 400, HP5 Plus, Acros 100, L.Monochrome D */
+    { "电影", "Cinema", 0, { 67, 68, 70, 69, 71, 73, 74, 72 } },         /* 800T, 50D, Vision3 500T, 250D, Eterna 250D, 2383, 3513, Bleach Bypass */
+};
 typedef struct { u8 kind, gid; short start, count; } gal_grp_t;
-static gal_grp_t gal_grp[G_MAX];
-static short mine_id[CASE + 1];
-static int gal_ng, gal_g, gal_sel, gal_sh_cached;
+static gal_grp_t gal_grp[G_MAX]; static short gal_ids[GAL_ALL];
+static int gal_ng, gal_n, gal_g, gal_sel;
 
-static void gal_fill_shelf(int gid) { if (gal_sh_cached != gid + 1) { shelf_fill(gid, 0); gal_sh_cached = gid + 1; } }
-static void gal_group(int kind, int gid, int start, int count)
+static int series_of(const char *name) { for (int s = 0; s < S_N; s++) if (s_eq(name, SERIES[s].zh) || s_eq(name, SERIES[s].en)) return s; return -1; }
+static int series_lut(int i)                         /* where a LUT of NOVALUTS.BIN stands; -1: nowhere, the films have it or something better */
 {
-    if (count < 1 || gal_ng == G_MAX) return;
-    gal_grp_t *g = &gal_grp[gal_ng++]; g->kind = (u8)kind; g->gid = (u8)gid; g->start = (short)start; g->count = (short)count;
+    const char *s = lut_name[i];
+    if (lut_group[i] == 8) return s_eq(s, "X-T3 ProNeg Hi") || s_eq(s, "X-T3 ProNeg Std") ? S_FUJI_X : -1;
+    return lut_group[i] == 5 && (s_eq(s, "Fuji FP-100C") || s_eq(s, "Polaroid 669")) ? S_INSTANT : -1;
 }
-static void gal_add_lut_groups(int user_only)
+static void gal_open(int kind, int gid)              /* a series that stayed empty makes room for the next */
 {
-    for (int r = 0; r < nlr; ) {
-        if (menu_rows.lut.kinds[r] != LR_HEADER) { r++; continue; }
-        int gid = menu_rows.lut.values[r], st = ++r;
-        while (r < nlr && menu_rows.lut.kinds[r] == LR_LUT) r++;
-        if ((gid >= N_LUT_GROUPS || gid == LUT_GROUP_CARD) == user_only) gal_group(G_LUTS, gid, st, r - st);
+    if (gal_ng && !gal_grp[gal_ng - 1].count) gal_ng--;
+    gal_grp_t *g = &gal_grp[gal_ng++]; g->kind = (u8)kind; g->gid = (u8)gid; g->start = (short)gal_n; g->count = 0;
+}
+static void gal_put(int id) { if (gal_n < GAL_ALL) { gal_ids[gal_n++] = (short)id; gal_grp[gal_ng - 1].count++; } }
+static void gal_luts(int group, int s)               /* s: the series it is, or -1; what stands among its films already is left out */
+{
+    for (int i = 0; i < n_luts; i++) if (lut_group[i] == group) {
+        int there = 0; if (s >= 0 && gate_films >> s & 1) for (const u8 *f = SERIES[s].film; *f; f++) there |= card_id(*f) == CAN_LUT + i;
+        if (!there) gal_put(CAN_LUT + i);
     }
+}
+static void gal_built_in(int s, int group)           /* group: the one of the card that is this series, or -1 */
+{
+    if (!(gate_films >> s & 1)) return;
+    for (const u8 *f = SERIES[s].film; *f; f++) { int c = card_id(*f); if (!c) gal_put(*f); else if (lut_group[c - CAN_LUT] == group) gal_put(c); }
+    for (int i = 0; i < n_luts; i++) if (series_lut(i) == s) gal_put(CAN_LUT + i);
 }
 static void gal_build(void)
 {
-    static const u8 SHELF_ORD[] = { SH_COLOUR, SH_SLIDE, SH_CINE, SH_BW, SH_LUMIX, SH_CREATIVE, SH_CARD };
-    int n = 0; build_lut(); gal_ng = gal_sh_cached = 0; mine_first();
-    mine_id[n++] = 0; for (int i = 0; i < mine_n; i++) { int id = ref_id(&mine[i]); if (id > 0) mine_id[n++] = (short)id; }
-    gal_group(G_MINE, 0, 0, n);
-    gal_add_lut_groups(1);
-    for (unsigned i = 0; i < sizeof SHELF_ORD; i++) if (shelf_visible(SHELF_ORD[i])) { gal_fill_shelf(SHELF_ORD[i]); gal_group(G_FILMS, SHELF_ORD[i], 0, sh_n); }
-    if (gate_builtin_mask & (1 << 6)) gal_add_lut_groups(0);
+    u32 done = 0; gal_ng = gal_n = 0; card_films(); mine_first();
+    gal_open(G_MINE, 0); gal_put(0); for (int i = 0; i < mine_n; i++) { int id = ref_id(&mine[i]); if (id > 0) gal_put(id); }
+    for (int g = 0; g < g100d_my_groups(); g++) {
+        int s = series_of(g100d_lut_group_name(N_LUT_GROUPS + g)); if (s >= 0 && done >> s & 1) s = -1;
+        gal_open(G_LUTS, g);
+        if (s >= 0 && !SERIES[s].last) gal_built_in(s, N_LUT_GROUPS + g);
+        gal_luts(N_LUT_GROUPS + g, s);
+        if (s >= 0) { done |= 1u << s; if (SERIES[s].last) gal_built_in(s, N_LUT_GROUPS + g); }
+    }
+    gal_open(G_CARD, 0); gal_luts(LUT_GROUP_CARD, -1); for (int f = n_looks + 1; f <= look_count(); f++) gal_put(f);
+    for (int s = 0; s < S_N; s++) if (!(done >> s & 1)) { gal_open(G_FILMS, s); gal_built_in(s, -1); }
+    if (!gal_grp[gal_ng - 1].count) gal_ng--;
 }
-static int gal_item(int gi, int idx)
-{
-    if (gi < 0 || gi >= gal_ng) return 0;
-    const gal_grp_t *g = &gal_grp[gi];
-    if (idx < 0 || idx >= g->count) return 0;
-    if (g->kind == G_MINE) return mine_id[idx];
-    if (g->kind == G_LUTS) return CAN_LUT + menu_rows.lut.values[g->start + idx];
-    gal_fill_shelf(g->gid); return idx < sh_n ? sh_list[idx] : 0;
-}
+static int gal_item(int gi, int idx) { return gi < 0 || gi >= gal_ng || idx < 0 || idx >= gal_grp[gi].count ? 0 : gal_ids[gal_grp[gi].start + idx]; }
+static const char *series_name(const char *name) { int s = series_of(name); return s < 0 ? tr(name) : T(SERIES[s].zh, SERIES[s].en); }
 static const char *gal_title(int gi)
 {
     const gal_grp_t *g = &gal_grp[gi];
-    return g->kind == G_MINE ? T("片匣", "My case") : g->kind == G_LUTS ? tr(g100d_lut_group_name(g->gid)) : tr(shelf_names[g->gid]);
+    return g->kind == G_MINE ? T("片匣", "My case") : g->kind == G_CARD ? tr("On the card") : series_name(g->kind == G_LUTS ? g100d_lut_group_name(N_LUT_GROUPS + g->gid) : SERIES[g->gid].en);
+}
+static const char *title_of(int id)                  /* the series of a film, for the list of the pictures */
+{
+    if (id >= CAN_LUT) { int i = id - CAN_LUT, s = series_lut(i); return series_name(s < 0 ? g100d_lut_group_name(lut_group[i]) : SERIES[s].en); }
+    for (int s = 0; s < S_N; s++) for (const u8 *f = SERIES[s].film; *f; f++) if (*f == id) return T(SERIES[s].zh, SERIES[s].en);
+    return film_brand(id);
 }
 static int gal_find(int gi, int id) { for (int i = 0; i < gal_grp[gi].count; i++) if (gal_item(gi, i) == id) return i; return -1; }
 static void gal_locate(int id)                       /* where the shelf is now, if the film is there; else the first case that has it */
 {
     int g = gal_g, at; gal_build();
     if (g < gal_ng && (at = gal_find(g, id)) >= 0) { gal_sel = at; return; }
-    for (g = 0; g < gal_ng; g++) if ((at = gal_find(g, id)) >= 0) { gal_g = g; gal_sel = at; return; }
+    for (int once = 0; once < 2; once++) {           /* a built-in film that was chosen before: where the one of the card stands now */
+        for (g = 0; g < gal_ng; g++) if ((at = gal_find(g, id)) >= 0) { gal_g = g; gal_sel = at; return; }
+        if (id <= 0 || id >= N(card_of) || !(id = card_id(id))) break;
+    }
     gal_g = gal_sel = 0;
 }
 
 /* ---- choosing & applying ---- */
 static int back_id;                                  /* Fn1: the film that comes back */
-static void hop(int dir);
 static void later(void) { raw = 0; say_until = 0; q_due = p_ticks() + SETTLE; if (!q_due) q_due = 1; }
 static void choose(int id)
 {
@@ -255,14 +308,13 @@ static void gal_move(int d)
 {
     if (!gal_ng) return;
     gal_sel += d;
-    if (gal_sel < 0) { hop(-1); gal_g = (gal_g + gal_ng - 1) % gal_ng; gal_sel = gal_grp[gal_g].count - 1; }
-    else if (gal_sel >= gal_grp[gal_g].count) { hop(1); gal_g = (gal_g + 1) % gal_ng; gal_sel = 0; }
+    if (gal_sel < 0) { gal_g = (gal_g + gal_ng - 1) % gal_ng; gal_sel = gal_grp[gal_g].count - 1; }
+    else if (gal_sel >= gal_grp[gal_g].count) { gal_g = (gal_g + 1) % gal_ng; gal_sel = 0; }
     later();
 }
 static void gal_show(int g)                          /* the first film of a series; in the user's own the first after "original" */
 {
     if (g < 0 || g >= gal_ng) return;
-    int d = (g - gal_g + gal_ng) % gal_ng; if (d) hop(2 * d <= gal_ng ? 1 : -1);
     gal_g = g; int at = gal_find(gal_g, now_id());
     gal_sel = at >= 0 ? at : gal_grp[gal_g].kind == G_MINE && gal_grp[gal_g].count > 1; later();
 }

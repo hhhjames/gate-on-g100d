@@ -2,227 +2,222 @@
   <picture>
     <source media="(prefers-color-scheme: dark)" srcset="docs/images/logo-dark.svg" />
     <source media="(prefers-color-scheme: light)" srcset="docs/images/logo-light.svg" />
-    <img alt="片门 GATE，DC-G100D" src="docs/images/logo-dark.svg" width="460" />
+    <img alt="片门 GATE，DC-G100D" src="docs/images/logo-light.svg" width="460" />
   </picture>
 </p>
 
-<p align="center"><a href="README.md">English</a> · <b>简体中文</b></p>
+<h3 align="center">松下 LUMIX DC-G100D 的胶片固件</h3>
 
-<h3 align="center">把胶片风格放进松下 LUMIX DC-G100D 的实时取景和 JPEG</h3>
+<p align="center">在实时画面上选一款胶片。取景器里是什么颜色，JPEG 就是什么颜色。</p>
 
 <p align="center">
   <img alt="相机：DC-G100D，机身固件 1.5" src="https://img.shields.io/badge/%E7%9B%B8%E6%9C%BA-DC--G100D%20%C2%B7%20%E5%9B%BA%E4%BB%B6%201.5-14160c?style=flat-square" />
-  <img alt="Gate 1.2" src="https://img.shields.io/badge/Gate-1.2-c8ff2e?style=flat-square" />
-  <img alt="测试：模拟相机里 173 项通过" src="https://img.shields.io/badge/%E6%B5%8B%E8%AF%95-173%20%E9%A1%B9%E9%80%9A%E8%BF%87%EF%BC%88%E6%A8%A1%E6%8B%9F%E7%9B%B8%E6%9C%BA%EF%BC%89-2ea043?style=flat-square" />
-  <img alt="许可：MIT + Commons Clause" src="https://img.shields.io/badge/%E8%AE%B8%E5%8F%AF-MIT%20%2B%20Commons%20Clause-555?style=flat-square" />
+  <img alt="Gate 1.3" src="https://img.shields.io/badge/Gate-1.3-c8ff2e?style=flat-square" />
+  <img alt="测试：模拟相机里 184 项通过" src="https://img.shields.io/badge/%E6%B5%8B%E8%AF%95-184%20%E9%A1%B9%E9%80%9A%E8%BF%87%EF%BC%88%E6%A8%A1%E6%8B%9F%E7%9B%B8%E6%9C%BA%EF%BC%89-2ea043?style=flat-square" />
+  <img alt="许可：MIT + Commons Clause" src="https://img.shields.io/badge/%E8%AE%B8%E5%8F%AF-MIT%20+%20Commons%20Clause-555?style=flat-square" />
 </p>
 
-<p align="center"><img src="docs/media/gate12-overview.jpg" alt="四张画面：在取景画面上选片，调数值，只留一盒在右下角，带相机线稿的菜单" width="99%" /></p>
+<p align="center"><a href="docs/install.zh-CN.md">安装</a> · <a href="docs/guide.zh-CN.md">使用手册</a> · <a href="docs/luts.zh-CN.md">胶片图鉴</a> · <a href="docs/development.zh-CN.md">开发</a> · <a href="README.md">English</a> · <b>简体中文</b></p>
 
-Gate 是从 SD 卡运行的社区固件。长按 `DISP`，直接在画面上选一款胶片，按 `SET`，拍：看到什么颜色，JPEG 就是什么颜色。
+<p align="center"><img src="docs/media/films.jpg" alt="在实时画面上选胶片：上沿是系列名，左侧是胶片，下沿是参数" width="880" /></p>
+
+Gate 是一套社区固件，放在 SD 卡里，开机时载入相机内存，和原厂系统一起运行。它把 **145 款胶片和相机风格**放进实时取景，直接在画面上选、在画面上调，并带来一套重新设计的菜单、八种创意拍法的教学，以及原厂没有开放的录像和显示功能。取出卡再开机，相机就是原厂的样子。
 
 > [!IMPORTANT]
-> **只适用于 DC-G100D，机身固件 1.5。** 初代 DC-G100（固件 1.3）请用 **[gate-on-g100](https://github.com/hhhjames/gate-on-g100)**。两台相机的文件绝不能混用。
+> **只适用于 DC-G100D（MC3231），机身固件 1.5。** 初代 DC-G100（固件 1.3）请用 [gate-on-g100](https://github.com/hhhjames/gate-on-g100)。两台相机的文件不能混用。
 
-**目录：** [能做什么](#能做什么) · [验证到哪一步](#验证到哪一步) · [文件：中文版和英文版](#文件中文版和英文版) · [安装](#安装) · [按键](#按键) · [112 款 LUT](#112-款-lut) · [做不到的](#做不到的) · [编译和测试](#编译和测试)
+## 功能
 
-## 能做什么
+### 选片，不挡画面
 
-- **112 款胶片和相机风格，都有盒面：** 柯达 CP200、Portra 400、Velvia 50、经典负片、CineStill 800T、哈苏、徕卡、理光 GR 等 14 个系列。自己的 `.cube`、`.cub`、`.vlt` 也能用。
-- **选片时画面是干净的。** 上沿一行系列名，左边是胶片，下沿是参数，只压到画面的约 13%。按 `SET`，只留一盒在右下角。
-- **数值直接在画面上调：** 浓度、冷暖、对比、高光、阴影、饱和、颗粒。
-- **菜单是一座相机展示台：** DC-G100D 的线稿上标着电量、快门次数、镜头、开机次数和时间。拨前拨轮把相机转过来，背面的屏幕里是实时画面。
-- **创意拍法，八种：** 夜晚车流、流水成丝、只有一个人不动、星轨等。每种有前后对照图、四步做法和参数，按 `SET` 一次设好胶片、数值和实时减光。
-- **八套主题，真机快门声**（徕卡 M11、哈苏 500C……），65:24 构图框，收藏用的片匣。
+系列名在上沿，胶片在左侧，参数在下沿，中间留给画面。停在哪一款，画面就是哪一款的颜色。按 `SET`，只留一盒胶片在右下角。
 
-<p align="center"><img src="docs/media/gate12-creative.jpg" alt="相机背面的屏幕里是实时画面，创意拍法的列表，夜晚车流，只有一个人不动" width="99%" /></p>
-<p align="center"><img src="docs/media/gate12-themes.jpg" alt="菜单的八套主题" width="99%" /></p>
+<table>
+  <tr>
+    <td width="50%"><img src="docs/media/values.jpg" alt="调数值：刻度直接立在画面上" width="100%" /><br /><sub>调冷暖，刻度直接立在画面上</sub></td>
+    <td width="50%"><img src="docs/media/box.jpg" alt="拍摄时：只有一盒胶片在右下角" width="100%" /><br /><sub>拍摄时</sub></td>
+  </tr>
+</table>
 
-<sub>画面都由固件自己在模拟相机里画出，背景是画的风景。创意拍法的对照图是为这个项目画的模拟图，不是照片。</sub>
+### 145 款风格，14 个系列
 
-## 验证到哪一步
+柯达、富士、徕卡、哈苏、理光 GR、电影、黑白、拍立得和摄影师。同一款胶片只出现一次。浓度、冷暖、对比、高光、阴影、饱和、颗粒都能调，每款胶片记住自己的数值。也可以放进自己的 `.cube`、`.cub`、`.vlt`。全部名单和说明在[胶片图鉴](docs/luts.zh-CN.md)。
 
-| | |
+<p align="center"><img src="docs/media/looks.jpg" alt="同一条街：原图和十一款风格" width="100%" /></p>
+
+### 菜单画的是你的相机
+
+线稿上标着电量、快门次数、开机次数、镜头和当前胶片，每一项设置都用一根细线连到它管的部件。拨前拨轮把相机转过来，背面的屏幕里是带着胶片的实时画面。
+
+<table>
+  <tr>
+    <td width="50%"><img src="docs/media/menu.jpg" alt="菜单：相机正面的线稿和它的状态" width="100%" /></td>
+    <td width="50%"><img src="docs/media/menu-back.jpg" alt="菜单：转到背面，屏幕里是实时画面" width="100%" /></td>
+  </tr>
+</table>
+
+### 八种创意拍法
+
+夜晚车流、流水成丝、只有一个人不动、把人清空、追着拍、星轨、用灯画画、变焦拉线。每种有前后对照图、四步做法和参数。按 `SET`，胶片、数值和实时减光一次设好，要手动拨的四个数在取景画面上再提醒几秒。
+
+<table>
+  <tr>
+    <td width="50%"><img src="docs/media/shots-trails.jpg" alt="创意拍法：夜晚车流的四步和参数" width="100%" /></td>
+    <td width="50%"><img src="docs/media/shots-still.jpg" alt="创意拍法：只有一个人不动" width="100%" /></td>
+  </tr>
+</table>
+
+### 八套主题
+
+材料、扣带、字体、刻度和线稿的画法一起换。默认的经典青柠最简单。
+
+<p align="center"><img src="docs/media/themes.jpg" alt="菜单的八套主题：经典青柠、皮口袋、摄影包、点阵、首饰盒、草编篮、小蛋糕、徕卡红" width="100%" /></p>
+
+### 还有
+
+| 功能 | 说明 |
 |---|---|
-| 两种装法（只写内存；写闪存并恢复） | 用较早的 Gate 版本在真实的 DC-G100D 上跑通过 |
-| **Gate 1.2 本身** | **目前只在模拟相机里运行过：** 173 项自动测试全部通过（固件 116、工具箱 38、安装器 19） |
-| 创意拍法的曝光参数 | 在桌上算出来的起点，没有在真机上试拍过 |
+| **V-Log L** | 相机设为 V-Log L 格调时，胶片和 LUT 的颜色仍然准确 |
+| **柔光** | 像加了黑柔滤镜，五档，写进 JPEG |
+| **胶片颗粒** | 随胶片，或者统一设一种，写进 JPEG |
+| **实时减光 LiveND** | 多帧平均，相当于 ND4 到 ND64，RAW 和 JPEG 都存（Beta） |
+| **4:3 全高录像** | 4K 24p/25p/30p 用上传感器的整个高度：3968×2976 采集，3328×2496 输出 |
+| **录像** | 去掉录制时长限制，同步扫描消除屏幕和灯光的条纹 |
+| **快门声** | 换掉电子快门的声音，自带徕卡 M11、哈苏 500C 等真机录音 |
+| **构图框** | 2.39:1 到 9:16，以及 65:24 XPan；框外可以压暗 |
+| **电量数字** | 在原厂电池图标下写出 100%、75%、50%、20%、5% |
+| **屏幕和取景器** | 两边都是全屏，各有自己的排版 |
+| **中文和英文** | 两个版本，功能一样，LUT 的名字和开机语言不同 |
 
-在自己的相机上试过 1.2 的朋友，请到 Issues 说一声结果。
+<sub>所有画面都由固件自己在模拟相机里画出，背景和街景是画的。创意拍法的对照图是模拟图，不是照片。</sub>
 
-## 文件：中文版和英文版
+## 兼容性和验证状态
 
-两个版本功能和颜色完全一样。下载本仓库（**Code → Download ZIP**），取其中一个文件夹里的五个文件。
-
-| 版本 | 文件夹 | 开机语言 | LUT 和快门声的名字 |
-|---|---|---|---|
-| **中文版** | [`dist/gate-1.2`](dist/gate-1.2) | 中文 | 中文 |
-| 英文版 | [`dist/gate-1.2-en`](dist/gate-1.2-en) | 英文 | 英文 |
-
-| 文件 | 是什么 |
+| 项目 | 状态 |
 |---|---|
-| `G100DLDR.BIN` | Gate 本体 |
-| `GATESKIN.BIN` | 菜单的材质和创意拍法的图 |
-| `MYLUTS.BIN` | 112 款 LUT |
-| `NOVALUTS.BIN` | 内置胶片 |
-| `SHUTTER.SND` | 快门声 |
+| 相机 | DC-G100D（MC3231），机身固件 1.5。其他型号和版本一律不支持 |
+| 两种安装方式 | **真机验证。** 用较早的 Gate 版本在 DC-G100D 上跑通过，包括写入闪存和恢复原厂 |
+| Gate 1.3 | **模拟验证。** 目前只在模拟相机里运行过，184 项自动测试全部通过（固件 127、工具箱 38、安装器 19） |
+| 创意拍法的参数 | **未验证。** 算出来的起点，还没有实拍过 |
 
-两个版本都能在 **显示 → 语言** 里换菜单语言。从一个版本换到另一个，设置都在，只是 112 款 LUT 的收藏和调过的数值要重新设，因为它们是按名字记的。
+在自己的相机上试过的朋友，请[告诉我们结果](https://github.com/hhhjames/gate-on-g100d/issues/new/choose)，成功和失败都有用。
 
-## 安装
+## 快速开始
 
-**相机里已经有 Gate？** 把五个文件拷到 SD 卡根目录，覆盖旧的，就好了。
+1. **下载**：Code → Download ZIP，解压。中文版在 [`dist/gate-1.3`](dist/gate-1.3)，英文版在 [`dist/gate-1.3-en`](dist/gate-1.3-en)。
+2. **拷卡**：把文件夹里的五个文件（`G100DLDR.BIN` `GATESKIN.BIN` `MYLUTS.BIN` `NOVALUTS.BIN` `SHUTTER.SND`）放进 SD 卡根目录。
+3. **开机**：屏幕顶部出现「Gate 已就绪」，长按 `DISP` 打开。
 
-**第一次装？** 有两种装法，先用第一种试。
+**第一次用 Gate 的相机**，要先装一次引导程序，有两种方式：
 
-| | 只写内存 | 写入闪存 |
+|  | 只写内存（先试这个） | 写入闪存 |
 |---|---|---|
-| 相机里改了什么 | 没有永久改动 | 写入一段 92 字节的引导程序 |
-| 能用多久 | 到取下电池为止 | 到用 `1.53` 恢复原厂为止 |
-| 风险 | 目前没有发现：取下电池 5 秒就没了 | **写入时断电，相机可能再也开不了机** |
+| 相机里的永久改动 | 没有 | 一段 92 字节的引导程序 |
+| 能用多久 | 到取下电池为止，开关机不影响 | 到恢复原厂为止 |
+| 风险 | 目前没有发现 | **写入途中断电，相机可能再也开不了机** |
 
-<details>
-<summary><b>用工具箱（有窗口一步步带着做）</b></summary>
+完整步骤、图形界面的 **Gate 工具箱**和排错都在[安装说明](docs/install.zh-CN.md)。
 
-Gate 工具箱 1.7 负责写卡、备份原来的文件、管理 LUT 和快门声，也带着走完两种装法。需要 Python 3.11 或更新版本：
-
-```powershell
-python -m pip install -r toolbox/requirements.txt
-python -B toolbox/gate_toolbox.py
-```
-
-第一页的 **相机上的文字** 决定写中文版还是英文版。[Releases](https://github.com/hhhjames/gate-on-g100d/releases) 页面上现成的 Windows 包还是 Gate 1.0 的（`v1.0.0`），1.2 请用本仓库里的工具箱。
-
-</details>
-
-<details>
-<summary><b>手动：只写内存</b></summary>
-
-1. 在相机里确认 **版本显示** 是机身 **1.5**。把 `Fn4` 设为 **AF/AE LOCK**，照片格调设为 **标准**，关掉省电。
-2. Windows 只做一次：用 [Zadig](https://zadig.akeo.ie/)（Options → List All Devices）给 **`04DA:2370`** 装 **WinUSB**。不要动 `04DA:2372`。
-3. 把文件拷到卡上（`E:\` 换成你的卡）：
-   ```powershell
-   python -m pip install -r port/installer/requirements.txt
-   Copy-Item dist\gate-1.2\*.BIN, dist\gate-1.2\SHUTTER.SND E:\
-   ```
-4. 卡插回相机，关机，接上 USB，按住 `Fn4 + WB + DISP` 开机。等 90 秒，然后：
-   ```powershell
-   python -B port/installer/g100d_installer.py ram
-   ```
-   中途 USB 断了，不要取电池，关机，把这一步再做一遍，会接着写。
-5. 显示 `installed` 之后：拔掉 USB，关机再开机，**电池不要取**。屏幕顶部出现“Gate 已就绪”，长按 `DISP`。
-
-</details>
-
-<details>
-<summary><b>手动：写入闪存</b></summary>
-
-> ⚠️ **用充满的电池，写的时候不要碰相机。** `1.51`、`1.52`、`1.53` 写入途中断电，相机可能报废，目前没有别的办法救回来。风险自负。
-
-从 [v0.6.0](https://github.com/hhhjames/gate-on-g100d/releases/tag/v0.6.0) 下载 `flash-assets-v1.5-key.zip`、`-loader.zip`、`-restore.zip` 并解压，让 `port/installer/flash_assets/key/G100DV15.bin` 存在，`loader` 和 `restore` 里也一样。
-
-**第 1 步和第 3 步之前，先在相机里格式化 SD 卡。** 卡上只能有 `G100DV15.bin` 这一个 `.bin` 文件。
-
-1. 把第一个升级文件写到卡上：
-   ```powershell
-   python -B port/installer/g100d_installer.py flash-card --step key --sd E:\
-   ```
-2. 卡插回相机，像上面那样进工程模式（按住 `Fn4 + WB + DISP` 开机，等 90 秒），然后：
-   ```powershell
-   python -B port/installer/g100d_installer.py flash-key
-   ```
-   **不要关机**，拔掉 USB，按回放键，确认 `Ver 1.51`，等相机自己重启。
-3. 重新格式化之后，把第二个升级文件写到卡上：
-   ```powershell
-   python -B port/installer/g100d_installer.py flash-card --step loader --sd E:\
-   ```
-   正常开机，按回放键，确认 `Ver 1.52`，等它重启。
-4. 把 Gate 放到卡上：
-   ```powershell
-   Remove-Item E:\G100DV15.bin
-   Copy-Item dist\gate-1.2\*.BIN, dist\gate-1.2\SHUTTER.SND E:\
-   ```
-
-恢复原厂：电池充满，在相机里格式化 SD 卡，`flash-card --step restore --sd E:\`，开机，按回放键，确认 `Ver 1.53`。只想暂时不用 Gate，把 `G100DLDR.BIN` 改名为 `G100DLDR.OFF`。
-
-</details>
-
-完整的步骤（AI agent 也照这个做）在 [AGENTS.md](AGENTS.md)。
-
-## 按键
-
-长按 `DISP` 0.4 秒打开 Gate。在 **显示** 里可以换成别的键或短按。
-
-| | 选片 | 调数值 | 菜单 |
+| 按键 | 选片时 | 按键 | 选片时 |
 |---|---|---|---|
-| **后拨轮、▲ ▼** | 换胶片 | 后拨轮改数值，▲ ▼ 换一项 | 换口袋，换一行 |
-| **◀ ▶** | 换系列 | 改数值 | 换口袋，改设置 |
-| **前拨轮** | 去调数值 | 换一项 | 把相机转过来；在口袋里换口袋 |
-| **SET** | 就用这一款；长按放进或拿出片匣 | 好了 | 打开，改设置 |
-| **DISP** | 菜单 | 菜单 | 回到选片；按住看画面 |
-| **Fn1** | 和原图对比 | 恢复默认 | 恢复默认 |
-| **Fn2** | 退回原来那款并关闭 | 回到选片 | 退一步 |
-| **半按快门** | 用这一款并对焦 | 同左 | 同左 |
-| **触屏** | 点系列、胶片或文字；停在胶片上是收进片匣 | 拖动刻度 | 点口袋和每一行 |
+| 后拨轮、▲ ▼ | 换胶片 | SET | 就用这一款；长按收进片匣 |
+| ◀ ▶ | 换系列 | DISP | 打开菜单 |
+| 前拨轮 | 去调数值 | 半按快门 | 用这一款并对焦 |
 
-6 秒不动，Gate 自己收起，胶片留着。菜单不会自己关。
+全部按键和每一项设置见[使用手册](docs/guide.zh-CN.md)。
 
-## 112 款 LUT
+## 工作原理
 
-它们是照着各款胶片和相机公认的味道，为这台相机调的风格，不是测量。名字只说明风格。
-
-<details>
-<summary>完整列表（中文版里的名字）</summary>
-
-| 系列 | LUT |
-|---|---|
-| **LUMIX 精选** | 夏日糖果、大地青绿、安大略湖、晴天薄荷、灰烬纪实、芙蓉暖彩、落日蓝调、街头集市、雨伞微凉、青绿苔痕 |
-| **哈苏影调** | 哈苏 XPan 彩、哈苏 XPan 黑白、哈苏 人像、哈苏 自然色、哈苏 鲜艳、飞思 商业色 |
-| **富士胶片** | 富士 Acros 红、富士 Eterna、富士 Provia 100F、富士 Reala Ace、富士 Velvia 50、富士 古巴负片、富士 太平洋蓝、富士 漂白电影、富士 盛夏暖阳、富士 苏格兰、富士 银盐黄滤、富士 雷吉人像、怀旧负片 NN、经典正片 CC、经典负片 NC |
-| **徕卡色彩** | 徕卡 M9 CCD、徕卡 当代、徕卡 永恒、徕卡 硒调黑白、徕卡 经典、徕卡 黄铜 |
-| **摄影大师** | 亚历克斯 韦伯、何藩 夕照、恩斯特 哈斯、托德 希多、斯蒂芬 肖尔、格雷格 霓虹、艾格尔斯顿、莱特 纽约 |
-| **日系清透** | 东京 胶片夜、京都 抹茶雾、奥山由之、川内伦子 微光、樱花 柔粉、滨田英明 蓝、镰仓 夏日 |
-| **机型色彩** | 佳能 人像、尼康 RED 影调、松下 S9 日常、索尼 FL 胶片、索尼 IN 日系、索尼 电影感、适马 粉蓝 |
-| **柯达胶卷** | CineStill 400D、CineStill 800T、圣诞彩负 100、柯达 400 街拍、柯达 Portra 400、柯达 金 200、柯达克罗姆 64 |
-| **森山大道** | 森山 挑衅黑白、森山 新宿彩色、森山 暗夜霓虹、森山 闪光街拍 |
-| **理光 GR** | GR 复古、GR 正片、GR 漂白、GR 负片、GR 跨冲、GR 高对比黑白 |
-| **电影色调** | 16mm 胶片感、ARRI 自然影调、堕落天使、富士 3513 印片、幽灵 电影白、德州 巴黎、柯达 2383 冷、柯达 2383 暖、柯达 5219 电影、花样年华、韦斯安德森 |
-| **经典胶卷** | Lomo 紫调、Lomo 都市灰绿、伊尔福 HP5、哈曼 凤凰 200、宝丽来 SX-70、富士 400H、富士 Natura、意大利 P30、爱克发 一次性 |
-| **国民胶卷** | 柯达 CP200、富士 C200、柯达 Pro 100、富士 Premium400、乐凯 C200、柯尼卡 Centuria、爱克发 Ultra100、Lomo 800 |
-| **传奇胶卷** | 富士 Fortia SP、柯达 E100VS、富士 160NS、富士 Instax、柯达 Plus-X 125、乐凯 SHD 100、伊尔福 Delta3200、罗莱 IR 400 |
-
-</details>
-
-## 做不到的
-
-- **模式、快门、光圈和 ISO 要自己拨。** 还不知道这台相机把它们存在哪儿，所以创意拍法只写出这四个数，套用之后在取景画面上再提醒 9 秒。
-- **线稿背面的屏幕只显示实时画面的一部分**，原尺寸。还没有办法把整幅画面缩小放进去。
-- **没有一键传图。** 热点的函数目前只在 DC-G100 上找到。
-- 展示台上没有焦段、模式拨盘和快门方式。
-
-## 编译和测试
-
-<details>
-<summary>命令</summary>
-
-Python 3.11，装 numpy、Pillow、unicorn；GCC Arm Embedded 10-2020-q4。
-
-```powershell
-python -B port/developer/s9_bridge/gate_font.py                  # 改过中文之后
-python -B port/developer/s9_bridge/arm.py standard english       # 两个版本
-python -B tools/english.py                                       # dist/gate-1.2 -> dist/gate-1.2-en
-python -B port/developer/tests/run.py standard                   # 116
-python -B toolbox/tests/test_toolbox.py                          # 38
-python -B port/installer/tests/test_installer.py                 # 19
-python -B toolbox/make_release.py <空文件夹> --name "Gate Toolbox"
+```mermaid
+flowchart LR
+    SD["SD 卡<br/>G100DLDR.BIN<br/>MYLUTS.BIN"] --> L["引导程序"]
+    L --> G["Gate<br/>在相机内存里"]
+    G -- "9×9×9 色彩表" --> P["相机自己的<br/>图像处理器"]
+    S["传感器"] --> P
+    P --> V["实时取景"]
+    P --> J["JPEG 和录像"]
+    S --> R["RAW，不改动"]
 ```
 
+Gate 不自己渲染照片。它把每款胶片换算成相机硬件认得的色彩表，交给相机自己的图像处理器，所以取景是实时的，取景和成片用的是同一张表。界面画在原厂显示层上；快门、对焦和曝光仍由原厂系统负责。
+
+## 安全
+
+- **日常更新只换 SD 卡上的文件。** 只有「写入闪存」的安装方式和恢复原厂会改写相机，由相机自己的升级程序完成。
+- **先核对，再写入。** 安装器先核对机身版本和内存内容，对不上就停；写完逐一读回。
+- **出错会自己让开。** 上一次开机没有走完，下一次就跳过 Gate，直接进原厂系统。
+- **这是非官方固件，风险自负。** 它可能影响保修。
+
+## 常见问题
+
+<details>
+<summary><b>RAW 会变吗？</b></summary>
+
+不会。胶片、颗粒和柔光只作用于 JPEG 和取景。例外是实时减光：它合成的结果本来就存成一张新的 RAW。
+
 </details>
 
-改代码要守的规矩在 [AGENTS.md](AGENTS.md)，变更记录在 [CHANGES.md](CHANGES.md)。
+<details>
+<summary><b>录像也有胶片的颜色吗？</b></summary>
 
-## 许可与致谢
+有，录像用的是同一张色彩表。颗粒和柔光只写进 JPEG。
 
-在 [frxncyyy/nova](https://github.com/frxncyyy/nova) 和 [SodaPromise/nova-on-g100d](https://github.com/SodaPromise/nova-on-g100d)（V0.914）的基础上做成。**MIT + Commons Clause**（[LICENSE](LICENSE)）：可以用、可以改、可以分享，不能拿去卖。另见 [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md) 和[快门声的来源](tools/shutter/CREDITS.md)。
+</details>
 
-独立的社区项目，与松下及其他厂商无关。LUMIX 等名字属于各自的所有者。
+<details>
+<summary><b>照片格调要怎么设？</b></summary>
+
+标准，或者 V-Log L。胶片和 LUT 是按这两种校准的，设成别的格调颜色会偏。
+
+</details>
+
+<details>
+<summary><b>关机以后还在吗？</b></summary>
+
+在。只写内存的安装方式，取下电池才会消失；写入闪存的一直都在。
+
+</details>
+
+<details>
+<summary><b>松下出了新固件，能升级吗？</b></summary>
+
+先不要。Gate 只认机身固件 1.5。
+
+</details>
+
+<details>
+<summary><b>为什么模式、快门、光圈和 ISO 要自己拨？</b></summary>
+
+还没有找到这台相机存放它们的位置，所以 Gate 只提醒，不代劳。
+
+</details>
+
+<details>
+<summary><b>能加胶片红晕（Halation）吗？</b></summary>
+
+目前不能。它需要在存 JPEG 的那一步里插手，这一步在 DC-G100D 真机上试过，会让相机在关机时死机。柔光用的是相机自带的滤镜，不需要碰这一步。
+
+</details>
+
+## 文档
+
+| 文档 | 内容 |
+|---|---|
+| [安装](docs/install.zh-CN.md) | 两种安装方式、工具箱、更新、恢复原厂、排错 |
+| [使用手册](docs/guide.zh-CN.md) | 按键、每一项设置、八种创意拍法的全部步骤 |
+| [胶片图鉴](docs/luts.zh-CN.md) | 145 款的盒面、名字和特点，怎样加自己的 LUT |
+| [开发](docs/development.zh-CN.md) | 代码结构、编译、测试、不能碰的地方 |
+| [CHANGES.md](CHANGES.md) | 版本记录（英文） |
+| [AGENTS.md](AGENTS.md) | 给 AI 编程助手的操作规程（英文） |
+
+## 参与
+
+最需要的是真机结果：哪台相机、哪个版本、试了什么、发生了什么。请用 [Issues](https://github.com/hhhjames/gate-on-g100d/issues/new/choose) 里的模板。改代码之前先看 [CONTRIBUTING.md](CONTRIBUTING.md)。
+
+## 致谢和许可
+
+Gate 建立在 [frxncyyy/nova](https://github.com/frxncyyy/nova) 和 [SodaPromise/nova-on-g100d](https://github.com/SodaPromise/nova-on-g100d)的工作之上。没有他们，就没有这个项目。
+
+**MIT + Commons Clause**（[LICENSE](LICENSE)）：可以使用、修改和分享，不能出售。第三方的许可见 [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md)，快门声的来源见 [CREDITS.md](tools/shutter/CREDITS.md)。
+
+独立的社区项目，与松下及其他厂商无关。LUMIX、Kodak、Fujifilm、Leica、Hasselblad 等名字属于各自的所有者，在这里只用来说明风格。

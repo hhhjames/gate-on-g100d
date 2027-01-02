@@ -8,6 +8,41 @@ Base: SodaPromise/nova-on-g100d V0.913, MIT + Commons Clause. The untouched sour
 
 New files: `src/key_scan.inc` (keys), `s9_bridge/sim/quick_g100d.inc` (quick bar), `lut_math.h`, `lut_bake.h`, `vlog_g100d.inc` (colour), `my_luts.inc`, `gate_box.inc` (real 35mm film-box fronts), `gate_films.inc` / `gate_stage.inc` / `gate_cam.inc` / `gate_theme.inc` (the interface since Gate 1.2).
 
+## V0.914 mod 15 / Gate 1.3 + Gate Toolbox 1.8 (2027-01-02, `standard` and `english`)
+
+What was worth taking over from upstream V0.930 Preview, a library without duplicates, and new documentation. Checked in the emulated camera:
+**184 / 184 automated tests** (127 firmware, 38 toolbox, 19 installer). **Not yet tried on a real camera**; the boot, the hooks and the installer
+are those of Gate 1.2, except for the repair of the restart below.
+
+From upstream:
+
+- **V-Log L (`sim/vlog_tables.h`, `tools/vlog_tables.py`):** with the camera on the Photo Style V-Log L a look no longer lands on the flat picture.
+  The step from V-Log L to Standard, as the camera itself makes it, goes into the table first. Mean difference from the same look on Standard:
+  films 14.9 -> 5.4, LUTs 13.2 -> 4.2 (ΔE, calculated). A LUT of a pack that was made for V-Log footage keeps its own second table.
+- **Soft light / 柔光 (`gate_soft`, pocket Picture):** the soft filter of the camera in five strengths, 25 to 75 %, in the JPEG only. It takes the place of
+  grain and makes a burst slower. This is the HDF of upstream without its hook.
+- **Battery in figures / 电量数字 (`gate_batt`, `sim/gate_batt.inc`, pocket Display):** 100, 75, 50, 20 or 5 % below the battery sign of the camera, on screen and finder.
+- **Gate starts again after off and on** with the 96-byte loader of older installations; before, only the 92-byte one was recognised.
+- **Fn3 works with both of its key codes**, **4K Photo is left alone**, and the box, the frame guides and the figures are drawn **only over the live picture**,
+  never over menus or playback.
+- Open gate and LiveND were in Gate already; their explanations now say what has to be done for them.
+- **Not taken over:** halation (needs the hook at `0x04DBD87E` that froze the shutdown, see AGENTS.md), LUMIX Lab (another write to flash), Live Photo (writes to the
+  card during playback), higher bitrates (withdrawn by upstream), the S9 menu.
+
+New in Gate:
+
+- **The library is sorted anew: 102 LUTs in 14 series, together with the built-in films 145 looks, each of them once.** 国民胶卷 and 传奇胶卷 are gone; the series are
+  LUMIX, 柯达, 富士胶卷, 富士直出, 小众胶卷, 拍立得, 黑白, 电影, 徕卡, 哈苏, 理光 GR, 相机直出, 摄影师, 日系. Built-in films and LUTs of the same kind stand in one series.
+  Ten LUTs that were also built in were removed; who had chosen one gets the built-in film of that name. Four built-in films give way to the better LUT of
+  the pack (Kodachrome 64, Velvia 50, Provia 100F, CineStill 800T) as long as the pack is on the card. The maker is not repeated in front of a name when
+  the series says it.
+- **No motion** when Gate opens, the menu is entered, a theme or a series is changed. Only the chosen box still goes to its corner.
+- **The finder has a layout of its own** in both modes (full and half height), on both levels.
+- **Every LUT has a description** of what it looks like, in both languages (`docs/luts.md`).
+- **Documentation:** README as an overview; installation, user guide, film library and development as pages of their own in `docs/`, English and Chinese;
+  CONTRIBUTING and templates for issues. `toolbox/make_screen.py --docs` draws all pictures from the finished firmware.
+- **Memory:** about 7 KB of the image area are free.
+
 ## V0.914 mod 14 / Gate 1.2 + Gate Toolbox 1.7 (2027-01-01, `standard` only)
 
 A new interface on both levels, 16 famous film stocks more, and materials for the menu from the card. Checked in the emulated camera:

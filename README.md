@@ -2,227 +2,222 @@
   <picture>
     <source media="(prefers-color-scheme: dark)" srcset="docs/images/logo-dark.svg" />
     <source media="(prefers-color-scheme: light)" srcset="docs/images/logo-light.svg" />
-    <img alt="GATE for the DC-G100D" src="docs/images/logo-dark.svg" width="460" />
+    <img alt="GATE for the DC-G100D" src="docs/images/logo-light.svg" width="460" />
   </picture>
 </p>
 
-<p align="center"><b>English</b> · <a href="README.zh-CN.md">简体中文</a></p>
+<h3 align="center">Film looks for the Panasonic LUMIX DC-G100D</h3>
 
-<h3 align="center">Film looks in the live view and the JPEGs of the Panasonic LUMIX DC-G100D</h3>
+<p align="center">Choose a film on the live picture. The JPEG has the colour you saw.</p>
 
 <p align="center">
-  <img alt="Camera: DC-G100D, firmware 1.5" src="https://img.shields.io/badge/Camera-DC--G100D%20%C2%B7%20firmware%201.5-14160c?style=flat-square" />
-  <img alt="Gate 1.2" src="https://img.shields.io/badge/Gate-1.2-c8ff2e?style=flat-square" />
-  <img alt="Tests: 173 passed in the emulated camera" src="https://img.shields.io/badge/Tests-173%20passed%20(emulated)-2ea043?style=flat-square" />
-  <img alt="License: MIT + Commons Clause" src="https://img.shields.io/badge/License-MIT%20%2B%20Commons%20Clause-555?style=flat-square" />
+  <img alt="Camera: DC-G100D, firmware 1.5" src="https://img.shields.io/badge/camera-DC--G100D%20%C2%B7%20firmware%201.5-14160c?style=flat-square" />
+  <img alt="Gate 1.3" src="https://img.shields.io/badge/Gate-1.3-c8ff2e?style=flat-square" />
+  <img alt="Tests: 184 passed in the emulated camera" src="https://img.shields.io/badge/tests-184%20passed%20(emulated)-2ea043?style=flat-square" />
+  <img alt="Licence: MIT + Commons Clause" src="https://img.shields.io/badge/licence-MIT%20+%20Commons%20Clause-555?style=flat-square" />
 </p>
 
-<p align="center"><img src="docs/media/gate12-overview-en.jpg" alt="Four screens: choosing a film on the live picture, turning a value, only the film box stays in the corner, the menu with a drawing of the camera" width="99%" /></p>
+<p align="center"><a href="docs/install.md">Installation</a> · <a href="docs/guide.md">User guide</a> · <a href="docs/luts.md">Film library</a> · <a href="docs/development.md">Development</a> · <b>English</b> · <a href="README.zh-CN.md">简体中文</a></p>
 
-Gate is a community firmware that runs from the SD card. Hold `DISP`, pick a film on the live picture, press `SET`, and shoot: the JPEG has the look you saw.
+<p align="center"><img src="docs/media/films-en.jpg" alt="Choosing a film on the live picture: series on top, films on the left, values along the lower edge" width="880" /></p>
+
+Gate is a community firmware. It lives on the SD card, is loaded into the memory of the camera at start, and runs beside the system of the maker. It puts **145 film and camera looks** into the live view, to be chosen and adjusted on the picture itself, and adds a redesigned menu, eight guided recipes for creative shots, and functions for video and display that the camera does not offer. Start without the card and the camera is as built.
 
 > [!IMPORTANT]
-> **Only for the DC-G100D with Panasonic firmware 1.5.** For the original DC-G100 (firmware 1.3) use **[gate-on-g100](https://github.com/hhhjames/gate-on-g100)**. Never mix files of the two cameras.
+> **Only for the DC-G100D (MC3231) with firmware 1.5.** For the original DC-G100 (firmware 1.3) use [gate-on-g100](https://github.com/hhhjames/gate-on-g100). Never mix files of the two cameras.
 
-**Contents:** [What it does](#what-it-does) · [What has been checked](#what-has-been-checked) · [Files](#files-english-or-chinese) · [Install](#install) · [Keys](#keys) · [The 112 LUTs](#the-112-luts) · [Limits](#limits) · [Build](#build-and-test)
+## Features
 
-## What it does
+### Choosing without covering the picture
 
-- **112 film and camera looks with their boxes:** Kodak ColorPlus 200, Portra 400, Velvia 50, Classic Neg, CineStill 800T, Hasselblad, Leica, Ricoh GR and more, in 14 series. Your own `.cube`, `.cub` and `.vlt` files work too.
-- **A clear picture while you choose.** One line of series on top, the films on the left, the values along the lower edge: about 13 % of the picture is covered. Press `SET` and only the box stays, in the corner.
-- **Values on the picture:** amount, warmth, contrast, lights, darks, colour, grain.
-- **A menu that shows your camera:** battery, shutter count, lens, power-ons and clock on a drawing of the DC-G100D. Turn it round with the front dial, and the drawn screen shows the live picture.
-- **Eight recipes for creative shots:** light trails, silky water, one person still in a moving crowd, star trails and more. Each has before-and-after pictures, four steps and the numbers. `SET` sets the film, its values and LiveND.
-- **Eight themes, real shutter sounds** (Leica M11, Hasselblad 500C …), a 65:24 guide, and a case for your favourite films.
+The series stand along the top, the films on the left, the values along the lower edge; the middle belongs to the picture. Rest on a film and the picture takes its colours. Press `SET` and one box stays in the corner.
 
-<p align="center"><img src="docs/media/gate12-creative-en.jpg" alt="The camera from behind with the live picture in its screen, the list of creative shots, light trails, one person still in a moving crowd" width="99%" /></p>
-<p align="center"><img src="docs/media/gate12-themes-en.jpg" alt="The menu in its eight themes: Gate Lime, Leather, Camera Bag, Dot Matrix, Jewelry, Straw Bag, Cake Box, Leica Red" width="99%" /></p>
+<table>
+  <tr>
+    <td width="50%"><img src="docs/media/values-en.jpg" alt="Turning a value: the scale stands on the picture" width="100%" /><br /><sub>Turning the warmth</sub></td>
+    <td width="50%"><img src="docs/media/box-en.jpg" alt="Shooting: one film box in the lower right corner" width="100%" /><br /><sub>While shooting</sub></td>
+  </tr>
+</table>
 
-<sub>All screens come from the firmware itself, run in an emulated camera over a drawn landscape. The recipe pictures are simulations drawn for this project, not photographs.</sub>
+### 145 looks in 14 series
 
-## What has been checked
+Kodak, Fujifilm, Leica, Hasselblad, Ricoh GR, cinema, black and white, instant film and photographers. Every film is there once. Amount, warmth, contrast, lights, darks, colour and grain can be changed, and each film remembers its own values. Your own `.cube`, `.cub` and `.vlt` files work too. The [film library](docs/luts.md) lists and describes them all.
 
-| | |
+<p align="center"><img src="docs/media/looks-en.jpg" alt="The same street as it is and in eleven looks" width="100%" /></p>
+
+### A menu that draws your camera
+
+The drawing shows battery, shutter count, power-ons, lens and film, and a thin line joins every setting to the part of the camera it concerns. Turn the camera round with the front dial, and the drawn screen shows the live picture with the film in it.
+
+<table>
+  <tr>
+    <td width="50%"><img src="docs/media/menu-en.jpg" alt="The menu: the front of the camera and its state" width="100%" /></td>
+    <td width="50%"><img src="docs/media/menu-back-en.jpg" alt="The menu from behind, with the live picture in the drawn screen" width="100%" /></td>
+  </tr>
+</table>
+
+### Eight recipes for creative shots
+
+Light trails, silky water, one person still in a moving crowd, an empty square, panning, star trails, painting with light, zoom burst. Each has a before and an after, four steps and the settings. `SET` sets the film, its values and LiveND; the four numbers to dial in stay in the live view for a few seconds.
+
+<table>
+  <tr>
+    <td width="50%"><img src="docs/media/shots-trails-en.jpg" alt="Recipe: the four steps and settings for light trails" width="100%" /></td>
+    <td width="50%"><img src="docs/media/shots-still-en.jpg" alt="Recipe: one person stands still" width="100%" /></td>
+  </tr>
+</table>
+
+### Eight themes
+
+Ground, strap, letters, scale and even the drawing of the camera change together. The default, Gate Lime, is the plainest.
+
+<p align="center"><img src="docs/media/themes-en.jpg" alt="The menu in its eight themes: Gate Lime, Leather, Camera Bag, Dot Matrix, Jewelry, Straw Bag, Cake Box, Leica Red" width="100%" /></p>
+
+### And also
+
+| Function | What it does |
 |---|---|
-| Ways onto the camera (memory only; flash and back) | On a real DC-G100D, with earlier versions of Gate |
-| **Gate 1.2 itself** | **Only in the emulated camera:** 173 automated tests pass (116 firmware, 38 toolbox, 19 installer) |
-| Exposure numbers of the recipes | Worked out at the desk, not tried on a camera |
+| **V-Log L** | Films and LUTs keep their colours when the camera is set to the Photo Style V-Log L |
+| **Soft light** | Like a mist filter in front of the lens, five strengths, in the JPEG |
+| **Film grain** | With each film, or one setting for all, in the JPEG |
+| **LiveND** | Averages frames like an ND4 to ND64 filter, saved as RAW and JPEG (beta) |
+| **4:3 open gate** | 4K 24p/25p/30p from the full height of the sensor: 3968×2976 read, 3328×2496 recorded |
+| **Video** | No recording limit, synchro scan against bands from screens and lamps |
+| **Shutter sounds** | Recordings of real cameras for the electronic shutter: Leica M11, Hasselblad 500C and more |
+| **Frame guides** | 2.39:1 to 9:16 and 65:24 XPan, with the outside dimmed as much as you like |
+| **Battery in figures** | 100%, 75%, 50%, 20% or 5% below the battery sign of the camera |
+| **Screen and viewfinder** | Full size on both, each with a layout of its own |
+| **English and Chinese** | Two editions with the same functions; the names of the LUTs and the first language differ |
 
-If you try 1.2 on your camera, please open an issue and say how it went.
+<sub>All screens are drawn by the firmware itself in an emulated camera; the landscape and the street are drawings. The pictures of the recipes are simulations, not photographs.</sub>
 
-## Files: English or Chinese
+## Compatibility and status
 
-There are two editions with the same features and the same colours. Download this repository (**Code → Download ZIP**) and take the five files of one folder.
-
-| Edition | Folder | Starts in | Names of LUTs and sounds |
-|---|---|---|---|
-| **English** | [`dist/gate-1.2-en`](dist/gate-1.2-en) | English | English |
-| Chinese | [`dist/gate-1.2`](dist/gate-1.2) | Chinese | Chinese |
-
-| File | What it is |
+| Item | Status |
 |---|---|
-| `G100DLDR.BIN` | Gate |
-| `GATESKIN.BIN` | Materials of the menu and the recipe pictures |
-| `MYLUTS.BIN` | The 112 LUTs |
-| `NOVALUTS.BIN` | The built-in films |
-| `SHUTTER.SND` | Shutter sounds |
+| Camera | DC-G100D (MC3231), firmware 1.5. No other model or version |
+| Both ways to install | **Real camera.** Done on a DC-G100D with earlier versions of Gate, flash and back to stock included |
+| Gate 1.3 | **Emulated.** So far it has run in the emulated camera only; all 184 automated tests pass (127 firmware, 38 toolbox, 19 installer) |
+| Settings of the recipes | **Not verified.** Calculated starting points, not tried in the field yet |
 
-You can change the language of the menu in both editions (**Display → Language**). If you change from one edition to the other, your settings stay, but favourites and values of the 112 LUTs start again, because they are stored by name.
+If you try it on your camera, please [tell us how it went](https://github.com/hhhjames/gate-on-g100d/issues/new/choose), good or bad.
 
-## Install
+## Quick start
 
-**You have Gate in the camera already?** Copy the five files to the root of the SD card. Done.
+1. **Download:** Code → Download ZIP, and unpack. The English edition is in [`dist/gate-1.3-en`](dist/gate-1.3-en), the Chinese one in [`dist/gate-1.3`](dist/gate-1.3).
+2. **Copy** the five files of that folder (`G100DLDR.BIN` `GATESKIN.BIN` `MYLUTS.BIN` `NOVALUTS.BIN` `SHUTTER.SND`) to the root of the SD card.
+3. **Switch on:** the screen says “Gate ready”. Hold `DISP` to open it.
 
-**First time?** There are two ways. Start with the first one.
+**A camera that never had Gate** needs its loader once. There are two ways:
 
-| | Memory only | Flash loader |
+|  | Memory only (start here) | Flash |
 |---|---|---|
-| What changes in the camera | Nothing permanent | A 92-byte loader is written |
-| How long it lasts | Until the battery is taken out | Until you restore the stock firmware (`1.53`) |
-| Risk | None known: take the battery out for 5 seconds and it is gone | **If power is lost while writing, the camera may never start again** |
+| Permanent change | None | A loader of 92 bytes |
+| How long it lasts | Until the battery is taken out; the power switch does not matter | Until you restore the stock firmware |
+| Risk | None known | **If power fails while writing, the camera may never start again** |
 
-<details>
-<summary><b>With the toolbox (a window that guides you)</b></summary>
+All steps, the graphical **Gate Toolbox** and help with problems are in the [installation guide](docs/install.md).
 
-Gate Toolbox 1.7 writes the card, keeps a backup of what was there, manages LUTs and sounds, and leads through both ways of installing. It needs Python 3.11 or newer:
-
-```powershell
-python -m pip install -r toolbox/requirements.txt
-python -B toolbox/gate_toolbox.py
-```
-
-On the first page, **Words on the camera** chooses the edition. The ready-made Windows package on the [Releases](https://github.com/hhhjames/gate-on-g100d/releases) page still belongs to Gate 1.0 (`v1.0.0`), so use the toolbox from this repository for 1.2.
-
-</details>
-
-<details>
-<summary><b>By hand: memory only</b></summary>
-
-1. In the camera: check that **Version Disp.** says body **1.5**. Set `Fn4` to **AF/AE LOCK**, Photo Style to **Standard**, and switch the power saving off.
-2. Windows, once: with [Zadig](https://zadig.akeo.ie/) (Options → List All Devices) install **WinUSB** for **`04DA:2370`**. Leave `04DA:2372` alone.
-3. Copy the files to the card (`E:\` stands for your card):
-   ```powershell
-   python -m pip install -r port/installer/requirements.txt
-   Copy-Item dist\gate-1.2-en\*.BIN, dist\gate-1.2-en\SHUTTER.SND E:\
-   ```
-4. Card into the camera, switch it off, plug in USB, hold `Fn4 + WB + DISP` and switch it on. Wait 90 seconds, then:
-   ```powershell
-   python -B port/installer/g100d_installer.py ram
-   ```
-   If USB stops in between, leave the battery in, switch off, do this step again: it goes on where it stopped.
-5. When it says `installed`: unplug USB and switch the camera off and on, **with the battery left in**. The screen says "Gate ready". Hold `DISP`.
-
-</details>
-
-<details>
-<summary><b>By hand: flash loader</b></summary>
-
-> ⚠️ **Use a full battery and do not touch the camera while it writes.** Losing power during `1.51`, `1.52` or `1.53` can make the camera unusable, and no other repair is known. At your own risk.
-
-Get `flash-assets-v1.5-key.zip`, `-loader.zip` and `-restore.zip` from [release v0.6.0](https://github.com/hhhjames/gate-on-g100d/releases/tag/v0.6.0) and unpack them, so that you have `port/installer/flash_assets/key/G100DV15.bin` and the same in `loader` and `restore`.
-
-**Before steps 1 and 3, format the card in the camera.** `G100DV15.bin` must be the only `.bin` file on it.
-
-1. Write the first updater to the card:
-   ```powershell
-   python -B port/installer/g100d_installer.py flash-card --step key --sd E:\
-   ```
-2. Card into the camera, service mode as above (`Fn4 + WB + DISP` and ON, wait 90 seconds), then:
-   ```powershell
-   python -B port/installer/g100d_installer.py flash-key
-   ```
-   Unplug USB **without switching the camera off**, press `PLAYBACK`, confirm `Ver 1.51` and wait until the camera has restarted by itself.
-3. Write the second updater to the newly formatted card:
-   ```powershell
-   python -B port/installer/g100d_installer.py flash-card --step loader --sd E:\
-   ```
-   Switch the camera on normally, press `PLAYBACK`, confirm `Ver 1.52` and wait for the restart.
-4. Put Gate on the card:
-   ```powershell
-   Remove-Item E:\G100DV15.bin
-   Copy-Item dist\gate-1.2-en\*.BIN, dist\gate-1.2-en\SHUTTER.SND E:\
-   ```
-
-Back to the stock firmware: full battery, format the card in the camera, `flash-card --step restore --sd E:\`, switch on, `PLAYBACK`, confirm `Ver 1.53`. To use the camera without Gate for a while, rename `G100DLDR.BIN` to `G100DLDR.OFF`.
-
-</details>
-
-The full instructions, also for AI agents, are in [AGENTS.md](AGENTS.md).
-
-## Keys
-
-Hold `DISP` for 0.4 seconds to open Gate. Another key or a short press can be chosen under **Display**.
-
-| | Choosing a film | Turning a value | Menu |
+| Key | While choosing | Key | While choosing |
 |---|---|---|---|
-| **Rear dial, ▲ ▼** | Next film | Rear dial: turn it. ▲ ▼: next value | Next pocket or row |
-| **◀ ▶** | Next series | Turn it | Next pocket, or change the setting |
-| **Front dial** | To the values | Next value | Turn the camera round; in a pocket, the next one |
-| **SET** | Take this film. Hold: into or out of the case | Done | Open, or change the setting |
-| **DISP** | Menu | Menu | Back to the films. Hold: look at the picture |
-| **Fn1** | Compare with the original | Default | Default |
-| **Fn2** | Back to the film from before, and close | Back to the films | One step back |
-| **Half press** | Take the film and focus | same | same |
-| **Touch** | Tap a series, film or word; rest on a film for the case | Drag the scale | Tap pockets and rows |
+| Rear dial, ▲ ▼ | Next film | SET | Take this film; hold for the case |
+| ◀ ▶ | Next series | DISP | Open the menu |
+| Front dial | To the values | Half press | Take it and focus |
 
-After 6 quiet seconds Gate closes and keeps the film. The menu stays open.
+All keys and every setting are in the [user guide](docs/guide.md).
 
-## The 112 LUTs
+## How it works
 
-They are styles made for this camera after the looks these films and cameras are known for, not measurements. Names only describe the style.
-
-<details>
-<summary>The whole list (names of the English edition)</summary>
-
-| Series | LUTs |
-|---|---|
-| **LUMIX Picks** | Summer Candy, Earth, Ontario, Sunny Mint, Ash, Hibiscus, Sunset Hour, Street Fair, Umbrella, Moss Forest |
-| **Hasselblad** | XPan Color, XPan B&W, HNCS Portrait, HNCS Natural, HNCS Vivid, Phase One IQ4 |
-| **Fujifilm** | Acros + Red, Eterna Cinema, Provia 100F, Reala Ace, Velvia 50, Cuban Neg, Pacific Blues, Eterna Bleach, Bright Summer, Reala Scotland, Acros + Yellow, Reggie's Portra, Nostalgic Neg, Classic Chrome, Fuji Classic Neg |
-| **Leica** | Leica M9 CCD, Leica Contemporary, Leica Eternal, Leica Selenium, Leica Classic, Leica Brass |
-| **Masters** | Alex Webb, Fan Ho, Ernst Haas, Todd Hido, Stephen Shore, Greg Girard, William Eggleston, Saul Leiter |
-| **Airy Japan** | Tokyo Film Night, Kyoto Matcha, Okuyama Soft, Kawauchi Light, Sakura Pastel, Hamada Blue, Kamakura Summer |
-| **Camera Looks** | Canon Portrait, Nikon x RED, Lumix S9 Street, Sony FL, Sony IN, Sony S-Cinetone, Sigma Powder Blue |
-| **Kodak** | CineStill 400D, CineStill 800T, SantaColor 100, Kodak Ultramax 400, Portra 400, Kodak Gold 200, Kodachrome 64 |
-| **Moriyama** | Provoke B&W, Shinjuku Color, Night Neon, Flash Snap |
-| **Ricoh GR** | GR Retro, GR Positive, GR Bleach Bypass, GR Negative, GR Cross Process, GR Hi-Contrast B&W |
-| **Cinema** | CinePrint 16mm, ARRI Reveal, Fallen Angels, Fuji 3513 Print, Phantom Neutral, Paris Texas, Kodak 2383 Cool, Kodak 2383 Warm, Vision3 5219, Mood for Love, Wes Anderson |
-| **Classic Film** | LomoChrome Purple, Lomo Metropolis, Ilford HP5 Plus, Harman Phoenix 200, Polaroid SX-70, Fuji Pro 400H, Natura 1600, Ferrania P30, Agfa LeBox |
-| **Everyday Film** | Kodak ColorPlus 200, Fujicolor C200, Kodak Pro Image 100, Fuji Premium 400, Lucky C200, Konica Centuria, Agfacolor Ultra 100, Lomo 800 |
-| **Legends** | Fortia SP, Ektachrome E100VS, Fuji Pro 160NS, Fuji Instax, Kodak Plus-X 125, Lucky SHD 100, Delta 3200 Pro, Rollei Infrared 400 |
-
-</details>
-
-## Limits
-
-- **Mode, shutter, aperture and ISO stay in your hands.** It is not known where this camera keeps them, so a recipe shows the four numbers and repeats them for 9 seconds in the live view.
-- **The drawn screen on the back shows a part of the live picture** in its real size. No way is known to shrink the whole picture into it.
-- **No sending of photos with one key.** The functions of the hotspot are known for the DC-G100 only.
-- The stand does not show focal length, mode dial or shutter type.
-
-## Build and test
-
-<details>
-<summary>Commands</summary>
-
-Python 3.11 with numpy, Pillow and unicorn, and GCC Arm Embedded 10-2020-q4.
-
-```powershell
-python -B port/developer/s9_bridge/gate_font.py                  # after a change of any Chinese text
-python -B port/developer/s9_bridge/arm.py standard english       # both editions
-python -B tools/english.py                                       # dist/gate-1.2 -> dist/gate-1.2-en
-python -B port/developer/tests/run.py standard                   # 116
-python -B toolbox/tests/test_toolbox.py                          # 38
-python -B port/installer/tests/test_installer.py                 # 19
-python -B toolbox/make_release.py <empty folder> --name "Gate Toolbox"
+```mermaid
+flowchart LR
+    SD["SD card<br/>G100DLDR.BIN<br/>MYLUTS.BIN"] --> L["Loader"]
+    L --> G["Gate<br/>in camera memory"]
+    G -- "9×9×9 colour table" --> P["Image processor<br/>of the camera"]
+    S["Sensor"] --> P
+    P --> V["Live view"]
+    P --> J["JPEG and video"]
+    S --> R["RAW, untouched"]
 ```
 
+Gate does not render photographs itself. It turns each film into a colour table of the kind the hardware of the camera understands and leaves the work to the image processor, so the live view shows it in real time, and the preview and the file use the same table. The interface is drawn on the display layer of the camera; shutter, focus and exposure stay with the original system.
+
+## Safety
+
+- **Everyday updates only change files on the SD card.** The camera itself is written to only when you install the flash loader or restore the stock firmware, and then by its own updater.
+- **Check first, then write.** The installer compares version and memory of the camera before it writes, stops if anything differs, and reads everything back.
+- **It steps aside after a failure.** If a start did not finish, the next one skips Gate and goes straight to the original system.
+- **This is unofficial firmware, used at your own risk.** It may affect your warranty.
+
+## Questions
+
+<details>
+<summary><b>Does it change RAW files?</b></summary>
+
+No. Films, grain and soft light concern the JPEG and the live view. The exception is LiveND, whose merged result is saved as a new RAW.
+
 </details>
 
-Rules for changes are in [AGENTS.md](AGENTS.md), the history is in [CHANGES.md](CHANGES.md).
+<details>
+<summary><b>Do videos get the film colours?</b></summary>
 
-## License and thanks
+Yes, video uses the same colour table. Grain and soft light go into the JPEG only.
 
-Built on [frxncyyy/nova](https://github.com/frxncyyy/nova) and [SodaPromise/nova-on-g100d](https://github.com/SodaPromise/nova-on-g100d) (V0.914). **MIT + Commons Clause** ([LICENSE](LICENSE)): free to use, change and share, not to be sold. See also [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md) and the [sources of the shutter sounds](tools/shutter/CREDITS.md).
+</details>
 
-An independent community project, not connected with Panasonic or any other maker. LUMIX and the other names belong to their owners.
+<details>
+<summary><b>Which Photo Style should I use?</b></summary>
+
+Standard or V-Log L. Films and LUTs are calibrated for these two; others shift the colours.
+
+</details>
+
+<details>
+<summary><b>Is it still there after switching off?</b></summary>
+
+Yes. With the memory-only way it is gone when the battery is taken out; with the flash loader it stays.
+
+</details>
+
+<details>
+<summary><b>May I install a newer firmware from Panasonic?</b></summary>
+
+Not for now. Gate knows firmware 1.5 only.
+
+</details>
+
+<details>
+<summary><b>Why do I have to set mode, shutter, aperture and ISO myself?</b></summary>
+
+Where this camera keeps them has not been found yet, so Gate shows them and leaves the dials to you.
+
+</details>
+
+<details>
+<summary><b>Will there be film halation?</b></summary>
+
+Not at the moment. It has to step into the moment when the JPEG is saved, and that made a real DC-G100D freeze at switch-off. Soft light uses a filter of the camera itself and does not touch that moment.
+
+</details>
+
+## Documentation
+
+| Document | Contents |
+|---|---|
+| [Installation](docs/install.md) | Both ways to install, the toolbox, updating, back to stock, problems |
+| [User guide](docs/guide.md) | Keys, every setting, all steps of the eight recipes |
+| [Film library](docs/luts.md) | Boxes, names and character of the 145 looks, and how to add your own LUTs |
+| [Development](docs/development.md) | Structure of the code, build, tests, what must not be touched |
+| [CHANGES.md](CHANGES.md) | History of the versions |
+| [AGENTS.md](AGENTS.md) | Runbook for AI coding agents |
+
+## Contributing
+
+What helps most are results from real cameras: which camera, which version, what you tried and what happened. Please use the templates under [Issues](https://github.com/hhhjames/gate-on-g100d/issues/new/choose). Before changing code, read [CONTRIBUTING.md](CONTRIBUTING.md).
+
+## Credits and licence
+
+Gate stands on the work of [frxncyyy/nova](https://github.com/frxncyyy/nova) and [SodaPromise/nova-on-g100d](https://github.com/SodaPromise/nova-on-g100d). Without them there would be no Gate.
+
+**MIT + Commons Clause** ([LICENSE](LICENSE)): free to use, change and share, not to be sold. Licences of others are in [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md), the sources of the shutter sounds in [CREDITS.md](tools/shutter/CREDITS.md).
+
+An independent community project, not connected with Panasonic or any other maker. LUMIX, Kodak, Fujifilm, Leica, Hasselblad and the other names belong to their owners and only describe the style here.

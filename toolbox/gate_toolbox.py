@@ -35,13 +35,13 @@ import english  # noqa: E402
 import luts  # noqa: E402
 from card import Stop  # noqa: E402
 
-VERSION = '1.7'
+VERSION = '1.8'
 APP_LINK = ''                                        # where the app GATE can be had; without an address the window shows no button for it
 WEB = {'/': ('index.html', 'text/html; charset=utf-8'), '/app.js': ('app.js', 'text/javascript; charset=utf-8'), '/app.css': ('app.css', 'text/css; charset=utf-8'),
        '/gate_ui.otf': ('gate_ui.otf', 'font/otf'), '/gate_ui_medium.otf': ('gate_ui_medium.otf', 'font/otf'), '/screen.jpg': ('screen.jpg', 'image/jpeg'), '/screen_en.jpg': ('screen_en.jpg', 'image/jpeg'),
        '/icon.png': ('icon.png', 'image/png'), '/poster.jpg': ('poster.jpg', 'image/jpeg')}
 FILMS = HERE / 'films' / 'gate-films.zip'            # the 29 films of the app
-WORLD = HERE / 'films' / 'world-luts.zip'            # the 112 G100D-calibrated global master LUTs with their box covers
+WORLD = HERE / 'films' / 'world-luts.zip'            # the 102 LUTs that come with Gate, with their boxes
 
 
 def data_folder():
@@ -71,7 +71,7 @@ def remember(**new):
     (DATA / 'config.json').write_text(json.dumps({**config(), **new}, ensure_ascii=False, indent=1), 'utf8')
 
 
-RELEASE = TOP / 'dist' / 'gate-1.2'                   # in the source tree; a release of the toolbox has the same files in firmware/
+RELEASE = TOP / 'dist' / 'gate-1.3'                   # in the source tree; a release of the toolbox has the same files in firmware/
 
 
 def words():
@@ -109,17 +109,29 @@ def novaluts():
 
 
 def default_myluts():
-    """The MYLUTS.BIN with the 112 LUTs, used as long as the user has not packed one."""
+    """The MYLUTS.BIN with the 102 LUTs, used as long as the user has not packed one."""
     return bundled('MYLUTS.BIN')
 
 
-OLD_DEFAULT = (365460, 'ad41e7cc1674899f8c335be070a4f26058a17adbcfc66f64db3d430c71877078')       # the 96 LUTs that came with Gate 1.0 and 1.1
+OLD_DEFAULTS = {                                     # what came with earlier versions, packed in the toolbox: size and luts.fingerprint
+    365460: {'6a5d5771e6c95f8ffc26726d48614f65bb97872c41e12519a4e028a07fc8f26b'},           # Gate 1.0 and 1.1: 96 LUTs
+    1118984: {'45382d6fa2ca72208a970ad10aad8f9cee747b455a39c5b36268f7f85cbf0e8d',           # Gate 1.2: 112 LUTs, Chinese
+              '605359d52ff638a227f4cec1caed292bc761217ed073de421f66bcbc41f9f36f'},          # ... and English names
+}
+
+
+def old_default(p):
+    """Is this nothing but the LUTs that came with an earlier version?"""
+    try:
+        return p.stat().st_size in OLD_DEFAULTS and luts.fingerprint(p.read_bytes()) in OLD_DEFAULTS[p.stat().st_size]
+    except (OSError, ValueError):
+        return False
 
 
 def own_myluts():
-    """What the user packed, or None. Somebody who only packed the LUTs that came with the toolbox gets today's: the old ones are all among them."""
+    """What the user packed, or None. Somebody who only packed the LUTs that came with the toolbox gets today's."""
     p = DATA / 'MYLUTS.BIN'
-    return p if p.is_file() and not (p.stat().st_size == OLD_DEFAULT[0] and card.sha(p) == OLD_DEFAULT[1] and default_myluts()) else None
+    return p if p.is_file() and not (default_myluts() and old_default(p)) else None
 
 
 def lut_folder():
@@ -202,7 +214,7 @@ def write_card(job, root, files, probe=False, pack=None):
     if 'luts' in files:
         src_luts = own_myluts() or default_myluts()
         if src_luts:
-            note = '' if src_luts == DATA / 'MYLUTS.BIN' else '内置 112 款 LUT'
+            note = '' if src_luts == DATA / 'MYLUTS.BIN' else '自带的 102 款 LUT'
             if words() == 'en':                      # packed earlier, for the other edition perhaps
                 (DATA / 'packing').mkdir(exist_ok=True)
                 (DATA / 'packing' / 'MYLUTS.BIN').write_bytes(english.luts(src_luts.read_bytes()))
@@ -220,7 +232,7 @@ def write_card(job, root, files, probe=False, pack=None):
         if name in dict(card.LOOKS):
             card.keep_look(root, name, a)
         card.copy(a, root / name)
-        job.say(f'{name} 已写入并校验' + (f'（{note}）' if note else ''), f'{name} written and checked' + (f' ({"the 112 LUTs of Gate" if "内置" in note else note})' if note else ''))
+        job.say(f'{name} 已写入并校验' + (f'（{note}）' if note else ''), f'{name} written and checked' + (f' ({"the 102 LUTs of Gate" if "自带" in note else note})' if note else ''))
     if 'gate' in files and (root / card.OFF).is_file():
         (root / card.BACKUP).mkdir(exist_ok=True)
         os.replace(root / card.OFF, root / card.BACKUP / card.OFF)
@@ -284,7 +296,7 @@ def films_left():
 
 
 def world_left():
-    """Is there a LUT of the curated global collection that is not among the LUTs yet?"""
+    """Is there a LUT of those that come with Gate that is not among the LUTs yet?"""
     global _world
     if _world is None:
         _world = _zip_shas(WORLD)
@@ -366,7 +378,7 @@ def card_builtin_set(q, body):
     if raw_mask is None:
         raise Stop('请指定要显示的内置胶卷掩码。', 'Missing built-in film mask.')
     mask = int(raw_mask)
-    if not 0 <= mask <= 127:
+    if not 0 <= mask <= luts.ALL_SERIES:
         raise Stop('内置胶卷选项超出范围。', 'Built-in film mask out of range.')
     luts.write_card_builtin_mask(root, mask)
     return luts.card_inventory(root)
@@ -703,7 +715,7 @@ def lut_films(_, __):
 
 
 def lut_world(_, __):
-    return _install_bundled_pack(WORLD, '工具箱里没有世界精选 LUT 包。', 'The curated global LUT pack is not in this toolbox.')
+    return _install_bundled_pack(WORLD, '工具箱里没有自带的 LUT 包。', 'The LUTs of Gate are not in this toolbox.')
 
 
 def lut_box_set(q, body):

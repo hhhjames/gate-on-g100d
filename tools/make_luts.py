@@ -21,7 +21,7 @@
 
 支持的输入基准（自动识别，也可在文件头写 #NOVA_BASE 或用 --base 指定）：
   vlog / flog / flog2 / slog3 / clog3 / logc3  均自动生成「标准」+「V-Log L」双表，相机内自动切换
-  709                                          普通画面（Rec.709）单表，可叠在胶片上
+  709                                          普通画面（Rec.709），可叠在胶片上；另有一张给机身 V-Log L 格调用的表，相机内自动切换
 
 默认同时写入 9x9x9 硬件表（实时取景/录像 0 延迟）+ 17x17x17 RGB 高精度表（静态 JPEG 照片 S9 级四面体直出，MYLUTS.BIN v2）。
 加 --no-hi17 可仅输出 v1 精简包。
@@ -195,31 +195,37 @@ def pack(items):
 def variants(kind):
     """一种输入基准要做哪几张表：((照片格调, 换算), ...)。"""
     if kind == '709':
-        return (('普通画面', 'raw'),)
+        return (('普通画面', 'raw'), ('普通画面 V-Log L', '709_vlog'))
     return (('标准', 'std'), ('V-Log L', 'raw')) if kind == 'vlog' else (('标准', f'{kind}_std'), ('V-Log L', f'{kind}_vlog'))
 
 
 class Kept:
-    """上次算好的表：文件和算法都没变就直接用。folder 为 None 时什么也不记。"""
+    """上次算好的表：文件和算法都没变就直接用，一张表一个文件。folder 为 None 时什么也不记。"""
     def __init__(self, folder):
         self.dir = folder
         if folder:
             folder.mkdir(parents=True, exist_ok=True)
-            self.how = hashlib.sha256(Path(fit.__file__).read_bytes().replace(b'\r\n', b'\n') + Path(fit.STATS).read_bytes()).digest()
+            self.how = bytes.fromhex(fit.SOLVER)
 
     def place(self, path, bases):
         return self.dir / (hashlib.sha256(self.how + repr(bases).encode() + path.read_bytes()).hexdigest()[:40] + '.tab')
 
-    def get(self, path, bases):
+    def read(self, path, bases):
         try:
             d = self.place(path, bases).read_bytes() if self.dir else b''
         except OSError:
-            return None
-        return [d[k:k + 2187] for k in range(0, len(d), 2187)] if len(d) == 2187 * len(bases) and max(d) < 64 else None
+            d = b''
+        return [d[k:k + 2187] for k in range(0, len(d), 2187)] if len(d) == 2187 * len(bases) and max(d) < 64 else [None] * len(bases)
+
+    def get(self, path, bases):
+        """每种基准一张表，没有的是 None。Gate 1.2 以前把两张表记在一个文件里。"""
+        both = self.read(path, bases)
+        return both if both[0] else [self.read(path, (b,))[0] for b in bases]
 
     def put(self, path, bases, tables):
-        if self.dir:
-            self.place(path, bases).write_bytes(b''.join(tables))
+        for b, t in zip(bases, tables):
+            if self.dir:
+                self.place(path, (b,)).write_bytes(t)
 
 
 def main():
@@ -241,6 +247,7 @@ def main():
         '标准': fit.photo_points(False),
         'V-Log L': fit.photo_points(True),
         '普通画面': fit.photo_points(False),
+        '普通画面 V-Log L': fit.photo_points(True),
     }
     mode_str = 'v1（仅 9x9x9 硬件表）' if a.no_hi17 else 'v2（9x9x9 实时硬件表 + 17x17x17 照片高精度表）'
     print(f'{len(items)} 个 LUT，输出模式：{mode_str}。')
@@ -263,10 +270,10 @@ def main():
     for i in items:
         kind = i['kind']
         bases = variants(kind)
-        i['flags'] = (VLOG | SOLO) if kind != '709' else 0
+        i['flags'] = (VLOG | SOLO) if kind != '709' else VLOG
         i['box'], i['big'] = find_box(i['path']), find_box(i['path'], lut_box.BIG)
         before = kept.get(i['path'], bases)
-        if before:
+        if all(before):
             i['tables'], i['hi17'] = before, []
             done.append(i)
             print(f'  [{i["group"]}] {i["name"]} [{kind.upper()}]：和上次一样　' + lut_tone.words(lut_tone.tone(before[0])['code']), flush=True)
@@ -277,7 +284,10 @@ def main():
             print(f'  跳过 {i["path"].name}：{err}')
             continue
         i['tables'], i['hi17'], text = [], [], []
-        for style, base in bases:
+        for (style, base), ready in zip(bases, before):
+            if ready and a.no_hi17:
+                i['tables'].append(ready)
+                continue
             f, pts = fit.target(cube, base), photos[style]
             seen = [v[:-fit.UNIFORM] for v in pts]       # 只用照片里真实出现的颜色来评分
             tab = fit.fit(f, *pts)
@@ -287,7 +297,7 @@ def main():
             text.append(f'{style} {fit.error(tab, f, *seen):.2f}（{fit.error(fit.sampled(f), f, *seen):.2f}）')
         kept.put(i['path'], bases, i['tables'])
         done.append(i)
-        print(f'  [{i["group"]}] {i["name"]} [{kind.upper()}]：' + '，'.join(text) + '　' + lut_tone.words(lut_tone.tone(i['tables'][0])['code']), flush=True)
+        print(f'  [{i["group"]}] {i["name"]} [{kind.upper()}]：' + '，'.join(x.replace('普通画面 V-Log L', 'V-Log L 格调下') for x in text) + '　' + lut_tone.words(lut_tone.tone(i['tables'][0])['code']), flush=True)
     if not done:
         sys.exit('没有可用的 LUT')
     try:

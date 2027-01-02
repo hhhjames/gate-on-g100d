@@ -92,6 +92,64 @@ def test_vlog_lut_on_standard_and_on_native_vlog(target):
     check(table(cam), six(fit.target(c, 'raw')(fit.GRID)), 0.30, 0.8, 'V-Log LUT on native V-Log L')
 
 
+def plain_first():
+    """The built-in table that turns the camera's V-Log L picture into an ordinary one."""
+    import vlog_tables
+    return vlog_tables.plain_picture().astype(int)
+
+
+def test_films_and_ordinary_luts_on_native_vlog(target):
+    """The camera on its own V-Log L style: a film, a LUT of the pack and both still look as on Standard. Nothing but
+    the tone tuner leaves the flat picture alone."""
+    cam, plain = boot(target), plain_first()
+    cam.set('film_wb_on', 0)
+    seen = [v[:-fit.UNIFORM] for v in fit.photo_points(True)]
+    ordinary = fit.make_pre_transform('709_vlog')
+    given = fit.rgb2ycc(ordinary(np.clip(fit.ycc2rgb(seen[0]), 0, 1)))
+    for what, cfg in (('a film', dict(look=lut_film(cam), lut=0)), ('a LUT', dict(look=0, lut=40)), ('both', dict(look=lut_film(cam), lut=40, look_strength=70))):
+        cam.u.mem_write(STYLE, b'\0')
+        cam.run(2500)
+        std = apply(cam, look_strength=cfg.pop('look_strength', 100), **cfg)
+        cam.u.mem_write(STYLE, b'\x0e')
+        cam.run(2500)
+        got = table(cam)
+        check(got, fit.to6(fit.hardware(std.astype(float), fit.code(plain.astype(float)))), 0.6, 6, what)
+        assert abs(got[GREY[1], 0] - std[GREY[0], 0]) <= 1, 'black is black'
+        f = lambda p: fit.hardware(std.astype(float), given) if len(p) == len(given) else None
+        off = fit.error(got.astype(np.uint8), f, *seen)
+        raw = fit.error(std.astype(np.uint8), f, *seen)
+        assert off < 9 and off < raw / 2.2, f'{what}: {off:.1f} from the picture on Standard, {raw:.1f} without the step'
+        print(f'    {what}: dE {off:.1f}, was {raw:.1f}')
+    flat = apply(cam, look=0, lut=0, t_contrast=20)
+    cam.u.mem_write(STYLE, b'\0')
+    cam.run(2500)
+    assert (table(cam) == flat).all(), 'the tone tuner alone does not touch the style'
+
+
+def test_a_lut_with_a_table_of_its_own_for_vlog(target):
+    """Alone it uses that table; with a film, a white balance or less strength the picture is made an ordinary one first."""
+    from make_luts import VLOG, pack
+    wash = lambda y: bytes(v for p in fit.GRID for v in (y, 30, 34))
+    cam = boot(target, {'A:\\MYLUTS.BIN': pack([dict(group='G', name='N', flags=VLOG, tables=[wash(20), wash(44)])])})
+    cam.choose_lut(cam.num('first_my') + 1)
+    assert (table(cam)[:, 0] == 20).all()
+    cam.u.mem_write(STYLE, b'\x0e')
+    cam.run(2500)
+    assert (table(cam)[:, 0] == 44).all(), 'its own'
+    for name, val, back in (('wb_shift_ab', 4, 0), ('ui_lut_strength', 99, 100)):
+        cam.set(name, val)
+        cam.call('feat_apply_engine')
+        cam.run(300)
+        assert abs(table(cam)[GREY, 0] - 20).max() <= 1, name
+        cam.set(name, back)
+        cam.call('feat_apply_engine')
+        cam.run(300)
+        assert (table(cam)[:, 0] == 44).all(), name
+    cam.u.mem_write(STYLE, b'\0')
+    cam.run(2500)
+    assert (table(cam)[:, 0] == 20).all()
+
+
 def test_grey_stays_grey_and_gets_brighter(target):
     cam = boot(target)
     for cfg in (dict(t_contrast=30), dict(t_contrast=-30), dict(t_shadows=40, t_highlights=-40), dict(look_sat=40),

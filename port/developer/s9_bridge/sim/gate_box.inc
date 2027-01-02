@@ -78,7 +78,12 @@ static void mbox_describe(int id, mbox_look *L)
         L->style = 13; L->c0 = is_card ? 0x165E66 : bw ? 0x1E1F23 : LUT_FLD[g & 7]; L->c1 = bw ? 0x383A40 : box_scale(L->c0, 175);
         L->c2 = bw ? 0xD8D9D4 : 0xD7FF3E; L->c3 = 0xF2EFE6; L->ink_top = 0xF5F5F0; L->ink_big = 0x1B1C1A;
         if (c) { L->has_sw = 1; for (int i = 0; i < 3; i++) L->sw[i] = box_565(t[i]); }
-        L->line1 = is_card ? "SD" : "GATE"; L->line2 = is_card ? "CUBE" : "LUT"; return;
+        L->line1 = is_card ? "SD" : "GATE"; L->line2 = is_card ? "CUBE" : "LUT";
+        const char *s = lut_name[lut]; int kin = series_lut(lut); if (kin < 0) return;      /* four films that are a LUT of NOVALUTS.BIN */
+        L->has_sw = 0; L->c0 = 0xF5F3EC; L->ink_top = L->ink_big = 0x1B1C1E;
+        if (s[0] == 'P') { L->style = 11; L->c1 = 0x191A1C; L->line1 = "POLA"; L->line2 = "669"; return; }
+        L->style = 1; L->c1 = kin == S_INSTANT ? 0xE2762C : 0x5C4038; L->c2 = kin == S_INSTANT ? 0x2A7FB8 : 0xD9AE8C; L->c3 = 0x148A5A; L->ink_big = 0xFBF7EF;
+        L->line1 = kin == S_INSTANT ? "FP-100" : "PRO NEG"; L->line2 = kin == S_INSTANT ? "C" : s[s_len(s) - 1] == 'i' ? "HI" : "STD"; return;
     }
     const filmspec *sp = can_spec(id);
     const char *st = sp->stock;
@@ -443,7 +448,7 @@ static FAST void front_paint(int id, int w, int h)
     } else if (L.style == 9 && !L.sub_mode) {
         box_word("CINE", 8, MBOX_W / 2, 8, MBOX_W - 8, w, h, 0xDCE4F0); box_word("800", 12, MBOX_W / 2 - 4, 25, 28, w, h, 0xFFFFFF); box_word("T", 12, MBOX_W / 2 + 12, 25, 10, w, h, 0xEE342C);
     } else {
-        static const u8 Y1[15] = { 17, 17, 17, 17, 21, 18, 25, 28, 17, 8, 17, 10, 17, 7, 8 }, Y2[15] = { 33, 41, 33, 33, 32, 30, 38, 41, 41, 25, 33, 21, 33, 27, 29 };
+        static const u8 Y1[15] = { 17, 17, 17, 17, 21, 18, 25, 28, 17, 8, 17, 10, 8, 7, 8 }, Y2[15] = { 33, 41, 33, 33, 31, 29, 36, 41, 41, 25, 33, 21, 26, 27, 29 };
         box_word(L.line1, 9, MBOX_W / 2, Y1[L.style], MBOX_W - 6, w, h, L.ink_top); box_word(L.line2, s_len(L.line2) <= 3 ? 13 : 11, MBOX_W / 2, Y2[L.style], MBOX_W - 6, w, h, L.ink_big);
     }
 }

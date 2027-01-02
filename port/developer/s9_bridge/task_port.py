@@ -786,13 +786,28 @@ static volatile u32 jpeg_level;
 int nova_fs_ok(void);
 int gd_card_ok(void);
 
-/* Pure upstream-verified native OEM Grain selector (0x04DBD87E orig_submit is NEVER hooked). */
+#ifdef GATE_UI
+extern int g100d_active_soft(void);
+static volatile u32 jpeg_soft;                       /* 1..5: the camera's own soft filter, level 0..4 */
+#endif
+
+/* Grain and soft light are filters of the camera itself, chosen here for the one JPEG that is being built. It takes one
+ * filter, and a filter that was set in the camera's menu comes first. (0x04DBD87E orig_submit is NEVER hooked.) */
 static int jpeg_select(u32 *fx, u32 *out)
 {
     typedef int (*selector)(u32 *,u32 *);
     const selector original=(selector)(G100D_PROG_BASE+0x2fffd7u);
     g_jpeg_select_calls++;
     u32 level=jpeg_level;
+#ifdef GATE_UI
+    u32 soft=jpeg_soft;
+    if (jpeg_ready && soft>=1u && soft<=5u && g_heartbeat<=150u && !g_state.menu_open &&
+        !(fx[3]|fx[6]|fx[8]|fx[13]|fx[18]|fx[20]|fx[22]|fx[26])) {
+        fx[6]=1;
+        fx[7]=soft-1u;
+        return original(fx,out);
+    }
+#endif
     if (jpeg_ready && level>=1u && level<=3u && g_heartbeat<=150u && !g_state.menu_open) {
         if (!(fx[3]|fx[6]|fx[8]|fx[13]|fx[18]|fx[20]|fx[22]|fx[26])) {
             /* Complete the local native grain item, never the shared snapshot. */
@@ -826,6 +841,9 @@ static __attribute__((noinline)) void jpeg_update(int recording)
     int n=g100d_active_grain();
     int live=(!recording && gd_card_ok());
     jpeg_level=(live && !g_state.menu_open && n>=1 && n<=3) ? (u32)n : 0u;
+#ifdef GATE_UI
+    jpeg_soft=(live && !g_state.menu_open) ? (u32)g100d_active_soft() : 0u;
+#endif
     if (live && g_efc_ready) g100d_efc_sync();
     if (live && g_livend_ready) { g100d_livend_sync(); livend_autostop_poll(); }
 }''')
@@ -867,7 +885,7 @@ static __attribute__((noinline)) void jpeg_update(int recording)
     if (g & GKEY_DIAL_L) k |= horiz ? K_LEFT  : K_UP;
     if (g & GKEY_DIAL_R) k |= horiz ? K_RIGHT : K_DOWN;''')
  edit('int  p_recording(void) { return (*(volatile u32 *)0x06AF63F0u != 0u) ? 1 : 0; }',
-      'int  p_recording(void) { return (*(volatile u8 *)0x06D09E6Du || *(volatile u8 *)0x06D0A3E1u || *(volatile u8 *)0x06D0A3E2u || *(volatile u32 *)0x06AF63F0u) ? 1 : 0; }\n'
+      'int  p_recording(void) { if (g100d_is_4kphoto()) return *(volatile u32 *)0x06AF63F0u - 1u < 2u; /* there the other states are only the camera looking ahead */ return (*(volatile u8 *)0x06D09E6Du || *(volatile u8 *)0x06D0A3E1u || *(volatile u8 *)0x06D0A3E2u || *(volatile u32 *)0x06AF63F0u) ? 1 : 0; }\n'
       'int  gd_card_ok(void) { return *(volatile u32 *)0x06A41D8Cu == 1u && !p_recording(); }')
  edit('{ return fw_fs_get_volume(drive, vol); }', '{ return card_closed() ? -1 : fw_fs_get_volume(drive, vol); }')
  edit('    return fw_fs_find(vol, spec, h, buf, found, lim, h2);', '    return card_closed() ? -1 : fw_fs_find(vol, spec, h, buf, found, lim, h2);')

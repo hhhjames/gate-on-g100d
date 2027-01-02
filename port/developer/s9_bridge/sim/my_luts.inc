@@ -5,7 +5,9 @@
  *   tables  2188 bytes each: 729 x {Y, Cb, Cr} 0..63, one zero
  *   hi17    (v2 optional, after 9x9x9 tables) 14740 bytes each: 17x17x17 x {R, G, B} 0..255, one zero
  * A LUT comes with a table made for the Standard Photo Style and, with MY_VLOG, a second one made for the camera's own
- * V-Log L style. The one that matches the selected Photo Style is used, so no curve is emulated on 8-bit data. */
+ * V-Log L style. The one that matches the selected Photo Style is used, so no curve is emulated on 8-bit data. The second one
+ * of an ordinary LUT (not MY_SOLO) is for when nothing else works on the colours: with a film, a white balance or less than
+ * its full strength the picture is made an ordinary one first, and the first table goes on top, see g100d_plain_first(). */
 #define MAXMY 128
 #define MAXMYGRP 16
 #define MY_REC 32
@@ -104,9 +106,15 @@ static void luts_scan_my(void)
     p_fclose();
     if (n_my) n_my_groups = ng;
 }
+/* which of its tables a LUT needs for the selected Photo Style */
+static int my_variant(int idx)
+{
+    int m = my_index(idx); if (cube_preview_only || m < 0 || !(my_lut[m].flags & MY_VLOG) || !g100d_native_vlog()) return 0;
+    return (my_lut[m].flags & MY_SOLO) || (cfg.look <= 0 && !wb_shift_ab && !wb_shift_gm && ui_lut_strength >= 100);
+}
 static int my_table(int m, u8 *dst)
 {
-    u32 t = my_lut[m].tab + ((my_lut[m].flags & MY_VLOG) && g100d_native_vlog() ? 1u : 0u);
+    u32 t = (u32)(my_lut[m].tab + my_variant(first_my + m));
     if (p_fopen(MY_PATH)) return 0;
     int ok = !p_fseek(my_tab0 + t * MY_TAB) && p_fread(dst, LUT9_BYTES) == LUT9_BYTES;
     p_fclose();
@@ -124,7 +132,7 @@ int g100d_my_hi17_load(u8 *dst14739)
     if (!dst14739 || cfg.lut <= 0 || cfg.lut > n_luts) return 0;
     int m = my_index(cfg.lut - 1);
     if (m < 0 || !(my_lut[m].flags & MY_HI17) || !my_lut[m].hi_off) return 0;
-    u32 v = ((my_lut[m].flags & MY_VLOG) && g100d_native_vlog()) ? 1u : 0u;
+    u32 v = (u32)my_variant(cfg.lut - 1);
     u32 off = my_lut[m].hi_off + v * MY_HI17_REC;
     if (p_fopen(MY_PATH)) return 0;
     int ok = !p_fseek(off) && p_fread(dst14739, MY_HI17_BYTES) == (int)MY_HI17_BYTES;
@@ -148,8 +156,6 @@ const char *g100d_lut_group_name(int g)
     if (g >= N_LUT_GROUPS) return g - N_LUT_GROUPS < n_my_groups ? my_group[g - N_LUT_GROUPS] : "";
     return g == LUT_GROUP_CARD ? "On the card" : LUT_GROUP[g];
 }
-/* which of its tables a LUT needs for the selected Photo Style */
-static int my_variant(int idx) { int m = my_index(idx); return !cube_preview_only && m >= 0 && (my_lut[m].flags & MY_VLOG) && g100d_native_vlog(); }
 /* 1 = needs the native V-Log L style or Standard: the picture is wrong in any other one */
 int g100d_lut_is_solo(int idx) { int m = my_index(idx); return feat_lut_base(idx) || (m >= 0 && (my_lut[m].flags & MY_SOLO)); }
 static int lut_solo(void) { return cfg.lut > 0 && cfg.lut <= n_luts && g100d_lut_is_solo(cfg.lut - 1); }

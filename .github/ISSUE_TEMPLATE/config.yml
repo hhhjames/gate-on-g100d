@@ -1,0 +1,5 @@
+blank_issues_enabled: true
+contact_links:
+  - name: Help with installing / 安装说明
+    url: https://github.com/hhhjames/gate-on-g100d/blob/main/docs/install.md
+    about: Steps, problems and how to undo everything / 步骤、排错和恢复

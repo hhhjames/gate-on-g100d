@@ -1,7 +1,7 @@
 """Pictures of the firmware that was built last, over a drawn landscape (no photograph).
 
     python make_screen.py           web/screen.jpg and screen_en.jpg, the two the toolbox shows: the Chinese and the English edition
-    python make_screen.py --docs    docs/media/gate12-*.jpg and gate12-*-en.jpg as well
+    python make_screen.py --docs    docs/media/*.jpg as well, those of the README and the guide
 """
 import struct
 import sys
@@ -9,11 +9,11 @@ from concurrent.futures import ProcessPoolExecutor
 from pathlib import Path
 
 import numpy as np
-from PIL import Image, ImageFilter
+from PIL import Image, ImageDraw, ImageFilter, ImageFont
 
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE.parent / 'port' / 'developer' / 'tests'))
-from camera import DISP, DOWN, LEFT, PACK, RIGHT, SET, Camera  # noqa: E402
+from camera import DISP, DOWN, MGR, PACK, RIGHT, SET, UP, Camera  # noqa: E402
 from shots import look  # noqa: E402
 
 W, H = 960, 640
@@ -40,7 +40,25 @@ for i, (base, height, rough, far, near) in enumerate(((330, 46, .7, (150, 142, 1
 im = Image.fromarray(np.clip(im + rng.normal(0, 1.6, im.shape), 0, 255).astype(np.uint8)).filter(ImageFilter.GaussianBlur(.7))
 
 STATE = {0x04ABF004: struct.pack('<I', 4286), 0x04ABF000: struct.pack('<I', 731), 0x06A47798: b'\1'}      # an example: shutter count, power-ons, a lens
-DIST = [HERE.parent / 'dist' / d for d in ('gate-1.2', 'gate-1.2-en')]
+DIST = [HERE.parent / 'dist' / d for d in ('gate-1.3', 'gate-1.3-en')]
+END = ('', '-en')
+MEDIA = HERE.parent / 'docs' / 'media'
+CP200 = ('柯达 CP200', 'Kodak ColorPlus 200')
+
+
+def save(im, name, lang):
+    MEDIA.mkdir(parents=True, exist_ok=True)
+    im.save(MEDIA / f'{name}{END[lang]}.jpg', quality=88, optimize=True)
+
+
+def pack_names(d):
+    n, g = struct.unpack_from('<2H', d, 6)
+    return [d[a:a + 20].split(b'\0')[0].decode('utf8') for a in range(16 + 20 * g, 16 + 20 * g + 32 * n, 32)]
+
+
+def number(cam, lang, name):
+    """The number of a LUT of the pack, as the camera counts."""
+    return cam.num('n_luts') - cam.num('n_my') + 1 + pack_names((DIST[lang] / 'MYLUTS.BIN').read_bytes()).index(name)
 
 
 def camera(lang=0):
@@ -52,61 +70,86 @@ def camera(lang=0):
     return cam
 
 
-def films(cam):
-    """Open, with CP200 chosen: number 96 of the pack, the first of the series that came with 1.2."""
+def films(cam, lang):
+    """Open, with CP200 chosen, in the middle of its series."""
+    want = number(cam, lang, CP200[lang])
+    cam.choose_lut(want)
     cam.hold(DISP, 700)
     cam.run(900)
-    for _ in range(cam.num('gal_ng')):
-        if cam.cfg('lut') == cam.num('n_luts') - cam.num('n_my') + 96 + 1:
-            break
-        cam.tap(LEFT)
-        cam.run(500)
+    cam.tap(DOWN)
+    cam.run(500)
+    cam.tap(UP)
     cam.run(900)
+    assert cam.cfg('lut') == want
 
 
 def shot(cam):
     return cam.screen(look(cam, im)).convert('RGB')
 
 
-def sheet(pictures, name, cols, w, gap=12):
+def sheet(pictures, cols, w, gap=12):
     h = w * H // W
     out = Image.new('RGB', (cols * w + (cols - 1) * gap, -(-len(pictures) // cols) * (h + gap) - gap), (20, 21, 19))
     for i, a in enumerate(pictures):
         out.paste(a.resize((w, h), Image.LANCZOS), (i % cols * (w + gap), i // cols * (h + gap)))
-    out.save(HERE.parent / 'docs' / 'media' / name, quality=88)
-
-
-END = ('', '-en')
+    return out
 
 
 def window(lang):
     cam = camera(lang)
-    films(cam)
+    films(cam, lang)
     shot(cam).save(HERE / 'web' / ('screen_en.jpg' if lang else 'screen.jpg'), quality=90)
 
 
-def overview(lang):
+def choosing(lang):
+    """The films, a value, the one box that stays."""
     cam = camera(lang)
-    films(cam)
-    four = [shot(cam)]
+    films(cam, lang)
+    save(shot(cam), 'films', lang)
     cam.dial(1, 2, front=True)
     cam.dial(1, 3)
     cam.run(700)
-    four.append(shot(cam))
+    save(shot(cam), 'values', lang)
     cam.tap(SET)
     cam.run(1200)
-    four.append(shot(cam))
-    cam.hold(DISP, 700)
-    cam.run(600)
+    save(shot(cam), 'box', lang)
+
+
+def stand(lang):
+    """The menu: the camera from the front and from behind, one open page."""
+    cam = camera(lang)
+    films(cam, lang)
     cam.tap(DISP)
     cam.run(1200)
-    four.append(shot(cam))
-    sheet(four, f'gate12-overview{END[lang]}.jpg', 2, 960)
+    save(shot(cam), 'menu', lang)
+    cam.dial(1, 1, front=True)
+    cam.run(1500)
+    save(shot(cam), 'menu-back', lang)
+    cam.dial(1, 1, front=True)
+    cam.tap(SET)
+    cam.tap(DOWN, 7)
+    cam.run(900)
+    save(shot(cam), 'menu-picture', lang)
+
+
+def finder(lang):
+    """In the viewfinder: 4:3, larger, the picture between two dark bars."""
+    cam = camera(lang)
+    cam.u.mem_write(MGR + 8, struct.pack('<3H', 1024, 768, 4096))
+    cam.put(0x084753F4, 1)
+    cam.run(600)
+    films(cam, lang)
+    px = np.frombuffer(bytes(cam.u.mem_read(cam.buffer(), 1024 * 768 * 4)), np.uint32).reshape(768, 1024)
+    back = Image.new('RGB', (1024, 768))
+    back.paste(look(cam, im).convert('RGB').resize((1024, 683), Image.LANCZOS), (0, 42))
+    a = (px & 255)[..., None] / 255
+    out = np.stack([px >> 24, px >> 16 & 255, px >> 8 & 255], -1) * a + np.asarray(back) * (1 - a)
+    save(Image.fromarray(out.round().astype(np.uint8)), 'finder', lang)
 
 
 def themes(lang):
     cam = camera(lang)
-    films(cam)
+    films(cam, lang)
     cam.tap(DISP)
     cam.run(1200)
     eight = []
@@ -115,40 +158,95 @@ def themes(lang):
         cam.call('gate_skin_changed')
         cam.run(1800)
         eight.append(shot(cam))
-    sheet(eight, f'gate12-themes{END[lang]}.jpg', 4, 560)
-    cam.cfg('theme', 7)
-    cam.call('gate_skin_changed')
-    cam.tap(SET)
-    cam.run(600)
-    cam.tap(DOWN)
-    cam.run(1200)
-    sheet([eight[7], shot(cam)], f'gate12-leica-red{END[lang]}.jpg', 2, 960)
+    save(sheet(eight, 4, 480), 'themes', lang)
 
 
 def creative(lang):
-    """The camera from behind, and the recipes."""
+    """The recipes: the list, light trails, one stands still."""
     cam = camera(lang)
-    films(cam)
+    films(cam, lang)
     cam.tap(DISP)
-    cam.dial(1, 1, front=True)
-    cam.run(1500)
-    new = [shot(cam)]
-    cam.dial(1, 1, front=True)
     cam.tap(RIGHT)
     cam.tap(SET)
     cam.tap(SET)
     cam.run(1200)
-    new.append(shot(cam))
-    for keys in ([SET], [DOWN, DOWN]):
+    save(shot(cam), 'shots', lang)
+    for name, keys in (('shots-trails', [SET]), ('shots-still', [DOWN, DOWN])):
         for k in keys:
             cam.tap(k)
         cam.run(3000)
-        new.append(shot(cam))
-    sheet(new, f'gate12-creative{END[lang]}.jpg', 2, 960)
+        save(shot(cam), name, lang)
+
+
+def font(size):
+    return ImageFont.truetype('C:/Windows/Fonts/msyh.ttc', size)
+
+
+LOOKS = [CP200, 4, ('富士 C200', 'Fujicolor C200'), ('富士 Velvia 50', 'Velvia 50'), ('柯达克罗姆 64', 'Kodachrome 64'), 26, ('哈苏 自然色', 'HNCS Natural'), ('徕卡 永恒', 'Leica Eternal'), ('GR 正片', 'GR Positive'), 'CineStill 800T', 45]        # 4 Portra 400, 26 Classic Neg, 45 Tri-X 400
+
+
+def looks(lang):
+    """A street as it is, and in eleven looks, out of the tables of the firmware."""
+    cam = camera(lang)
+    street = Image.open(HERE.parent / 'design' / 'shots' / 'pan-0.jpg').convert('RGB').resize((W, H), Image.LANCZOS)
+    text = lambda p: bytes(cam.u.mem_read(p, 64)).split(b'\0')[0].decode()
+    cells = [(street, ('原图', 'As it is')[lang])]
+    for x in LOOKS:
+        if isinstance(x, int):
+            cam.cfg('lut', 0)
+            cam.cfg('look', x)
+            cam.call('feat_apply_look')
+            name = text(cam.call('name_of', x))
+        else:
+            cam.cfg('look', 0)
+            name = x if isinstance(x, str) else x[lang]
+            cam.choose_lut(number(cam, lang, name))
+        cam.run(300)
+        cells.append((look(cam, street), name))
+    w, h, bar, gap = 432, 288, 42, 12
+    out = Image.new('RGB', (4 * w + 3 * gap, -(-len(cells) // 4) * (h + bar + gap) - gap), (20, 21, 19))
+    d = ImageDraw.Draw(out)
+    for i, (a, name) in enumerate(cells):
+        x, y = i % 4 * (w + gap), i // 4 * (h + bar + gap)
+        out.paste(a.convert('RGB').resize((w, h), Image.LANCZOS), (x, y))
+        d.text((x + 2, y + h + 8), name, (226, 226, 220), font(22))
+    save(out, 'looks', lang)
+
+
+def boxes(lang):
+    """Every film and LUT of the camera by its box, series by series, painted by the firmware."""
+    cam = camera(lang)
+    cam.hold(DISP, 700)
+    text = lambda p: bytes(cam.u.mem_read(p, 64)).split(b'\0')[0].decode()
+    groups = []
+    for g in range(1, cam.num('gal_ng')):
+        n = int.from_bytes(cam.raw('gal_grp', 2, 6 * g + 4), 'little')
+        ids, arts = [cam.call('gal_item', g, i) for i in range(n)], []
+        for f in ids:
+            cam.call('box_paint', f, 84, 112)        # as large as the picker shows it
+            px = np.frombuffer(bytes(cam.u.mem_read(cam.num('band'), 84 * 112 * 4)), np.uint32).reshape(112, 84)
+            arts.append(Image.fromarray(np.stack([px >> 24, px >> 16 & 255, px >> 8 & 255], -1).astype(np.uint8)))
+        groups.append((text(cam.call('gal_title', g)), arts))
+    step, line, wide, rows = 96, 178, 17, []          # two short series share a line
+    for title, arts in groups:
+        at = next((r for r in rows if r[0] + len(arts) + 1 <= wide), None)
+        if at is None:
+            rows.append(at := [-1, []])
+        at[1].append((at[0] + 1, title, arts))
+        at[0] += len(arts) + 1
+    out = Image.new('RGB', (wide * step + 36, len(rows) * line + 20), (232, 231, 226))
+    d = ImageDraw.Draw(out)
+    for r, (_, parts) in enumerate(rows):
+        for at, title, arts in parts:
+            d.text((24 + at * step, 14 + r * line), title, (36, 37, 34), font(22))
+            for i, a in enumerate(arts):
+                out.paste(a, (24 + (at + i) * step, 50 + r * line))
+    save(out, 'boxes', lang)
+    print(sum(len(a) for _, a in groups), 'boxes', len(rows), 'lines')
 
 
 if __name__ == '__main__':
     with ProcessPoolExecutor(6) as ex:
-        jobs = [ex.submit(f, lang) for f in ((window, overview, themes, creative) if '--docs' in sys.argv else (window,)) for lang in (0, 1)]
+        jobs = [ex.submit(f, lang) for f in ((window, choosing, stand, finder, themes, creative, looks, boxes) if '--docs' in sys.argv else (window,)) for lang in (0, 1)]
     for j in jobs:
         j.result()

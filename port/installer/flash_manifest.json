@@ -42,16 +42,16 @@
   "app_assets": [
     {
       "id": "app",
-      "relative_path": "../dist/gate-1.2/G100DLDR.BIN",
+      "relative_path": "../dist/gate-1.3/G100DLDR.BIN",
       "target_name": "G100DLDR.BIN",
-      "version": "Gate 1.2",
-      "size": 369364,
-      "sha256": "6fabad4a84a67638ad01395f0b986bfb87459af530835be3bc1cd39f25318567",
+      "version": "Gate 1.3",
+      "size": 366712,
+      "sha256": "26fdf97b4f77aeaf3d64196d188cddaf2289ed14bf68aac71c7bc639885b8ecd",
       "required_for_boot": true
     },
     {
       "id": "optional_luts",
-      "relative_path": "../dist/gate-1.2/NOVALUTS.BIN",
+      "relative_path": "../dist/gate-1.3/NOVALUTS.BIN",
       "target_name": "NOVALUTS.BIN",
       "size": 721120,
       "sha256": "bd14acf9eec5be24b6e6ba1f49c0d7b253ea66fe0b229aa640fe01d9875343a8",
@@ -60,10 +60,10 @@
     },
     {
       "id": "optional_skin",
-      "relative_path": "../dist/gate-1.2/GATESKIN.BIN",
+      "relative_path": "../dist/gate-1.3/GATESKIN.BIN",
       "target_name": "GATESKIN.BIN",
-      "size": 889324,
-      "sha256": "debabfc86236c2e37b6de82f70541420f788829b9b5e0011b6f05944847f5ba6",
+      "size": 891384,
+      "sha256": "aedcdaeb36dc2318d44f2ddcbee35ef8d3f5006e35711d2255bcdb4a26b7d3c9",
       "required_for_boot": false,
       "description_zh": "可选；菜单八套主题的材质。没有它，菜单用纯色底。"
     }

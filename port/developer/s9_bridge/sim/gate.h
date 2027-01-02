@@ -24,7 +24,7 @@ typedef struct { const char *title[2]; const gate_row *rows; int n; } gate_tab;
 #ifdef G100_MODEL
 enum { GATE_TABS = 4, TAB_SHOW = 2, TAB_ABOUT = 3, LAYER_W = 1280, LAYER_H = 960, VIEW_X = 160, VIEW_Y = 160, CELL = 40 };
 #define CAMERA_COUNTS 0                              /* where it keeps its counts and the lens is not known: neither is drawn */
-extern int g100_shape, g100_open_key;                /* the shape of the picture; 0 = Fn1 opens Gate, 1 = Fn4 */
+extern int g100_shape, g100_open_key, g100_vlog;     /* the shape of the picture; 0 = Fn1 opens Gate, 1 = Fn4; 1 = the camera's Photo Style is V-Log L */
 #else
 enum { GATE_TABS = 5, TAB_SHOW = 3, TAB_ABOUT = 4, LAYER_W = 1024, LAYER_H = 768, VIEW_X = 32, VIEW_Y = 64, CELL = 32 };
 #define CAMERA_COUNTS 1
@@ -37,8 +37,10 @@ extern int gate_hint;                                /* kept in NOVA.CFG for the
 extern int gate_side;                                /* the side of the camera the menu shows: 0 the front, 1 the back */
 extern int gate_corner;                              /* the corner of the live view: 0 nothing, 1 the box of the film, 2 its name along the top */
 extern int gate_grain_all;                           /* global grain master switch: 0 per-film, 1 all off, 2..4 all low..high */
+extern int gate_soft;                                /* soft light: 0 off, 1..5 = level 0..4 of the camera's own soft filter */
+extern int gate_batt;                                /* the charge in figures in the live view */
 extern int gate_evf_ui;                              /* the layout in the viewfinder: 0 auto, 1 off (always LCD 960x640), 2 on (always EVF) */
-extern int gate_builtin_mask;                        /* 7-bit mask of built-in NOVA shelves (b0..b5 films, b6 pack LUTs; 127=all) */
+extern int gate_films;                               /* which series show their built-in films: bits S_LUMIX .. S_CINE, 255 = all */
 /* the work memory of the interface: while Gate is open the boxes of the films or the stuff of the menu; behind it, always
  * there, the box that stands in the corner of the live view, twice */
 enum { GATE_ARENA = 106496, GATE_POOL = 118784 };
@@ -47,8 +49,8 @@ enum { GATE_ARENA = 106496, GATE_POOL = 118784 };
 static inline int rest_x(int evf, int alt) { return evf ? alt ? 997 : 1045 : alt ? 856 : 892; }
 static inline int rest_y(int evf, int alt) { return evf ? alt ? 587 : 656 : alt ? 504 : 556; }
 #else
-static inline int rest_x(int evf, int alt) { (void)evf; return alt ? 856 : 892; }
-static inline int rest_y(int evf, int alt) { (void)evf; return alt ? 504 : 556; }
+static inline int rest_x(int evf, int alt) { return evf ? alt ? 884 : 922 : alt ? 856 : 892; }
+static inline int rest_y(int evf, int alt) { return evf ? alt ? 520 : 576 : alt ? 504 : 556; }
 #endif
 unsigned char *gate_pool(void);                      /* plat */
 unsigned char *gate_shot_mem(void);                  /* plat: 22,528 bytes, for one picture of the recipes */

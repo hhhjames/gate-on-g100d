@@ -7,9 +7,11 @@ import numpy as np
 from PIL import Image
 from unicorn import UC_HOOK_BLOCK, UC_HOOK_CODE
 
-from camera import (BATTERY, CFG, CLICK, DIAL_L, DIAL_R, DISP, DOWN, FB, FN1, FN2, HALF, LEFT, MGR, PACK, PLAY, PRESS, RELEASE,
+from camera import (BATTERY, CFG, CLICK, DIAL_L, DIAL_R, DISP, DOWN, FB, FN1, FN2, HALF, LEFT, MGR, PACK, PLAY, PRESS, RECORDING, RELEASE,
                     RIGHT, SET, SHOOTING, SKIN, UP, Camera)
-from test_luts import my_pack
+from test_luts import flat, my_pack, pack
+
+FIGURES = Path(__file__).resolve().parents[1] / 's9_bridge/sim/gate_batt_figures.h'
 
 TARGETS = ('standard',)
 FILM, AMOUNT, WARM, CONTRAST, HIGH, SHADOW, SAT, GRAIN = range(8)
@@ -96,7 +98,7 @@ def step(cam, key, n=1):
 
 
 def series(cam, i=None):
-    """(kind, id, start, count) of a series; kind 0 films, 1 LUTs, 2 the case."""
+    """(kind, id, start, count) of a series; kind 0 films of the firmware alone, 1 a series of the card (the films of the firmware that belong to it, too), 2 the case, 3 files of the card."""
     raw = cam.raw('gal_grp', 6, 6 * (cam.num('gal_g') if i is None else i))
     return raw[0], raw[1], int.from_bytes(raw[2:4], 'little'), int.from_bytes(raw[4:6], 'little')
 
@@ -321,13 +323,13 @@ def test_shutter_right_after_the_dial_keeps_the_choice(target):
 def test_all_films_and_luts_stand_on_one_shelf(target):
     cam = opened(target)
     my, ng, seen = cam.num('first_my'), cam.num('gal_ng'), []
-    assert ng >= 12, ng
+    assert ng == 1 + 2 + 8, ng
     assert step(cam, RIGHT) == LUT + my and step(cam, RIGHT) == LUT + my + 2, 'the LUTs of the user come after the case'
     for _ in range(ng - 2):
         seen.append(step(cam, RIGHT))
     assert seen[-1] == 0 or cam.num('gal_g') == 0, 'and round to the case'
-    assert any(0 < s < LUT for s in seen) and any(s >= LUT for s in seen), seen
-    assert step(cam, LEFT) >= LUT and cam.num('gal_g') == ng - 1, 'upwards too'
+    assert all(0 < s < LUT for s in seen[:-1]), 'the series of the firmware'
+    assert step(cam, LEFT) > 0 and cam.num('gal_g') == ng - 1, 'upwards too'
 
 
 def test_the_ends_of_a_series(target):
@@ -721,7 +723,7 @@ def test_the_names_of_the_series(target):
     for g in range(ng):
         cam.run(300)
         assert cam.num('gal_g') == g and name(g) == 480
-        seen = sorted((name(i), i) for i in range(ng) if short(cam, 'ser_al', i) > 500)
+        seen = sorted((name(i), i) for i in range(ng) if cam.raw('ser_in', 1, i)[0])
         assert len(seen) >= 4 and seen[0][0] > 14 and seen[-1][0] < 946 and all(b[0] - a[0] > 70 for a, b in zip(seen, seen[1:])), seen
         a = layer(cam)[:66]
         assert not a[:, :8].any() and not a[:, 952:].any(), 'no name is cut off'
@@ -814,7 +816,7 @@ def test_what_the_list_says(target):
     step(cam, RIGHT)
     cam.run(500)
     assert {'徕卡', '自然', '鲜艳'} <= cam.said and any(re.search('黑白|淡彩|自然色|浓彩', s) for s in cam.said), cam.said
-    assert not any('调校' in s or '胶卷' in s or ' · ' in s for s in cam.said), cam.said
+    assert not any('调校' in s or ' · ' in s for s in cam.said), cam.said
 
 
 def test_a_lut_without_a_measured_tone(target):
@@ -935,7 +937,7 @@ def menu(cam, page=None, row=0):
 def test_every_row_of_the_menu_can_be_read_and_changed(target):
     cam = opened(target)
     all_rows = pages(cam)
-    assert [len(p) for p in all_rows] == [7, 7, 4, 7, 8] and [r[0] for r in all_rows[3]] == ['角标', '打开 Gate', '触发方式', '语言', '主题皮肤', '内置胶片', 'EVF 居中'] and all_rows[0][6][0] == '全局颗粒'
+    assert [len(p) for p in all_rows] == [8, 7, 4, 8, 8] and [r[0] for r in all_rows[3]] == ['角标', '电量数字', '打开 Gate', '触发方式', '语言', '主题皮肤', '内置胶片', 'EVF 居中'] and all_rows[0][6][0] == '全局颗粒'
     for t, rows in enumerate(all_rows):
         for r, (label, addr, lo, hi, step, act, _) in enumerate(rows):
             if not addr or label in ('语言', '框外压暗', '快门声'):
@@ -966,10 +968,10 @@ def test_every_row_of_the_menu_can_be_read_and_changed(target):
 def test_every_setting_points_at_its_place(target):
     """The line from a row ends at the part of the camera it works on, and the camera shows the side where that is."""
     WHOLE, SENSOR, GLASS, MOUNT, SHUTTER, REC, MODE, FINDER, CARD, SCREEN, EYE, DISP_, MENU_, DEL_, POWER, FN3_, FN1_, SEND, BEHIND, KEY = range(20)
-    want = {'绿品偏色': SENSOR, '中间调': SENSOR, '黑位': SENSOR, '白位': SENSOR, '胶片自带白平衡': SENSOR, '分色': SENSOR, '全局颗粒': SENSOR,
+    want = {'绿品偏色': SENSOR, '中间调': SENSOR, '黑位': SENSOR, '白位': SENSOR, '胶片自带白平衡': SENSOR, '分色': SENSOR, '全局颗粒': SENSOR, '柔光': GLASS,
             '创意拍法': MODE, '实时减光': GLASS, '副厂镜头电子前帘': MOUNT, '快门声': SHUTTER, '构图框': SCREEN, '框外压暗': SCREEN, '安全区': SCREEN,
             '录制时长': REC, '4:3 全高': SENSOR, '同步扫描': SHUTTER, '扫描频率': SHUTTER,
-            '角标': SCREEN, '打开 Gate': KEY, '触发方式': KEY, '语言': SCREEN, '主题皮肤': WHOLE, '内置胶片': SCREEN, 'EVF 居中': EYE,
+            '角标': SCREEN, '电量数字': SCREEN, '打开 Gate': KEY, '触发方式': KEY, '语言': SCREEN, '主题皮肤': WHOLE, '内置胶片': SCREEN, 'EVF 居中': EYE,
             '版本': WHOLE, '快门次数': SHUTTER, '开机次数': POWER, '设置文件': CARD, '恢复默认': WHOLE, '基于 NOVA': WHOLE, 'G100D 移植': WHOLE, '手机 App': WHOLE}
     cam = opened(target)
     rows = pages(cam)
@@ -992,7 +994,7 @@ def test_every_setting_points_at_its_place(target):
                 assert turned == 0, label
     for combo, part in enumerate((MENU_, DISP_, FN1_, DEL_, FN3_, SEND)):
         cam.cfg('open_combo', combo)
-        menu(cam, 3, 1)
+        menu(cam, 3, 2)
         assert cam.call('row_part') == part, combo
     cam.tap(FN2)
     cam.dial(1, 1, front=True)
@@ -1412,9 +1414,9 @@ def test_the_menu_by_touch(target):
     assert cam.num('tab') == 2 and not cam.num('hub')
     tap(cam, 540 + 88 * 3, 110)
     assert cam.num('tab') == 3, 'the things look out of the pocket: each is its page'
-    tap(cam, 700, 174 + 50 * 2 - 8)
-    assert cam.num('row_at', 12) == 2 and cam.num('nova_trig_mode') == 0
-    tap(cam, 700, 174 + 50 * 2 - 8)
+    tap(cam, 700, 174 + 50 * 3 - 8)
+    assert cam.num('row_at', 12) == 3 and cam.num('nova_trig_mode') == 0
+    tap(cam, 700, 174 + 50 * 3 - 8)
     assert cam.num('nova_trig_mode') == 1, 'a second tap changes it'
     tap(cam, 540, 100)
     assert cam.num('tab') == 0
@@ -1558,29 +1560,22 @@ def test_a_click_in_the_menu_never_waits_long_dots(target):
 
 # ---- films, themes, finder ----
 
-def test_curated_shelves_zero_filler(target):
-    """Curated built-in films (43 icons) + non-duplicate pack LUT gems (7) eliminate all filler clones."""
-    cam = opened(target)
-    counts = {}
-    for g in range(cam.num('gal_ng')):
-        kind, gid, _, cnt = series(cam, g)
-        if kind == 0:
-            counts[('film', gid)] = cnt
-        elif kind == 1 and gid < 12:
-            counts[('pack', gid)] = cnt
-    # SH_COLOUR=1(12), SH_SLIDE=2(8), SH_BW=3(5), SH_CINE=4(8), SH_LUMIX=5(6), SH_CREATIVE=6(4)
-    assert counts[('film', 1)] == 12 and counts[('film', 2)] == 8 and counts[('film', 3)] == 5, counts
-    assert counts[('film', 4)] == 8 and counts[('film', 5)] == 6 and counts[('film', 6)] == 4, counts
-    # Curated pack LUT gems: Peel-apart(5)=2, Fuji X-Trans(8)=2, Boost recipes(10)=3; Group 2 duplicate negatives gone!
-    assert ('pack', 2) not in counts and counts[('pack', 5)] == 2 and counts[('pack', 8)] == 2 and counts[('pack', 10)] == 3, counts
+def test_without_luts_on_the_card(target):
+    """The 47 films of the firmware alone: eight series, no film twice, no series without a name."""
+    cam = opened(target, **{'A:\\MYLUTS.BIN': b''})
+    films = {title: names for title, names in shelf(cam).items() if title != '片匣'}
+    assert {t: len(x) for t, x in films.items()} == {'LUMIX': 6, '柯达': 8, '富士胶卷': 8, '富士直出': 4, '小众胶卷': 5, '拍立得': 3, '黑白': 5, '电影': 8}, {t: len(x) for t, x in films.items()}
+    every = [f for x in films.values() for f, _ in x]
+    assert len(every) == len(set(every)) == 47
 
 
 def test_eight_themes(target):
     """Every theme, with its materials from the card: no hole in the menu, the same when it is drawn again, the picture free on
     the films; no two are alike; the choice survives the power switch."""
     cam = opened(target, **STUFF)
-    to_films(cam)                                    # some of these are in the case: the handle of the theme hangs on them
-    menu(cam, 3, 4)
+    to_films(cam)
+    step(cam, RIGHT)                                 # Kodak: some of these are in the case, the handle of the theme hangs on them
+    menu(cam, 3, 5)
     stands, panels = [], []
     for t in range(8):
         assert cam.cfg('theme') == t
@@ -1598,7 +1593,7 @@ def test_eight_themes(target):
         fresh(cam, (t, 'films'), 600)
         assert not layer(cam)[66:570, 500:].any(), t
         panels.append(cam.raw(FB, 640 * 4096))
-        menu(cam, 3, 4)
+        menu(cam, 3, 5)
         if t < 7:
             cam.tap(RIGHT)
     assert [stands.index(x) for x in stands] == [panels.index(x) for x in panels] == list(range(8)), ([stands.index(x) for x in stands], [panels.index(x) for x in panels])
@@ -1681,22 +1676,77 @@ def test_the_frame_of_65_24(target):
     assert cam.cfg('guides') == 9 and cam.cfg('guide_dim') == 4, (cam.cfg('guides'), cam.cfg('guide_dim'))
 
 
+def shelf(cam):
+    """{title of a series: [(id, name)]}, as the camera shows it."""
+    text = lambda p: bytes(cam.u.mem_read(p, 64)).split(b'\0')[0].decode()
+    return {text(cam.call('gal_title', g)): [(f, text(cam.call('name_of', f))) for f in (cam.call('gal_item', g, i) for i in range(series(cam, g)[3]))] for g in range(cam.num('gal_ng'))}
+
+
+GIVEN = PACK.parent / 'MYLUTS.BIN'
+
+
 def test_the_pack_that_comes_with_gate(target):
-    """112 LUTs in 14 series: every sign of their names is there, and the film with the longest way loads its table."""
-    cam = opened(target, **{'A:\\MYLUTS.BIN': (PACK.parent / 'MYLUTS.BIN').read_bytes()})
-    assert (cam.num('n_my'), cam.num('n_my_groups')) == (112, 14)
+    """102 LUTs in 14 series: every sign of their names is there, and the film with the longest way loads its table."""
+    cam = opened(target, **{'A:\\MYLUTS.BIN': GIVEN.read_bytes()})
+    assert (cam.num('n_my'), cam.num('n_my_groups'), cam.num('gal_ng')) == (102, 14, 15)
     texts(cam)
-    step(cam, LEFT)                                  # backwards from the case: the last series
-    while series(cam)[0] != 1 or series(cam)[1] < 12:
-        step(cam, LEFT)
-    for _ in range(14):
-        assert series(cam)[0] == 1
+    for _ in range(15):
+        step(cam, LEFT)                              # backwards from the case, and round to it
         step(cam, DOWN)
         cam.run(150)
-        step(cam, LEFT)
-    for name in ('柯达 CP200', '国民胶卷', '乐凯 SHD 100', '传奇胶卷'):
+    assert cam.num('gal_g') == 0
+    for name in ('柯达', '富士胶卷', '富士直出', '小众胶卷', '拍立得', '黑白', '电影', '徕卡', '哈苏', '理光 GR', '相机直出', '摄影师', '日系'):
         assert name in cam.said, (name, cam.said)
+    for films_ in shelf(cam).values():
+        for f, _ in films_:
+            cam.call('say_w', cam.call('name_of', f), 24)
     assert not cam.asked, f'signs Gate has not: {cam.asked}'
+
+
+def test_every_film_stands_in_one_series(target):
+    """The films of the firmware and the LUTs of the card that belong together are one series; no film is there twice, not even under another
+    name: where the card has one of the built-in films, it stands in the place of that film."""
+    cam = opened(target, **{'A:\\MYLUTS.BIN': GIVEN.read_bytes()})
+    s = shelf(cam)
+    assert list(s) == ['片匣', 'LUMIX', '柯达', '富士胶卷', '富士直出', '小众胶卷', '拍立得', '黑白', '电影', '徕卡', '哈苏', '理光 GR', '相机直出', '摄影师', '日系']
+    del s['片匣']
+    ids = [f for films_ in s.values() for f, _ in films_]
+    names = [n for films_ in s.values() for _, n in films_]
+    assert len(ids) == len(set(ids)) == len(set(names)) == 102 + 39 + 4, (len(ids), len(set(ids)))
+    both = {k: sum(f < LUT + cam.num('first_my') for f, _ in v) for k, v in s.items()}
+    assert both == {'LUMIX': 6, '柯达': 7, '富士胶卷': 6, '富士直出': 4, '小众胶卷': 5, '拍立得': 3, '黑白': 5, '电影': 7, **{k: 0 for k in list(s)[8:]}}
+    assert s['柯达'][0] == (PORTRA, 'Portra 400') and s['LUMIX'][0][1] == '安大略湖', 'the best known film first; for LUMIX the looks of the card'
+    assert [n for _, n in s['柯达']][:9] == ['Portra 400', 'Portra 160', 'Portra 800', 'Ektar 100', 'Gold 200', 'UltraMax 400', '柯达克罗姆 64', 'Ektachrome E100GX', '柯达 CP200']
+    assert s['电影'][0][1] == 'CineStill 800T' and {KODACHROME, CINESTILL, 27, 29}.isdisjoint(ids)
+    for f in (PORTRA, TRI_X, ids[0], ids[-1]):
+        cam.call('choose', f)
+        cam.call('gal_locate', f)
+        g = cam.num('gal_g')
+        assert cam.call('gal_item', g, cam.num('gal_sel')) == f
+    cam.call('gal_locate', 27)
+    assert cam.call('gal_item', cam.num('gal_g'), cam.num('gal_sel')) == dict((n, f) for f, n in s['富士胶卷'])['富士 Velvia 50'], 'who had chosen the built-in one finds the list where that film stands'
+    recipes(cam, 0)                                  # light trails, on 800T
+    cam.tap(SET)
+    assert loaded(cam) == s['电影'][0][0] and cam.cfg('t_contrast') == Recipe(cam, 0).contrast, 'a recipe takes the one of the card, too'
+    alone = opened(target, **{'A:\\MYLUTS.BIN': b''})
+    assert list(shelf(alone)) == ['片匣', *list(s)[:8]], 'without the card the films of the firmware stand in the same series'
+
+
+def test_the_looks_that_were_there_twice(target):
+    """Up to Gate 1.2 the pack had ten more looks that are also built in. Who chose one of them, or has it in the case, gets the built-in film, and
+    its values. A film that the card has under its name in the other language is found there."""
+    case_ = 'case=1\nfilm=0,柯达 金 200\nfilm=0,柯达 CP200\nfilm=0,Kodachrome 64\nfilm=0,CineStill 800T\nfilm=0,没有的\n'
+    text = signed('# NOVA settings v2:\nlang=0\nlut=105\nlook=0\nlutname=柯达 金 200\n' + case_ + 'tune=0,0,100,3,10,0,0,0,0,伊尔福 HP5\n')
+    cam = opened(target, **{'A:\\MYLUTS.BIN': GIVEN.read_bytes(), 'A:\\NOVA.CFG': text})
+    assert (cam.cfg('look'), cam.cfg('lut')) == (10, 0)
+    assert case(cam) == [(10, ''), (0, '柯达 CP200'), (0, '柯达克罗姆 64'), (0, 'CineStill 800T'), (0, '没有的')], case(cam)
+    cam.call('load_id', 46)
+    assert (cam.num('wb_shift_ab'), cam.cfg('t_contrast')) == (3, 10), 'HP5 Plus, with what was set for it'
+    other = opened(target, **{'A:\\MYLUTS.BIN': GIVEN.read_bytes(), 'A:\\NOVA.CFG': signed('# NOVA settings v2:\nlang=0\nlut=105\nlook=0\nlutname=Velvia 50\n')})
+    i = other.cfg('lut')
+    assert i and not other.cfg('look') and other.string(other.sym['lut_name'] + 20 * (i - 1)) == '富士 Velvia 50'
+    old = opened(target, **{'A:\\MYLUTS.BIN': pack([dict(group='旧', name='柯达 金 200', flags=0, tables=[flat(9)])]), 'A:\\NOVA.CFG': text})
+    assert old.cfg('lut') and not old.cfg('look') and case(old)[0] == (0, '柯达 金 200'), 'a card that still has it keeps it'
 
 
 def test_a_full_card(target):
@@ -1705,14 +1755,14 @@ def test_a_full_card(target):
     sys.path.insert(0, str(PACK.parents[2] / 'toolbox'))
     import luts
     some = luts.parse_raw((PACK.parent / 'MYLUTS.BIN').read_bytes())
-    for k in range(16):
-        some.append({**some[k], 'group': '旅行' if k < 8 else '人像', 'name': f'L{k}'})
+    for k in range(26):
+        some.append({**some[k], 'group': '旅行' if k < 18 else '人像', 'name': f'L{k}'})
     full = luts.build_raw(some)
     cam = opened(target, **{'A:\\MYLUTS.BIN': full})
     n = cam.num('n_luts')
     assert (cam.num('n_my'), cam.num('n_my_groups')) == (128, 16) and n < 480 and cam.num('gal_ng') < 32
     assert all(0 < cam.num('my_big_off', 4 * i) < cam.num('my_box_off', 4 * i) < len(full) for i in (0, 95, 96, 127))
-    while series(cam)[:2] != (1, 27):
+    while series(cam)[:2] != (1, 15):
         step(cam, LEFT)
     assert step(cam, DOWN, 7) == LUT + n - 1, 'the last one of all'
     cam.run(600)
@@ -1755,6 +1805,53 @@ def test_global_grain_master_switch(target):
     assert again.num('gate_grain_all') == 1 and again.call('g100d_active_grain') == 0
 
 
+def filters(cam, before=()):
+    """The camera builds a JPEG: what its filter record holds after Gate has looked at it."""
+    at, out = 0x30000000, 0x30000100
+    try:
+        cam.u.mem_map(at, 0x1000)
+    except Exception:
+        pass
+    words = [0] * 31
+    for i, v in dict(before).items():
+        words[i] = v
+    cam.u.mem_write(at, struct.pack('<31I', *words))
+    cam.call('jpeg_select', at, out)
+    after = struct.unpack('<31I', cam.u.mem_read(at, 124))
+    return {i: v for i, v in enumerate(after) if v}
+
+
+def test_soft_light_is_the_filter_of_the_camera_and_takes_the_place_of_grain(target):
+    cam = opened(target)
+    step(cam, DOWN, 4)
+    assert loaded(cam) == TRI_X
+    cam.tap(PLAY)
+    cam.run(400)
+    grain = cam.call('g100d_active_grain')
+    assert grain and filters(cam) == {22: 1, 23: grain}
+    reopen(cam)
+    menu(cam, 0, 7)
+    cam.tap(RIGHT)
+    assert cam.num('gate_soft') == 1 and cam.call('g100d_active_grain') == 0
+    cam.run(300)
+    assert filters(cam) == {}, 'nothing is touched while Gate is open'
+    cam.tap(PLAY)
+    cam.run(6000)
+    assert not is_open(cam) and cam.config()['soft'] == '1'
+    assert filters(cam) == {6: 1}, 'level 0 of the soft filter, no grain'
+    for n, level in ((2, 1), (5, 4)):
+        cam.set('gate_soft', n)
+        cam.run(300)
+        assert filters(cam) == {6: 1, 7: level}
+    for own in (3, 6, 8, 13, 18, 20, 22, 26):
+        assert filters(cam, {own: 1, own + 1: 3}) == {own: 1, own + 1: 3}, 'a filter of the camera menu comes first'
+    again = Camera(target, {**DISK, 'A:\\NOVA.CFG': cam.files['A:\\NOVA.CFG']}).boot(1500)
+    assert again.num('gate_soft') == 1
+    again.choose_lut(1)
+    again.run(300)
+    assert filters(again) == {6: 1}, 'it stays with every film'
+
+
 def evf(cam, mode):
     cam.u.mem_write(MGR + 8, struct.pack('<3H', 1024, 768, 4096))
     cam.put(LIVE_MODE, mode)
@@ -1762,7 +1859,7 @@ def evf(cam, mode):
 
 
 def test_evf_full_screen_and_what_was_there_comes_back(target):
-    """In the finder (1024 x 768, or 384 lines of half height) Gate stands in the middle; the menu fills all of it; when Gate
+    """In the finder (1024 x 768, or 384 lines of half height) the films stand at the edges of its picture; the menu fills all of it; when Gate
     closes the camera's own display is back to the last pixel, with the one box on it."""
     for mode in (1, 12):
         cam = Camera(target, DISK).boot(1500)
@@ -1779,8 +1876,8 @@ def test_evf_full_screen_and_what_was_there_comes_back(target):
         cam.run(600)
         a = whole(cam, h) & 255
         half = 2 if mode == 12 else 1
-        assert not a[:oy].any() and not a[:, :50].any() and not a[oy + 66 // half:oy + 570 // half, 32 + 500:].any(), 'the picture is free'
-        assert a[oy + 80 // half:oy + 180 // half, 80:150].any(), 'the films'
+        assert not a[:42 // half].any() and not a[726 // half:].any() and not a[100 // half:655 // half, :38].any() and not a[100 // half:655 // half, 480:].any(), 'the picture is free'
+        assert a[oy + 80 // half:oy + 180 // half, 40:110].all(1).any() and a[46 // half:76 // half].any(), 'the films'
         cam.tap(DISP)
         cam.run(900)
         solid(cam, ('stand', mode), h, 1024)
@@ -1791,7 +1888,7 @@ def test_evf_full_screen_and_what_was_there_comes_back(target):
         cam.run(400)
         assert not is_open(cam)
         back = whole(cam, h).copy()
-        y, x = oy + HOME[1] // half, 32 + HOME[0]
+        y, x = 640 // half, 954
         box = back[y:y + 64 // half, x:x + 48]
         assert (box & 255 == 255).all(), mode
         back[y:y + 64 // half, x:x + 48] = 0
@@ -1805,26 +1902,154 @@ def test_evf_and_screen_change_while_gate_is_open(target):
     for level in ('films', 'menu'):
         for mode in (1, 12, 0, 12, 1, 0):
             cam.tap(UP if mode == 12 else DOWN)      # a key now and then: the films close after six quiet seconds
-            h, oy = evf(cam, mode)
+            h, _ = evf(cam, mode)
             cam.run(700)
-            assert cam.num('evf_dm') == mode and cam.num('g_half_y') == (mode == 12) and (cam.num('evf_ox'), cam.num('evf_oy')) == ((32, oy) if mode else (0, 0)), (level, mode)
+            assert cam.num('evf_dm') == mode and cam.num('g_half_y') == (mode == 12), (level, mode)
             fresh(cam, (level, mode), 700)
             if level == 'menu':
                 solid(cam, mode, h if mode else 640, 1024 if mode else 960)
             else:
                 half = 2 if mode == 12 else 1
-                at = (oy, 32) if mode else (0, 0)
                 a = whole(cam, h) & 255
-                assert not a[at[0] + 66 // half:at[0] + 570 // half, at[1] + 500:].any(), mode
-                assert (a[at[0] + 600 // half:at[0] + 620 // half, at[1] + 40:at[1] + 860] > 190).sum() > 700 // half, 'the lower words are there'
+                assert not (a[100 // half:655 // half, 480:] if mode else a[66:570, 500:]).any(), mode
+                y = 685 // half if mode else 600
+                assert (a[y:y + 20 // half, 40:890] > 190).sum() > 700 // half, 'the lower words are there'
         if level == 'films':
             cam.tap(DISP)
-    menu(cam, 3, 6)
+    menu(cam, 3, 7)
     cam.tap(RIGHT)
     assert cam.num('gate_evf_ui') == 1
     cam.tap(PLAY)
     cam.run(6000)
     assert cam.config()['evf_ui'] == '1'
+
+
+def test_a_value_in_the_finder(target):
+    """The scale runs along the whole picture, the box stands beside it, and there it stays when Gate closes. What touches the
+    display while the eye is at the finder is the nose."""
+    for mode, half in ((1, 1), (12, 2)):
+        cam = opened(target, **STUFF)
+        step(cam, DOWN)
+        h, _ = evf(cam, mode)
+        cam.run(700)
+        film = cam.num('gal_sel')
+        tap(cam, 300, 420)
+        assert is_open(cam) and cam.num('gal_sel') == film and not cam.num('t_down')
+        cam.call('go', 1)
+        cam.run(300)
+        cam.tap(LEFT, 2)
+        cam.run(800)
+        a = whole(cam, h).copy()
+        y, seen = 640 // half, np.nonzero((a[680 // half:705 // half, :920] & 255).any(0))[0]
+        assert seen[0] < 52 and seen[-1] > 905, (mode, seen[0], seen[-1])
+        assert not (a[:620 // half] & 255).any(), 'the picture is free'
+        box = a[y:y + 64 // half, 954:1002]
+        assert (box & 255 == 255).all()
+        cam.tap(SET)
+        cam.run(1200)
+        assert not is_open(cam)
+        b = whole(cam, h)
+        b = b[y:y + 64 // half, 954:1002]
+        assert np.array_equal(b, box) if half == 1 else (b != box).mean() < .25 and (b & 255 == 255).all(), 'it has not moved'
+
+
+def test_the_box_makes_room_in_the_finder(target):
+    """The camera counts its pictures there too, its signs a little larger: the box goes higher and further in."""
+    for mode, half in ((1, 1), (12, 2)):
+        cam = opened(target)
+        step(cam, DOWN)
+        done(cam)
+        h, _ = evf(cam, mode)
+        for busy, (x, y) in ((1, (916, 584)), (0, (954, 640))):
+            stock = np.zeros((h, 1024), np.uint32)
+            if busy:
+                stock[680 // half:704 // half, 870:940:3] = 0xFFFFFFFF
+            for _ in range(5):
+                cam.u.mem_write(cam.buffer(False), stock.tobytes())
+                cam.call('disp_swap_should_freeze', 0, 0)
+                cam.flip()
+                cam.run(260)
+            a = whole(cam, h) & 255
+            assert (a[y // half:(y + 64) // half, x:x + 48] & 255 == 255).all(), (mode, busy)
+
+
+def figures(pct):
+    """The charge as tools/battery_figures.py draws it, 20 x 56 words of the layer, set to the right."""
+    data = [int(v) for v in re.search(r'\{(.*?)\}', FIGURES.read_text(), re.S).group(1).split(',')]
+    def cell(n, w):
+        rows = np.array(data[n * 60:n * 60 + 5 * w]).reshape(20, w // 4)
+        return np.stack([rows >> 2 * k & 3 for k in range(4)], -1).reshape(20, w)
+    a = np.hstack([cell('01257'.index(c), 12) for c in str(pct)] + [cell(5, 20)])
+    a = np.pad(a, ((0, 0), (56 - a.shape[1], 0)))
+    return np.array([0, 0x030201FF, 0x918F90FF, 0xFF6451FF if pct == 5 else 0xFDFEFBFF], np.uint32)[a]
+
+
+def test_the_charge_in_figures(target):
+    """Under the battery of the camera's own display, and only there: not over a picture that is played, not over its panel of
+    settings, not where it writes itself; and nothing of the old figures is left."""
+    cam = Camera(target, DISK).boot(5000)          # the greeting is gone
+    stock = np.zeros((640, 960), np.uint32)
+    stock[9:47, 877:944] = 0xE0FFFFFF                # the battery of the camera
+    def look(picture=stock, at=(slice(52, 72), slice(888, 944))):
+        cam.stock_frame(picture)
+        cam.stock_frame(picture)
+        a = cam.pixels()
+        return a[at].copy(), a
+    for code, pct in ((2, 75), (1, 100), (3, 50), (4, 20), (5, 5)):
+        cam.u.mem_write(BATTERY, struct.pack('<H', code))
+        got, a = look()
+        assert np.array_equal(got, figures(pct)), pct
+        rest = a.copy()
+        rest[52:72, 888:944] = 0
+        assert np.array_equal(rest, stock), pct
+    for _ in range(3):                                 # the camera draws nothing anew: the figures change all the same
+        cam.u.mem_write(BATTERY, struct.pack('<H', 3))
+        cam.call('disp_swap_should_freeze', 0, 0)
+        cam.flip()
+    assert np.array_equal(cam.pixels()[52:72, 888:944], figures(50))
+    cam.u.mem_write(BATTERY, struct.pack('<H', 0))
+    assert not look()[0].any(), 'on the mains'
+    cam.u.mem_write(BATTERY, struct.pack('<H', 2))
+    assert look()[0].any() and not look(0)[1].any(), 'the camera shows no battery'
+    taken = stock.copy()
+    taken[56:70, 900:930] = 0xFFFFFFFF
+    assert np.array_equal(look(taken)[1], taken), 'the camera writes there itself'
+    panel = stock.copy()
+    panel[100:600] = 0x101010FF
+    assert np.array_equal(look(panel)[1], panel), 'its panel of settings'
+    cam.cfg('guides', 5)
+    assert np.array_equal(look(panel)[1], panel), 'no frame lines on it either'
+    cam.put(SHOOTING, 2)
+    assert np.array_equal(look()[1], stock), 'a picture that is played'
+    cam.put(SHOOTING, 1)
+    assert not np.array_equal(look()[1], stock)
+    cam.cfg('guides', 0)
+    reopen(cam)
+    menu(cam, 3, 1)
+    cam.tap(LEFT)
+    assert cam.num('gate_batt') == 0
+    cam.tap(PLAY)
+    cam.run(400)
+    assert not look()[0].any()
+    assert saved(cam, 'batt') == ['0']
+
+
+def test_the_charge_in_the_finder(target):
+    for mode, half in ((1, 1), (12, 2)):
+        cam = Camera(target, DISK).boot(5000)          # the greeting is gone
+        h, _ = evf(cam, mode)
+        stock = np.zeros((h, 1024), np.uint32)
+        stock[52 // half:94 // half, 935:1007] = 0xE0FFFFFF
+        cam.u.mem_write(cam.buffer(False), stock.tobytes())
+        cam.run(200)
+        cam.call('disp_swap_should_freeze', 0, 0)
+        a = np.frombuffer(cam.raw(cam.buffer(False), h * 4096), np.uint32).reshape(h, 1024)
+        want = figures(75)[::half]
+        y = 98 // half
+        assert np.array_equal(a[y:y + 20 // half, 951:1007], want), mode
+        a = a.copy()
+        a[y:y + 20 // half, 951:1007] = 0
+        assert np.array_equal(a, stock), mode
 
 
 def test_expanded_shortcuts_and_short_press_trigger(target):
@@ -1863,36 +2088,78 @@ def test_expanded_shortcuts_and_short_press_trigger(target):
     # Fn3 (LVF) works as hold trigger too
     cam.cfg('open_combo', 4)
     cam.set('nova_trig_mode', 0)
-    cam.hold(FN3, 550)
-    assert is_open(cam)
+    for key in (FN3, 0x00200000):                    # it has two codes
+        cam.hold(key, 550)
+        assert is_open(cam), hex(key)
+        cam.tap(PLAY)
+        cam.run(400)
+        assert not is_open(cam)
+        _, b = cam.tap(key, ms=120, gap=120)
+        assert b[1] & key and b[3] & key and not is_open(cam), 'a tap is the camera\'s'
+
+
+def test_the_older_loader_is_given_nothing_to_keep(target):
+    """It takes any answer for "busy" and starts nothing after the next turn of the power switch."""
+    code = bytes.fromhex('70b5d6f5edf2134c206801302060e168f1b9114d4ff4e02628463146aef48eeba4f1180029463246aff765f660600828'
+                         '0edb28463146aef482eb2868a0600749884205d1aef48eec2068691d8847e06070bd00bf9059270500003805' '47313030')
+    cam = Camera(target, DISK)
+    cam.u.mem_write(0x05275914, code[:95] + b'\0')
+    cam.boot(1500)
+    mine = cam.num('g_task_id')
+    assert mine and cam.call('g100d_main', 2) == mine, 'the loader of Gate is told the task'
+    cam.u.mem_write(0x05275914, code)
+    assert cam.call('g100d_main', 3) == 0 and cam.num('g_task_id') == mine, 'the task goes on, the loader hears nothing'
+    again = Camera(target, DISK)
+    again.u.mem_write(0x05275914, code)
+    assert again.call('g100d_main', 1) == 0 and again.num('g_task_id') in (7, 236)
+
+
+def test_gate_opens_in_4k_photo(target):
+    """There the recorder is never quite still: it looks ahead. Only when it really records the camera keeps its keys."""
+    cam = Camera(target, DISK).boot(1500)
+    for photo, state, opens in ((1, 5, True), (1, 1, False), (1, 2, False), (0, 5, False), (0, 0, True)):
+        cam.u.mem_write(0x0865FA10, bytes([photo]))
+        cam.put(RECORDING, state)
+        cam.hold(DISP, 700)
+        cam.run(300)
+        assert is_open(cam) == opens, (photo, state)
+        if opens:
+            cam.tap(PLAY)
+            cam.run(400)
+    cam.put(RECORDING, 0)
 
 
 def test_builtin_film_shelves_toggle_and_toolbox_cfg_roundtrip(target):
-    """Built-in NOVA shelves (Colour/Slide/Cine/BW/LUMIX/Creative/Pack LUTs) obey `builtin=<mask>` in NOVA.CFG and in-camera Display menu."""
+    """The films of the firmware can be left out, series by series: `films=<mask>` in NOVA.CFG, from the menu or the toolbox."""
     import sys
     from pathlib import Path
     root = Path(__file__).resolve().parents[3]
     sys.path.insert(0, str(root / 'toolbox'))
     import luts as tb_luts
     import tempfile
-    # 1. Verify Toolbox-written NOVA.CFG (builtin=0 = hide all built-in shelves) passes firmware strict FNV-1a check!
-    with tempfile.TemporaryDirectory() as td:
-        tb_luts.write_card_builtin_mask(Path(td), 0)
-        cfg_bytes = (Path(td) / 'NOVA.CFG').read_bytes()
-    cam = opened(target, **{'A:\\NOVA.CFG': cfg_bytes})
-    assert cam.num('gate_builtin_mask') == 0, 'Toolbox NOVA.CFG builtin=0 must load via FNV-1a check'
-    # With builtin=0, only My Case (1) + user MYLUTS groups exist — ZERO built-in NOVA film shelves!
+
+    def written(mask):
+        with tempfile.TemporaryDirectory() as td:
+            tb_luts.write_card_builtin_mask(Path(td), mask)
+            return (Path(td) / 'NOVA.CFG').read_bytes()
+    cam = opened(target, **{'A:\\NOVA.CFG': written(0)})
+    assert cam.num('gate_films') == 0, 'the file of the toolbox has the right check sum'
     my_g = cam.num('n_my_groups')
-    assert cam.num('gal_ng') == 1 + my_g, f'expected only My Case + {my_g} user LUT groups when builtin=0, got gal_ng={cam.num("gal_ng")}'
-    # 2. Switch Display -> Built-in films via camera menu -> built-in shelves appear immediately!
-    menu(cam, 3, 5)                                  # Display -> Built-in films
-    cam.tap(LEFT)                                    # 2 (Hide all) -> 1 (LUMIX only = 16)
-    assert cam.num('gate_builtin_mask') == 16 and cam.num('gal_ng') == 2 + my_g, (cam.num('gate_builtin_mask'), cam.num('gal_ng'))
-    cam.tap(LEFT)                                    # 1 (LUMIX only) -> 0 (Show all = 127)
-    assert cam.num('gate_builtin_mask') == 127 and cam.num('gal_ng') >= 8 + my_g, (cam.num('gate_builtin_mask'), cam.num('gal_ng'))
+    assert cam.num('gal_ng') == 1 + my_g, 'the case and the LUTs of the card, nothing else'
+    menu(cam, 3, 6)                                  # Display -> Built-in films
+    cam.tap(LEFT)
+    assert cam.num('gate_films') == 1 and cam.num('gal_ng') == 2 + my_g, 'LUMIX alone'
+    cam.tap(LEFT)
+    assert cam.num('gate_films') == 255 and cam.num('gal_ng') == 1 + my_g + 8, 'all'
     cam.tap(PLAY)
     cam.run(6000)
-    assert cam.config()['builtin'] == '127'
+    assert cam.config()['films'] == '255'
+    some = opened(target, **{'A:\\NOVA.CFG': written(0x82), 'A:\\MYLUTS.BIN': GIVEN.read_bytes()})
+    s = shelf(some)
+    assert [k for k in s if any(0 < f < LUT + some.num('first_my') for f, _ in s[k])] == ['片匣', '柯达', '电影'] and len(s) == 15, 'the series of the toolbox are those of the camera'
+    assert [(z['zh'], z['count']) for z in tb_luts.BUILTIN_SHELVES if z['mask'] in (2, 128)] == [('柯达', len(s['柯达']) - 3), ('电影', len(s['电影']) - 8)]
+    for was, now in ((0, 0), (16, 1), (127, 255), (9, 255)):
+        assert opened(target, **{'A:\\NOVA.CFG': signed(f'# NOVA settings v2:\nlang=0\nbuiltin={was}\n')}).num('gate_films') == now, 'the kinds of film of Gate 1.2'
 
 
 def test_gate_shot_log_records_lut_without_touching_dcim(target):
@@ -1939,5 +2206,5 @@ def test_gate_shot_log_records_lut_without_touching_dcim(target):
     cam.run(4000)
     lines2 = cam.files['A:\\GATE_LOG.TXT'].decode('utf8').splitlines()
     assert len(lines2) == 5, lines2
-    assert lines2[4] == '2026-12-29 21:46:05,1025,彩色负片,Portra 400,100', lines2[4]
+    assert lines2[4] == '2026-12-29 21:46:05,1025,柯达,Portra 400,100', lines2[4]
     assert not any('DCIM' in p.upper() for p in cam.writes), 'firmware must never touch DCIM'

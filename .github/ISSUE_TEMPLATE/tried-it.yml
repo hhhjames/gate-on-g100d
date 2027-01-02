@@ -1,0 +1,45 @@
+name: Tried on my camera / 真机结果
+description: Tell us what works and what does not on a real camera / 在真机上哪些能用，哪些不能
+labels: [real camera]
+body:
+  - type: input
+    id: body
+    attributes:
+      label: Camera and its firmware / 相机和机身固件
+      placeholder: DC-G100D, firmware 1.5
+    validations:
+      required: true
+  - type: input
+    id: gate
+    attributes:
+      label: Version of Gate, and edition / Gate 版本，中文版还是英文版
+      placeholder: "1.3, English"
+    validations:
+      required: true
+  - type: dropdown
+    id: route
+    attributes:
+      label: How it was installed / 安装方式
+      options:
+        - Memory only / 只写内存
+        - Flash loader / 写入闪存
+    validations:
+      required: true
+  - type: textarea
+    id: good
+    attributes:
+      label: What works / 能用的
+    validations:
+      required: true
+  - type: textarea
+    id: bad
+    attributes:
+      label: What does not, or looks odd / 不能用的，或者看着不对的
+    validations:
+      required: false
+  - type: textarea
+    id: feel
+    attributes:
+      label: How it feels (speed, colours, keys) / 手感（速度、颜色、按键）
+    validations:
+      required: false

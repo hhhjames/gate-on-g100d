@@ -1126,15 +1126,24 @@ static int task_alive(void)
  *   - Runs on SD-mount thread stack -> ZERO hooks, ZERO file I/O, ZERO feat/pages init here!
  *   - Invalidates I-cache & branch predictor on ALL Cortex-A7 SMP cores (ICIALLUIS/BPIALLIS)
  *     before ThreadX SMP can schedule nova_task on another core.
- *   - Returns > 0 ONLY if acre_tsk() succeeded; returns 0 on failure (camera stays 100% stock).
+ *   - Returns > 0 ONLY if acre_tsk() succeeded; returns 0 on failure (camera stays 100% stock), and to the older loader.
  */
+/* An older loader (96 bytes, of the project this one comes from) keeps what it is given back here as "busy", and after the
+ * next turn of the power switch it does not start anything any more. It is known by its code and gets nothing. */
+static int mount_result(int tid)
+{
+    const volatile u32 *loader = (const volatile u32 *)0x05275914u; u32 h = 0u;
+    for (u32 i = 0u; i < 24u; i++) h = h * 31u + loader[i];
+    return h == 0xB5BC878Du ? 0 : tid;
+}
+
 int g100d_main(u32 calls)
 {
     g100d_icache_all_cores();
 
     if (task_alive()) {
         g_state.boot_calls = calls;
-        return (int)g_task_id;
+        return mount_result((int)g_task_id);
     }
 
     for (u32 *p = __bss_start; p < __bss_end; p++) *p = 0u;
@@ -1158,5 +1167,5 @@ int g100d_main(u32 calls)
         return 0; /* Strict contract: 0 = failed, ZERO hooks touched, camera stays 100% stock */
     }
     g_task_id = (u32)tid;
-    return tid;
+    return mount_result(tid);
 }

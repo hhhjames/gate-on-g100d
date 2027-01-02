@@ -38,6 +38,7 @@ static item *q_find(const page *p, const int *val, int depth)
 }
 #endif
 
+#ifndef GATE_UI
 /* ---- films: "off", then every shelf ---- */
 static int q_film(void) { return q_group < 0 ? 0 : sh_list[q_at]; }
 static void q_film_group(int d, int last)
@@ -63,7 +64,6 @@ static void q_lut_group(int d)
     q_at = r > 0 ? r : 0;
 }
 
-#ifndef GATE_UI
 static item *q_item_of(int *val)                     /* the menu's own row for a setting: range, step and what to do after a change */
 {
     item *r = 0;

@@ -1,4 +1,4 @@
-"""The English edition (dist/gate-1.2-en): the same Gate that starts in English, and a pack with English names."""
+"""The English edition (dist/gate-1.3-en): the same Gate that starts in English, and a pack with English names."""
 import re
 import struct
 import sys
@@ -11,7 +11,7 @@ sys.path.insert(0, str(HERE.parents[2] / 'tools'))
 import english  # noqa: E402
 
 TARGETS = ['standard']
-EDITION = HERE.parents[2] / 'dist/gate-1.2-en'
+EDITION = HERE.parents[2] / 'dist/gate-1.3-en'
 CARD = {f'A:\\{n}': (EDITION / n).read_bytes() for n in ('MYLUTS.BIN', 'NOVALUTS.BIN', 'SHUTTER.SND')}
 CJK = re.compile('[\u3000-\u9fff\uff00-\uffef]')
 
@@ -39,7 +39,7 @@ def test_it_starts_in_english_whatever_the_other_edition_left(_):
     cam = start(**{'A:\\NOVA.CFG': left})
     assert cam.cfg('lang') == 1 and (cam.cfg('look'), cam.cfg('lut')) == film, 'its own language, and everything else as it was'
     reopen(cam)
-    menu(cam, 3, 3)
+    menu(cam, 3, 4)
     cam.tap(LEFT)
     assert cam.cfg('lang') == 0, 'Chinese can be chosen'
     cam.hold(DISP, 700)
@@ -71,7 +71,7 @@ def test_no_film_has_a_chinese_name(_):
         to(cam, word)
         cam.dial(1)
         cam.run(200)
-    only_english(cam, 'Everyday Film', 'Kodak ColorPlus 200')
+    only_english(cam, 'Fuji Film', 'Rare Film', 'Black & White', 'Ontario')
 
 
 def test_no_page_of_the_menu_is_in_chinese(_):
@@ -97,31 +97,36 @@ def test_no_recipe_is_in_chinese(_):
 
 
 def test_the_english_pack_has_the_same_colours(_):
-    zh, en = (HERE.parents[2] / 'dist/gate-1.2/MYLUTS.BIN').read_bytes(), (EDITION / 'MYLUTS.BIN').read_bytes()
+    zh, en = (HERE.parents[2] / 'dist/gate-1.3/MYLUTS.BIN').read_bytes(), (EDITION / 'MYLUTS.BIN').read_bytes()
     n, g = struct.unpack_from('<2H', en, 6)
     first = 16 + 20 * g + 32 * n
     assert en == english.luts(zh) and en[first:] == zh[first:] and len(en) == len(zh)
     names = [en[16 + 20 * g + 32 * i:][:20].split(b'\0')[0].decode('ascii') for i in range(n)]
-    assert len(set(names)) == n == 112 and all(0 < len(x) < 20 for x in names)
+    assert len(set(names)) == n == 102 and all(0 < len(x) < 20 for x in names)
     assert (EDITION / 'GATESKIN.BIN').read_bytes() == SKIN.read_bytes() and (EDITION / 'NOVALUTS.BIN').read_bytes() == PACK.read_bytes()
 
 
 def test_a_lut_that_is_called_like_a_built_in_one(_):
-    """NOVALUTS.BIN has a CineStill 800T too. The one in the case, and the one after the next start, is the one that was chosen."""
-    cam = reopen(start())
+    """A LUT of one's own may be called like one in NOVALUTS.BIN. The one in the case, and the one after the next start, is the one that was chosen."""
+    d = bytearray(CARD['A:\\MYLUTS.BIN'])
+    n, g = struct.unpack_from('<2H', d, 6)
+    at = d.index(b'CineStill 400D\0', 16 + 20 * g, 16 + 20 * g + 32 * n)
+    d[at:at + 20] = b'CineStill 50D'.ljust(20, b'\0')
+    own = {'A:\\MYLUTS.BIN': bytes(d)}
+    cam = reopen(start(**own))
     names = [cam.raw('lut_name', 20, 20 * i).split(b'\0')[0].decode() for i in range(cam.num('n_luts'))]
     mine = cam.num('n_luts') - cam.num('n_my')
-    i = names.index('CineStill 800T', mine)
-    assert set(names[:mine]) & set(names[mine:]) == {'CineStill 800T'}, 'the only name that is there twice'
+    i = names.index('CineStill 50D', mine)
+    assert set(names[:mine]) & set(names[mine:]) == {'CineStill 50D', 'CineStill 800T'}, 'the only names that are there twice'
     cam.call('choose', LUT + i)
     cam.call('gal_locate', LUT + i)
     cam.hold(SET, 700)
-    assert case(cam)[-1] == (0, 'CineStill 800T')
+    assert case(cam)[-1] == (0, 'CineStill 50D')
     cam.cfg('t_contrast', 20)
     cam.hold(DISP, 700)
     left = last_settings(cam)
-    assert b'lutname=CineStill 800T\n' in left
-    again = reopen(start(**{'A:\\NOVA.CFG': left}))
+    assert b'lutname=CineStill 50D\n' in left
+    again = reopen(start(**own, **{'A:\\NOVA.CFG': left}))
     assert (again.cfg('lut'), again.cfg('t_contrast')) == (i + 1, 20)
     assert series(again)[0] == 2, 'the case is open'
     assert step(again, UP) != LUT + i and step(again, DOWN) == LUT + i, 'and it has the one that was put into it'

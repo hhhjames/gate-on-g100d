@@ -168,9 +168,9 @@ class Shelf:
         if sha not in self.looks:
             kind = self.kind(p)
             bases = make_luts.variants(kind)
-            place = self.places.get((sha, kind)) or self.places.setdefault((sha, kind), self.kept.place(p, bases))
-            t = self.kept.get(p, bases) if place.is_file() else None
-            if not t:
+            place = self.places.get((sha, kind)) or self.places.setdefault((sha, kind), [self.kept.place(p, b) for b in (bases[:1], bases)])
+            t = self.kept.get(p, bases) if any(x.is_file() for x in place) else [None]
+            if not t[0]:
                 return {}
             self.looks[sha] = colours(struct.unpack('<4H', lut_tone.record(t[0])))
         return self.looks[sha]
@@ -353,6 +353,12 @@ def parse_raw(d):
     return out
 
 
+def fingerprint(d):
+    """What is in a MYLUTS.BIN, whatever the order: names, tables and boxes."""
+    one = [hashlib.sha256(repr([x[k] for k in ('group', 'name', 'flags', 'tables', 'tone', 'box', 'big')]).encode('utf8')).digest() for x in parse_raw(d)]
+    return hashlib.sha256(b''.join(sorted(one))).hexdigest()
+
+
 def build_raw(entries):
     """Repack parsed MYLUTS.BIN entries losslessly back into a verified camera-ready MYLUTS.BIN."""
     if not entries:
@@ -424,15 +430,12 @@ def packed(path):
 
 DIRECT_EXT = {'.cub', '.vlt', '.gx3'}
 
-BUILTIN_SHELVES = [
-    {'bit': 0, 'mask': 1,  'zh': '彩色负片',    'en': 'Color Negative',     'count': 12},
-    {'bit': 1, 'mask': 2,  'zh': '反转片',      'en': 'Slide / Positive',   'count': 8},
-    {'bit': 2, 'mask': 4,  'zh': '电影卷',      'en': 'Cinema Film',        'count': 8},
-    {'bit': 3, 'mask': 8,  'zh': '黑白',        'en': 'Black & White',      'count': 5},
-    {'bit': 4, 'mask': 16, 'zh': 'LUMIX 格调',  'en': 'LUMIX Styles',       'count': 6},
-    {'bit': 5, 'mask': 32, 'zh': '创意',        'en': 'Creative',           'count': 4},
-    {'bit': 6, 'mask': 64, 'zh': '内置经典 LUT', 'en': 'Built-in Pack LUTs', 'count': 7},
+BUILTIN = [        # the series of Gate that hold films of the firmware (SERIES in gate_g100d.inc), in the order of their bits, and how many
+    ('LUMIX', 'LUMIX', 6), ('柯达', 'Kodak', 8), ('富士胶卷', 'Fuji Film', 8), ('富士直出', 'Fuji X', 4),
+    ('小众胶卷', 'Rare Film', 5), ('拍立得', 'Instant', 3), ('黑白', 'Black & White', 5), ('电影', 'Cinema', 8),
 ]
+BUILTIN_SHELVES = [{'mask': 1 << i, 'zh': zh, 'en': en, 'count': n} for i, (zh, en, n) in enumerate(BUILTIN)]
+ALL_SERIES = (1 << len(BUILTIN)) - 1
 CFG_HEAD = '# NOVA settings v2: written by NOVA automatically. One key per line; unknown keys are ignored; reset from the NOVA menu.\n'
 
 
@@ -456,7 +459,7 @@ def _cfg_valid_bytes(raw):
 
 
 def read_card_builtin_mask(root):
-    """Read `builtin=<0..127>` from SD:\\NOVA.CFG (defaults to 127 = all built-in shelves shown)."""
+    """Read `films=<0..255>` from SD:\\NOVA.CFG: which series show the films of the firmware (all, when nothing is said)."""
     root = Path(root)
     for fn in ('NOVA.CFG', 'NOVA.NEW'):
         p = root / fn
@@ -468,19 +471,18 @@ def read_card_builtin_mask(root):
             continue
         if not _cfg_valid_bytes(raw):
             continue
-        m = re.search(rb'^builtin=(\d+)\r?$', raw, re.M)
-        if m:
-            v = int(m[1])
-            if 0 <= v <= 127:
-                return v
-        return 127
-    return 127
+        m = re.search(rb'^films=(\d+)\r?$', raw, re.M)
+        if m and int(m[1]) <= ALL_SERIES:
+            return int(m[1])
+        m = re.search(rb'^builtin=(\d+)\r?$', raw, re.M)          # up to Gate 1.2: seven kinds of film, 16 = LUMIX
+        return {0: 0, 16: 1}.get(int(m[1]), ALL_SERIES) if m else ALL_SERIES
+    return ALL_SERIES
 
 
 def write_card_builtin_mask(root, mask):
-    """Update `builtin=<mask>` in SD:\\NOVA.CFG & NOVA.NEW with a valid FNV-1a checksum, keeping all other settings."""
+    """Update `films=<mask>` in SD:\\NOVA.CFG & NOVA.NEW with a valid FNV-1a checksum, keeping all other settings."""
     root = Path(root)
-    mask = int(mask) & 127
+    mask = int(mask) & ALL_SERIES
     body = None
     for fn in ('NOVA.CFG', 'NOVA.NEW'):
         p = root / fn
@@ -493,13 +495,10 @@ def write_card_builtin_mask(root, mask):
             except OSError:
                 pass
     if body is None:
-        body = CFG_HEAD + f'lang=0\nopen_combo=1\nbuiltin={mask}\n'
-    elif re.search(r'^builtin=\d+\r?$', body, re.M):
-        body = re.sub(r'^builtin=\d+(\r?)$', f'builtin={mask}\\1', body, count=1, flags=re.M)
+        body = CFG_HEAD + f'lang=0\nopen_combo=1\nfilms={mask}\n'
     else:
-        if not body.endswith('\n'):
-            body += '\n'
-        body += f'builtin={mask}\n'
+        body = re.sub(r'^(films|builtin)=\d+\r?\n?', '', body, flags=re.M)
+        body += ('' if body.endswith('\n') else '\n') + f'films={mask}\n'
     prefix = body.encode('utf8', 'surrogateescape')
     h = _cfg_fnv(prefix)
     full = prefix + f'#fnv={h:08X}\nend\n'.encode('ascii')

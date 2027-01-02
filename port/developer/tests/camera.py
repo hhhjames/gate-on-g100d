@@ -17,7 +17,7 @@ from unicorn.arm_const import (UC_ARM_REG_LR, UC_ARM_REG_PC, UC_ARM_REG_R0, UC_A
 
 HERE = Path(__file__).resolve().parent
 ARM = Path(os.environ.get('NOVA_BUILD', HERE.parent / 's9_bridge/arm'))
-DIST = HERE.parents[2] / 'dist/gate-1.2'
+DIST = HERE.parents[2] / 'dist/gate-1.3'
 PACK, SKIN = DIST / 'NOVALUTS.BIN', DIST / 'GATESKIN.BIN'
 GCC = next((HERE.parents[3] / '.toolchain').glob('gcc-arm-*/*/bin'), None)
 FONT = 'C:/Windows/Fonts/msyh.ttc'

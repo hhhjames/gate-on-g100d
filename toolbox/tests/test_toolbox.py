@@ -99,22 +99,21 @@ class Card(Base):
         self.assertTrue((CARD / 'PROBE.REQ').is_file())
 
     def test_the_old_pack_makes_room_for_the_new(self):
-        """Who never packed anything but the 96 LUTs of Gate 1.1 gets the 112; a pack of one's own stays."""
+        """Who never packed anything but the LUTs of an earlier Gate gets the 102 of today; a pack of one's own stays."""
         tb.DATA.mkdir(exist_ok=True)
-        mine, was = tb.DATA / 'MYLUTS.BIN', tb.OLD_DEFAULT
-        data = tb.default_myluts().read_bytes()[:-4] + b'mine'
-        mine.write_bytes(data)
+        mine, new = tb.DATA / 'MYLUTS.BIN', tb.default_myluts().read_bytes()
         try:
-            old = tb.TOP / 'dist' / 'gate-1.1' / 'MYLUTS.BIN'
-            self.assertEqual((old.stat().st_size, card.sha(old)), tb.OLD_DEFAULT)
-            self.assertEqual((tb.own_myluts(), call('state', 'GET')['ownLuts']), (mine, True))
-            tb.OLD_DEFAULT = len(data), card.sha(mine)
-            self.assertEqual((tb.own_myluts(), call('state', 'GET')['ownLuts']), (None, False))
+            for of in ('gate-1.1', 'gate-1.2', 'gate-1.2-en'):
+                old = (tb.TOP / 'dist' / of / 'MYLUTS.BIN').read_bytes()
+                entries = luts.parse_raw(old)
+                mine.write_bytes(luts.build_raw([{**entries[0], 'name': 'mine'}, *entries[1:]]))          # one name of one's own
+                self.assertEqual((tb.own_myluts(), call('state', 'GET')['ownLuts']), (mine, True), of)
+                mine.write_bytes(old)
+                self.assertEqual((tb.own_myluts(), call('state', 'GET')['ownLuts']), (None, False), of)
             self.assertEqual(job('update', root=CARD, files='gate,luts')['state'], 'done')
-            self.assertEqual((CARD / 'MYLUTS.BIN').read_bytes(), tb.default_myluts().read_bytes())
-            self.assertEqual(mine.read_bytes(), data, 'and nothing is taken away')
+            self.assertEqual((CARD / 'MYLUTS.BIN').read_bytes(), new)
+            self.assertEqual(mine.read_bytes(), old, 'and nothing is taken away')
         finally:
-            tb.OLD_DEFAULT = was
             mine.unlink()
 
     def test_back_and_forth(self):
@@ -379,17 +378,17 @@ class Luts(Base):
     def test_world_curated_luts_and_custom_box_covers(self):
         self.assertTrue(call('luts', 'GET')['world'])
         r = call('luts/world')
-        self.assertEqual((r['added'], r['there'], r['count'], r['world']), (112, 0, 112, False))
+        self.assertEqual((r['added'], r['there'], r['count'], r['world']), (102, 0, 102, False))
         all_ = [l for g in r['groups'] for l in g['luts']]
         self.assertEqual(len(r['groups']), 14)
         names = {l['name'] for l in all_}
-        self.assertTrue({'富士 Velvia 50', '富士 Provia 100F', '安大略湖', '大地青绿', '柯达 CP200', '富士 C200'}.issubset(names))
+        self.assertTrue({'富士 Fortia SP', '安大略湖', '大地青绿', '柯达 CP200', '富士 C200'}.issubset(names))
         self.assertTrue(all(len(l['bands']) == 3 and not l['private'] and l.get('box', '').startswith('data:image/png;base64,') for l in all_))
         t = time.time()
         self.assertEqual(job('luts/pack')['state'], 'done')
         self.assertLess(time.time() - t, 12)
         parsed = luts.parse((TMP / 'data' / 'MYLUTS.BIN').read_bytes())
-        self.assertEqual(len(parsed), 112)
+        self.assertEqual(len(parsed), 102)
         raw = luts.parse_raw((TMP / 'data' / 'MYLUTS.BIN').read_bytes())
         self.assertTrue(all(len(e['box']) == luts.lut_box.REC and len(e['big']) == luts.lut_box.REC_BIG for e in raw))
         self.assertEqual(luts.build_raw(raw), (TMP / 'data' / 'MYLUTS.BIN').read_bytes())
@@ -404,7 +403,7 @@ class Luts(Base):
         self.assertEqual((j['state'], (CARD / 'MYLUTS.BIN').exists()), ('failed', False), j)
         (CARD / 'MYLUTS.BIN').write_bytes(luts.build_raw(raw[:96]))
         self.assertEqual(job('update', root=CARD, files='gate,luts')['state'], 'done')
-        self.assertEqual(card.count(CARD / 'MYLUTS.BIN'), 112)
+        self.assertEqual(card.count(CARD / 'MYLUTS.BIN'), 102)
         # back to the old version: its own pack comes back with it, and forth again
         self.assertEqual((call('swap', root=CARD)['name'], card.count(CARD / 'MYLUTS.BIN')), ('Gate 0.4', 96))
         self.assertTrue(all(p.get('box', '').startswith('data:image/png;base64,') for p in parsed))
@@ -700,9 +699,9 @@ class English(Base):
         call('words', words='en')
         r = call('luts/world')
         names = [l['name'] for g in r['groups'] for l in g['luts']]
-        self.assertEqual((len(names), len(set(names))), (112, 112))
+        self.assertEqual((len(names), len(set(names))), (102, 102))
         self.assertTrue(all(x.isascii() for x in names + [g['name'] for g in r['groups']]), names)
-        self.assertTrue({'Velvia 50', 'Kodak ColorPlus 200', 'Ontario'} <= set(names))
+        self.assertTrue({'Fujicolor C200', 'Kodak ColorPlus 200', 'Ontario'} <= set(names))
         empty_shelf()
         call('words', words='zh')                    # put on the shelf and packed in Chinese, written in English
         call('luts/films')
@@ -713,7 +712,7 @@ class English(Base):
         was, now = luts.parse_raw((TMP / 'data' / 'MYLUTS.BIN').read_bytes()), luts.parse_raw((CARD / 'MYLUTS.BIN').read_bytes())
         self.assertEqual([(e['tables'], e['box'], e['big'], e['tone']) for e in was], [(e['tables'], e['box'], e['big'], e['tone']) for e in now])
         self.assertEqual([e['name'] for e in now if not e['name'].isascii()], ['我的黄昏'])
-        self.assertEqual({e['group'] for e in now}, {'Sunny', 'Everyday', 'Instant', 'Night', 'North', 'B&W'})
+        self.assertEqual({e['group'] for e in now}, {'Sunny', 'Everyday', 'Photo Paper', 'Night', 'North', 'Black & White'})
         self.assertIn('White Nights', [e['name'] for e in now])
 
 
@@ -807,21 +806,27 @@ class CardLutManager(Base):
         self.assertFalse((CARD / 'MYLUTS.BIN').exists())
 
     def test_builtin_film_shelf_mask_and_fnv_checksum(self):
-        # Default when NOVA.CFG has no builtin= key is 127 (all 7 built-in groups shown)
+        # all eight series are shown as long as NOVA.CFG says nothing
         inv = call('card/luts', 'GET', root=CARD)
-        self.assertEqual(inv['builtinMask'], 127)
-        self.assertEqual(len(inv['builtinShelves']), 7)
-        # Hide all built-in NOVA shelves (mask=0) -> writes valid FNV-1a v2 NOVA.CFG + NOVA.NEW
+        self.assertEqual((inv['builtinMask'], inv['builtInCount']), (255, 47))
+        self.assertEqual([s['zh'] for s in inv['builtinShelves']], ['LUMIX', '柯达', '富士胶卷', '富士直出', '小众胶卷', '拍立得', '黑白', '电影'])
+        # Hide all built-in films (mask=0) -> writes valid FNV-1a v2 NOVA.CFG + NOVA.NEW
         inv0 = call('card/builtin', root=CARD, body=json.dumps({'mask': 0}).encode())
         self.assertEqual((inv0['builtinMask'], inv0['builtInCount']), (0, 0))
         raw = (CARD / 'NOVA.CFG').read_bytes()
-        self.assertTrue(luts._cfg_valid_bytes(raw) and b'\nbuiltin=0\n' in raw)
+        self.assertTrue(luts._cfg_valid_bytes(raw) and b'\nfilms=0\n' in raw)
         self.assertEqual((CARD / 'NOVA.NEW').read_bytes(), raw)
-        # Switch to LUMIX-only (mask=16) while preserving other settings in NOVA.CFG
-        inv16 = call('card/builtin', root=CARD, body=json.dumps({'mask': 16}).encode())
-        self.assertEqual((inv16['builtinMask'], inv16['builtInCount']), (16, 6))
+        # LUMIX only (mask=1), and the other settings of NOVA.CFG stay
+        inv1 = call('card/builtin', root=CARD, body=json.dumps({'mask': 1}).encode())
+        self.assertEqual((inv1['builtinMask'], inv1['builtInCount']), (1, 6))
         raw2 = (CARD / 'NOVA.CFG').read_bytes()
-        self.assertTrue(luts._cfg_valid_bytes(raw2) and b'\nbuiltin=16\n' in raw2 and b'\nopen_combo=1\n' in raw2)
+        self.assertTrue(luts._cfg_valid_bytes(raw2) and b'\nfilms=1\n' in raw2 and b'\nopen_combo=1\n' in raw2)
+        # what Gate 1.2 wrote: its groups are not the series of today, only "none" and "LUMIX only" mean the same
+        for old, now in ((0, 0), (16, 1), (127, 255), (5, 255)):
+            text = raw2[:-18].replace(b'\nfilms=1\n', b'\nbuiltin=%d\n' % old)
+            for n in ('NOVA.CFG', 'NOVA.NEW'):
+                (CARD / n).write_bytes(text + b'#fnv=%08X\nend\n' % luts._cfg_fnv(text))
+            self.assertEqual(call('card/luts', 'GET', root=CARD)['builtinMask'], now, old)
         # Out-of-range mask rejected cleanly
         self.assertFalse(call('card/builtin', root=CARD, body=json.dumps({'mask': 999}).encode())['ok'])
 
