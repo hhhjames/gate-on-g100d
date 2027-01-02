@@ -117,26 +117,33 @@ python -B toolbox/gate_toolbox.py
 <details>
 <summary><b>手动：写入闪存</b></summary>
 
-> [!CAUTION]
-> 用充满的电池，写的时候不要碰相机。`1.51`、`1.52`、`1.53` 写入途中断电，相机可能报废，目前没有别的办法救回来。风险自负。
+> ⚠️ **用充满的电池，写的时候不要碰相机。** `1.51`、`1.52`、`1.53` 写入途中断电，相机可能报废，目前没有别的办法救回来。风险自负。
 
-从 [v0.6.0](https://github.com/hhhjames/gate-on-g100d/releases/tag/v0.6.0) 下载 `flash-assets-v1.5-key.zip`、`-loader.zip`、`-restore.zip`，解压成 `port/installer/flash_assets/key/G100DV15.bin`（`loader`、`restore` 同理）。每一步之前都先**在相机里**格式化 SD 卡：卡上只能有 `G100DV15.bin` 这一个 `.bin` 文件。
+从 [v0.6.0](https://github.com/hhhjames/gate-on-g100d/releases/tag/v0.6.0) 下载 `flash-assets-v1.5-key.zip`、`-loader.zip`、`-restore.zip` 并解压，让 `port/installer/flash_assets/key/G100DV15.bin` 存在，`loader` 和 `restore` 里也一样。
 
-```powershell
-# 1. 钥匙：写卡，然后像上面那样进工程模式，等 90 秒
-python -B port/installer/g100d_installer.py flash-card --step key --sd E:\
-python -B port/installer/g100d_installer.py flash-key
-#    不关机，拔掉 USB，按回放键，确认 Ver 1.51，等它自己重启。
+**第 1 步和第 3 步之前，先在相机里格式化 SD 卡。** 卡上只能有 `G100DV15.bin` 这一个 `.bin` 文件。
 
-# 2. 引导程序：格式化，写卡，正常开机，按回放键，确认 Ver 1.52
-python -B port/installer/g100d_installer.py flash-card --step loader --sd E:\
+1. 把第一个升级文件写到卡上：
+   ```powershell
+   python -B port/installer/g100d_installer.py flash-card --step key --sd E:\
+   ```
+2. 卡插回相机，像上面那样进工程模式（按住 `Fn4 + WB + DISP` 开机，等 90 秒），然后：
+   ```powershell
+   python -B port/installer/g100d_installer.py flash-key
+   ```
+   **不要关机**，拔掉 USB，按回放键，确认 `Ver 1.51`，等相机自己重启。
+3. 重新格式化之后，把第二个升级文件写到卡上：
+   ```powershell
+   python -B port/installer/g100d_installer.py flash-card --step loader --sd E:\
+   ```
+   正常开机，按回放键，确认 `Ver 1.52`，等它重启。
+4. 把 Gate 放到卡上：
+   ```powershell
+   Remove-Item E:\G100DV15.bin
+   Copy-Item dist\gate-1.2\*.BIN, dist\gate-1.2\SHUTTER.SND E:\
+   ```
 
-# 3. Gate
-Remove-Item E:\G100DV15.bin
-Copy-Item dist\gate-1.2\*.BIN, dist\gate-1.2\SHUTTER.SND E:\
-```
-
-恢复原厂：`flash-card --step restore --sd E:\`，开机，按回放键，确认 `Ver 1.53`。只想暂时不用 Gate，把 `G100DLDR.BIN` 改名为 `G100DLDR.OFF`。
+恢复原厂：电池充满，在相机里格式化 SD 卡，`flash-card --step restore --sd E:\`，开机，按回放键，确认 `Ver 1.53`。只想暂时不用 Gate，把 `G100DLDR.BIN` 改名为 `G100DLDR.OFF`。
 
 </details>
 

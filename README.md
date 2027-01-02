@@ -117,26 +117,33 @@ On the first page, **Words on the camera** chooses the edition. The ready-made W
 <details>
 <summary><b>By hand: flash loader</b></summary>
 
-> [!CAUTION]
-> Use a full battery and do not touch the camera while it writes. Losing power during `1.51`, `1.52` or `1.53` can make the camera unusable, and no other repair is known. At your own risk.
+> ⚠️ **Use a full battery and do not touch the camera while it writes.** Losing power during `1.51`, `1.52` or `1.53` can make the camera unusable, and no other repair is known. At your own risk.
 
-Get the three packages `flash-assets-v1.5-key.zip`, `-loader.zip` and `-restore.zip` from [release v0.6.0](https://github.com/hhhjames/gate-on-g100d/releases/tag/v0.6.0) and unpack them so that `port/installer/flash_assets/key/G100DV15.bin` (and `loader`, `restore`) exist. Before each step, format the card **in the camera**: `G100DV15.bin` must be the only `.bin` file on it.
+Get `flash-assets-v1.5-key.zip`, `-loader.zip` and `-restore.zip` from [release v0.6.0](https://github.com/hhhjames/gate-on-g100d/releases/tag/v0.6.0) and unpack them, so that you have `port/installer/flash_assets/key/G100DV15.bin` and the same in `loader` and `restore`.
 
-```powershell
-# 1. The key: write the card, then service mode as above, wait 90 seconds
-python -B port/installer/g100d_installer.py flash-card --step key --sd E:\
-python -B port/installer/g100d_installer.py flash-key
-#    Unplug USB without switching off, press PLAYBACK, confirm Ver 1.51, wait for the restart.
+**Before steps 1 and 3, format the card in the camera.** `G100DV15.bin` must be the only `.bin` file on it.
 
-# 2. The loader: format, write the card, switch on normally, press PLAYBACK, confirm Ver 1.52
-python -B port/installer/g100d_installer.py flash-card --step loader --sd E:\
+1. Write the first updater to the card:
+   ```powershell
+   python -B port/installer/g100d_installer.py flash-card --step key --sd E:\
+   ```
+2. Card into the camera, service mode as above (`Fn4 + WB + DISP` and ON, wait 90 seconds), then:
+   ```powershell
+   python -B port/installer/g100d_installer.py flash-key
+   ```
+   Unplug USB **without switching the camera off**, press `PLAYBACK`, confirm `Ver 1.51` and wait until the camera has restarted by itself.
+3. Write the second updater to the newly formatted card:
+   ```powershell
+   python -B port/installer/g100d_installer.py flash-card --step loader --sd E:\
+   ```
+   Switch the camera on normally, press `PLAYBACK`, confirm `Ver 1.52` and wait for the restart.
+4. Put Gate on the card:
+   ```powershell
+   Remove-Item E:\G100DV15.bin
+   Copy-Item dist\gate-1.2-en\*.BIN, dist\gate-1.2-en\SHUTTER.SND E:\
+   ```
 
-# 3. Gate
-Remove-Item E:\G100DV15.bin
-Copy-Item dist\gate-1.2-en\*.BIN, dist\gate-1.2-en\SHUTTER.SND E:\
-```
-
-Back to the stock firmware: `flash-card --step restore --sd E:\`, switch on, `PLAYBACK`, confirm `Ver 1.53`. To use the camera without Gate for a while, rename `G100DLDR.BIN` to `G100DLDR.OFF`.
+Back to the stock firmware: full battery, format the card in the camera, `flash-card --step restore --sd E:\`, switch on, `PLAYBACK`, confirm `Ver 1.53`. To use the camera without Gate for a while, rename `G100DLDR.BIN` to `G100DLDR.OFF`.
 
 </details>
 
