@@ -9,13 +9,16 @@ cc=tool+'gcc'
 def read(p):return p.read_text(encoding='utf8')
 def save(p,s):p.write_text(s,encoding='utf8');return p
 def make(name):
+ target,english=name,name=='english'                    # the same Gate, but it starts in English
+ if english:name='standard'
  slots=16 if name=='standard' else (int(name[5:]) if name.startswith('cache') else 0)
  full=slots or name in ['menu','lean','trim']
  lean=slots or name in ['lean','trim']
- out=d/name;out.mkdir(exist_ok=True)
+ out=d/target;out.mkdir(exist_ok=True)
  def emit(file,s):return save(out/file,s)
  flags=['-mcpu=cortex-a7','-mthumb','-Os','-ffreestanding','-nostdlib','-ffunction-sections','-fdata-sections','-fno-builtin','-fno-exceptions','-DCUBE_HOST','-fstack-usage']
  if name=='standard':flags+=['-DNOVA_PROBE_EXT','-DGATE_UI']
+ if english:flags+=['-DGATE_ENGLISH']
  if not full:flags+=['-DNOVA_NO_S9']
  for folder in [out,here,app/'src',pc,pc/'out',sim,sim/'out',up]:flags+=['-I',str(folder)]
  def run(args):return sp.check_output([cc,*args],text=True)
@@ -108,7 +111,7 @@ def make(name):
   for x in 'gd_font_service gd_worker gd_ui_msg_hook gd_runtime_init'.split():assert x in sy,x
   for x in 'nm_items nm_values nm_s9_rows gdart asset_blob_s9 F_S9P_g core_menu_draw ui_topbar F_XS_g zh_pool'.split():assert x not in sy,x
  used=[sy['__img_end']-0x5380000,sy['__bss_end']-sy['__bss_start'],sy['__far_end']-sy['__far_start']]
- report=dict(case=name,link=tag,used=used,left=[cap-u for cap,u in zip([0x650c0,0xaf40,0x40000],used)])
+ report=dict(case=target,link=tag,used=used,left=[cap-u for cap,u in zip([0x650c0,0xaf40,0x40000],used)])
  if slots:
   assert tag=='layout' and sy['__cache_start']>=sy['__img_end'] and sy['__cache_end']<=sy['__bss_start']
   report['scratch']=sy['__cache_end']-sy['__cache_start']

@@ -24,7 +24,7 @@
 ## 2. User Deployment Workflows
 
 ### Option 0 — Easiest for Windows Users (Recommended)
-Direct the user to download **`Gate-Toolbox-1.2-win64.zip`** from GitHub Releases, unpack completely, and launch `Gate Toolbox.exe`. It provides a full offline GUI (`127.0.0.1`) for:
+Look at GitHub Releases first: if there is a **`Gate-Toolbox-1.2-win64.zip`**, direct the user to it (unpack completely, launch `Gate Toolbox.exe`). On 2027-01-02 the newest release was still `v1.0.0` with Gate 1.0; then run the toolbox from the source tree, as shown below. It provides a full offline GUI (`127.0.0.1`) for:
 - Daily SD updates & rollback (`BACKUP_LDR`) + foolproof beginner walkthroughs & Gate 1.2 key guide
 - Guided RAM & Flash first-time setup
 - Live SD card LUT manager (inspect existing `MYLUTS.BIN` + root/`\LUTS\` `.CUB`/`.VLT` files, 1-click remove or lossless append preserving card-only LUTs & GBOX covers!)
@@ -33,7 +33,9 @@ Direct the user to download **`Gate-Toolbox-1.2-win64.zip`** from GitHub Release
 - Shareable Custom Firmware Packages (`.zip`, dual-compatible with mobile **「片门 GATE」**)
 - Diagnostics viewer (`PROBE.TXT`)
 
-If running the toolbox from a cloned source tree (no ARM GCC required — it automatically falls back to `dist/gate-1.2/G100DLDR.BIN`):
+**Ask which language the user wants on the camera.** There are two editions with the same features: `dist/gate-1.2-en/` (starts in English, English LUT and sound names) and `dist/gate-1.2/` (Chinese). In the toolbox it is "Words on the camera" on the first page. In the commands below replace `gate-1.2` by `gate-1.2-en` for the English one.
+
+Running the toolbox from a cloned source tree (no ARM GCC required — it takes the firmware from `dist/`):
 ```powershell
 python -m pip install -r toolbox/requirements.txt
 python -B toolbox/gate_toolbox.py
@@ -158,7 +160,9 @@ If asked to modify code in this repo:
 5. **Keep `port/installer/flash_manifest.json` `packages` hashes (`key`/`loader`/`restore`) untouched**; `app_assets` point to `dist/gate-1.2/`; update their size and SHA-256 (and the one in `test_installer.py`) with every new build, so that it stays 19/19 PASS. `dist/gate-1.1/` stays for going back.
 6. **The materials of the menu:** after a change of a row, page or theme name, or of the words on the strap (`PLATE` in the script), run `python -B tools/gate_skin.py dist/gate-1.2/GATESKIN.BIN`. The sixteen pictures of 创意拍法 come from `design/shots/*.jpg` (`tools/gate_shots.py` packs them, `design/shots/scenes.py` draws them). The script reads pictures and fonts of the app 片门 GATE, which are **not** in this repository, so only the author can run it; anybody else leaves `GATESKIN.BIN` as it is (a missing letter falls back to the built-in font). It also writes `sim/gate_charms.inc`: if that changes, build the firmware again. **`GATESKIN.BIN` is the same file in `gate-on-g100`; copy it there.**
 7. **The UI files are shared with `gate-on-g100`** (`sim/gate_*`, `pick_g100d.inc`, `my_luts.inc`, `feat_g100d.c`): bring a change over and run the tests of both. Model differences stand behind `G100_MODEL`.
-8. **Mandatory verification before shipping any change:**
-   - Firmware changes: `python -B port/developer/s9_bridge/arm.py standard` + `python -B port/developer/tests/run.py standard` (110/110 PASS, longest tick stretch < 6.0 M instructions).
-   - Toolbox changes: `python -B toolbox/tests/test_toolbox.py` (35/35 PASS) + `node --check toolbox/web/app.js`.
+8. **Two editions, one source.** Ship both with every build: copy `arm/standard/G100DLDR.BIN` to `dist/gate-1.2/`, then `python -B tools/english.py` makes `dist/gate-1.2-en/` from it and from `arm/english/`. A new LUT, series or shutter sound needs an English name in `tools/english.py`: ASCII, 19 bytes at most, and not the name of a film in `NOVALUTS.BIN`.
+9. **The README is there twice,** `README.md` (English) and `README.zh-CN.md`: change both.
+10. **Mandatory verification before shipping any change:**
+   - Firmware changes: `python -B port/developer/s9_bridge/arm.py standard english` + `python -B port/developer/tests/run.py standard` (116/116 PASS, longest tick stretch < 6.0 M instructions).
+   - Toolbox changes: `python -B toolbox/tests/test_toolbox.py` (38/38 PASS) + `node --check toolbox/web/app.js`.
    - Installer changes: `python -B port/installer/tests/test_installer.py` (19/19 PASS).

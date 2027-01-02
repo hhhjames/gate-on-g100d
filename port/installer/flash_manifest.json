@@ -45,8 +45,8 @@
       "relative_path": "../dist/gate-1.2/G100DLDR.BIN",
       "target_name": "G100DLDR.BIN",
       "version": "Gate 1.2",
-      "size": 369348,
-      "sha256": "34d750d4df94846a0f0fd0d1bcc78b67a5b43a184eb4d2686d1f45f3b8b4a0ac",
+      "size": 369364,
+      "sha256": "6fabad4a84a67638ad01395f0b986bfb87459af530835be3bc1cd39f25318567",
       "required_for_boot": true
     },
     {

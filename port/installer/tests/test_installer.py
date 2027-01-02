@@ -206,7 +206,7 @@ class FlashCardTests(unittest.TestCase):
         manifest = inst.verify_flash_assets()
         self.assertEqual([p["id"] for p in manifest["packages"]], ["key", "loader", "restore"])
         self.assertEqual(manifest["app_assets"][0]["version"], "Gate 1.2")
-        self.assertEqual(manifest["app_assets"][0]["sha256"], "34d750d4df94846a0f0fd0d1bcc78b67a5b43a184eb4d2686d1f45f3b8b4a0ac")
+        self.assertEqual(manifest["app_assets"][0]["sha256"], "6fabad4a84a67638ad01395f0b986bfb87459af530835be3bc1cd39f25318567")
         self.assertTrue(manifest["app_assets"][1]["required_for_boot"] is False)
 
     def test_card_staging_each_step(self):

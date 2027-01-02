@@ -72,10 +72,10 @@ const want = { luts: true, sounds: true, probe: false }
 
 const VIEW = {
   gate() {
-    const c = card(), fw = st.firmware, on = c?.gate, same = on && on.name === fw.name && on.size === fw.size && on.inner === fw.inner
+    const c = card(), fw = st.firmware, on = c?.gate, other = on && on.words !== fw.words, same = on && !other && on.name === fw.name && on.size === fw.size && on.inner === fw.inner
     const done = st.job?.kind === 'update' && st.job.state === 'done'
     const head = !c ? t('插入相机的 SD 卡', 'Insert the SD card of the camera') : !c.camera ? t('这张卡还没在相机里用过', 'This card has not been used in the camera yet') : done ? t('写好了', 'Done')
-      : same ? t(`已经是 ${fw.name}`, `${fw.name} is on the card`) : on ? t(`更新到 ${fw.name}`, `Update to ${fw.name}`) : t(`把 ${fw.name} 写进卡里`, `Put ${fw.name} on the card`)
+      : same ? t(`已经是 ${fw.name}`, `${fw.name} is on the card`) : other && on.name === fw.name ? (fw.words === 'en' ? t(`换成英文版 ${fw.name}`, `Change to the English edition of ${fw.name}`) : t(`换成中文版 ${fw.name}`, `Change to the Chinese edition of ${fw.name}`)) : on ? t(`更新到 ${fw.name}`, `Update to ${fw.name}`) : t(`把 ${fw.name} 写进卡里`, `Put ${fw.name} on the card`)
     const text = !c ? t('关机取卡，插进读卡器。这里会自己认出来。', 'Switch the camera off, take the card out and put it in a card reader. It shows up here by itself.')
       : !c.camera ? t('先在相机里格式化，拍一张照片，再插回来。', 'Format it in the camera, take a photo, then bring it back.')
         : done ? t('弹出卡，插回相机开机，顶部会显示“Gate 已就绪”。', 'Eject the card, put it back and switch the camera on. The top of the screen says that Gate is ready.')
@@ -88,6 +88,8 @@ const VIEW = {
         <li>${tick('w-sounds', want.sounds, t('我的快门声', 'My shutter sounds'))}</li>
         <li>${tick('w-probe', want.probe, t('下次开机写一份诊断', 'Write a report at the next start'), t('开机会多等几秒，写进 PROBE.TXT', 'The start takes a few seconds longer; it goes to PROBE.TXT'))}</li>
       </ul>
+      <div class="line words"><span>${t('相机上的文字', 'Words on the camera')}</span><div class="chips"><button data-words="zh" aria-pressed="${st.words === 'zh'}">中文</button><button data-words="en" aria-pressed="${st.words === 'en'}">English</button></div></div>
+      ${other && !done ? `<p>${t('换语言版本后，自带 LUT 的名字也跟着换：收进片匣的和调过数值的那几款，要重新设一次。', 'The LUTs that come with Gate are called differently in the two editions: those in your case, and the values you gave them, have to be set once more.')}</p>` : ''}
       <div class="line"><button class="go" data-do="update" ${ready() && !working() ? '' : 'disabled'}>${same || done ? t('重新写入', 'Write again') : t('写入 SD 卡', 'Write to the card')}</button>
       ${done && c ? `<button class="act" data-eject>${t('弹出 SD 卡', 'Eject the card')}</button>` : ''}</div>
       ${logs('update')}</div><figure><img src="${t('screen.jpg', 'screen_en.jpg')}" alt="${t('Gate 在相机上的选片页', 'The film page of Gate on the camera')}"></figure></div>
@@ -623,14 +625,15 @@ async function settle() {
 let seen = ''
 async function news() {
   try {
-    const s = await ask('state')
+    let s = await ask('state')
     if (st?.job && s.job && st.job.at !== undefined && s.job.id === st.job.id) s.job.at = st.job.at
     if (!st && s.lang) lang = s.lang
+    else if (!st) { await call('lang', { lang }); s = await ask('state') }          // the camera speaks the language of this window until something else is chosen
     const first = !st
     st = s
     if (first) { ended = s.job?.id; if (s.pack) want.luts = want.sounds = false }
     if (!s.cards.some(c => c.root === root)) root = (s.cards.find(c => c.camera) || s.cards[0] || { root: '' }).root
-    const now = JSON.stringify([s.cards.map(c => [c.root, c.camera, c.gate, c.paused, c.previous, c.probe, c.before]), s.job, root, s.luts, s.assets, s.pack])
+    const now = JSON.stringify([s.cards.map(c => [c.root, c.camera, c.gate, c.paused, c.previous, c.probe, c.before]), s.job, root, s.luts, s.assets, s.pack, s.words])
     if (first) { rail(); show() }
     else if (now !== seen) {
       side()
@@ -728,7 +731,8 @@ document.addEventListener('click', run(async ev => {
   if (!b || b.disabled) return
   const d = b.dataset, id = b.closest('li[data-id]')?.dataset.id
   if (d.page) { $('#toast').className = ''; page = d.page; sound = luts = null; pk.list = null; if (pk.view === 'open') pk.view = 'list'; rail(); show(); $('#main').focus({ preventScroll: true }) }
-  else if (b.id === 'lang') { lang = lang === 'zh' ? 'en' : 'zh'; await call('lang', { lang }); rail(); show(true) }
+  else if (b.id === 'lang') { lang = lang === 'zh' ? 'en' : 'zh'; await call('lang', { lang }); st = { ...st, ...await ask('state') }; rail(); show(true) }
+  else if (d.words) { await call('words', { words: d.words }); st = { ...st, ...await ask('state') }; sound = luts = null; show(true) }
   else if ('eject' in d) toast((await call('eject', { root })).out ? t('可以拔卡了', 'You can take the card out') : t('没能自动弹出，请用系统托盘的“安全删除硬件”', 'Please use “Safely Remove Hardware” of Windows'), false)
   else if (d.sure) twice(b, () => start('flash', { root, step: d.sure }))
   else if (d.flash) {

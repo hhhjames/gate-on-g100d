@@ -939,7 +939,9 @@ static void nova_task(u32 exinf)
     g_init(g_band_buf);
     feat_init();
     if (cfg_load_result <= 0) {
+#ifndef GATE_ENGLISH         /* the English edition keeps the default of feat_defaults() */
         cfg.lang = 0;        /* Default: 简体中文 (preserved if NOVA.CFG was loaded) */
+#endif
         cfg.open_combo = 1;  /* Default: Hold DISP. */
     }
     i18n_init();

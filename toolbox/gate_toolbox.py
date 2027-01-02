@@ -31,6 +31,7 @@ INSTALLER = TOP / 'port' / 'installer'
 sys.path[:0] = [str(HERE), str(TOP / 'tools'), str(INSTALLER)]
 
 import card  # noqa: E402
+import english  # noqa: E402
 import luts  # noqa: E402
 from card import Stop  # noqa: E402
 
@@ -73,17 +74,34 @@ def remember(**new):
 RELEASE = TOP / 'dist' / 'gate-1.2'                   # in the source tree; a release of the toolbox has the same files in firmware/
 
 
+def words():
+    """The language of the camera, 'zh' or 'en': there is an edition for each. Until the user chooses, it is the one of the window."""
+    c = config()
+    return 'en' if (c.get('words') or c.get('lang')) == 'en' else 'zh'
+
+
+def word(text):
+    """One of our own names in the language of the camera."""
+    return english.name(text) if words() == 'en' else text
+
+
+def editions(*built):
+    """Where the files of the chosen edition are: in a release, in the source tree, and what was built last."""
+    en = words() == 'en'
+    return [HERE / 'firmware' / 'en' if en else HERE / 'firmware', *built, RELEASE.with_name(RELEASE.name + '-en') if en else RELEASE]
+
+
 def firmware():
     """The folder with G100DLDR.BIN: in a release firmware/, in the source tree what was built last, or the one in dist."""
-    for d in (HERE / 'firmware', TOP / 'port' / 'developer' / 's9_bridge' / 'arm' / 'standard', RELEASE):
+    for d in editions(TOP / 'port' / 'developer' / 's9_bridge' / 'arm' / ('english' if words() == 'en' else 'standard')):
         if card.version_of(d / card.LOADER):
             return d
     raise Stop('工具箱里没有固件。请重新下载完整的发布包。', 'The toolbox has no firmware in it. Please download the whole release again.')
 
 
 def bundled(name):
-    """A file that goes with the firmware, or None."""
-    return next((d / name for d in (HERE / 'firmware', RELEASE) if (d / name).is_file()), None)
+    """A file that goes with the firmware, or None. What is the same in both editions is there once in a release."""
+    return next((d / name for d in (*editions(), HERE / 'firmware') if (d / name).is_file()), None)
 
 
 def novaluts():
@@ -184,7 +202,12 @@ def write_card(job, root, files, probe=False, pack=None):
     if 'luts' in files:
         src_luts = own_myluts() or default_myluts()
         if src_luts:
-            todo.append((src_luts, 'MYLUTS.BIN', '' if src_luts == DATA / 'MYLUTS.BIN' else '内置 112 款 LUT'))
+            note = '' if src_luts == DATA / 'MYLUTS.BIN' else '内置 112 款 LUT'
+            if words() == 'en':                      # packed earlier, for the other edition perhaps
+                (DATA / 'packing').mkdir(exist_ok=True)
+                (DATA / 'packing' / 'MYLUTS.BIN').write_bytes(english.luts(src_luts.read_bytes()))
+                src_luts = DATA / 'packing' / 'MYLUTS.BIN'
+            todo.append((src_luts, 'MYLUTS.BIN', note))
     if 'sounds' in files:
         make_sounds()
         todo.append((DATA / 'SHUTTER.SND', 'SHUTTER.SND', ''))
@@ -197,7 +220,7 @@ def write_card(job, root, files, probe=False, pack=None):
         if name in dict(card.LOOKS):
             card.keep_look(root, name, a)
         card.copy(a, root / name)
-        job.say(f'{name} 已写入并校验' + (f'（{note}）' if note else ''), f'{name} written and checked' + (f' ({note})' if note else ''))
+        job.say(f'{name} 已写入并校验' + (f'（{note}）' if note else ''), f'{name} written and checked' + (f' ({"the 112 LUTs of Gate" if "内置" in note else note})' if note else ''))
     if 'gate' in files and (root / card.OFF).is_file():
         (root / card.BACKUP).mkdir(exist_ok=True)
         os.replace(root / card.OFF, root / card.BACKUP / card.OFF)
@@ -220,7 +243,7 @@ def sounds():
     global _sounds
     if _sounds is None:
         import sounds as module
-        _sounds = module.Library(DATA / 'sounds')
+        _sounds = module.Library(DATA / 'sounds', word)
     return _sounds
 
 
@@ -306,6 +329,8 @@ def make_luts(job, out, only=None):
     p.stdout.close()
     if p.wait() or not out.is_file():
         raise Stop(f'没有做成：{last}', f'It did not work: {last}')
+    if words() == 'en':
+        out.write_bytes(english.luts(out.read_bytes()))
     return done
 
 
@@ -606,7 +631,7 @@ def state(_, __):
     fw = firmware() / card.LOADER
     own_luts, def_luts = bool(own_myluts()), bool(default_myluts())
     return {'version': VERSION, 'firmware': card.version_of(fw), 'cards': card.cards(), 'job': Job.view(), 'assets': bool(assets()), 'assetsFolder': str(DATA / 'flash_assets'),
-            'luts': own_luts or def_luts, 'ownLuts': own_luts, 'defaultLuts': def_luts, 'lang': config().get('lang'), 'pack': config().get('pack') or '', 'author': config().get('author') or '', 'appLink': bool(APP_LINK)}
+            'luts': own_luts or def_luts, 'ownLuts': own_luts, 'defaultLuts': def_luts, 'lang': config().get('lang'), 'words': words(), 'pack': config().get('pack') or '', 'author': config().get('author') or '', 'appLink': bool(APP_LINK)}
 
 
 def sound_list(_=None, __=None):
@@ -669,7 +694,7 @@ def _install_bundled_pack(pack_zip, zh_missing, en_missing):
     for p in (pack_zip.parent / 'tables').glob('*.tab'):    # worked out beforehand: nobody has to wait for them
         if not (DATA / 'cache' / p.name).is_file():
             shutil.copyfile(p, DATA / 'cache' / p.name)
-    added, there = shelf().add_zip(pack_zip)
+    added, there = shelf().add_zip(pack_zip, word=word)
     return {**lut_list(), 'added': added, 'there': there}
 
 
@@ -712,6 +737,11 @@ def language(q, _):
     return {}
 
 
+def camera_words(q, _):
+    remember(words='en' if q.get('words') == 'en' else 'zh')
+    return {}
+
+
 def cancel(_, __):
     if Job.now:
         Job.now.cancel = True
@@ -743,7 +773,7 @@ API = {
     ('POST', 'flash'): lambda q, b: Job.start('flash', flash_card, ROOT(q), {'key': 'key', 'loader': 'loader', 'restore': 'restore'}[q['step']]),
     ('POST', 'usb'): lambda q, b: Job.start('usb', usb_step, {'key': 'key', 'ram': 'ram', 'undo': 'undo'}[q['what']], max(0, min(120, int(q.get('settle', 90))))),
     ('GET', 'usb'): lambda q, b: {'there': usb_present()},
-    ('POST', 'cancel'): cancel, ('POST', 'lang'): language, ('POST', 'folder'): show_folder,
+    ('POST', 'cancel'): cancel, ('POST', 'lang'): language, ('POST', 'words'): camera_words, ('POST', 'folder'): show_folder,
 }
 
 

@@ -24,7 +24,7 @@ static int ref_is(const film_ref *a, const film_ref *b) { return a->look == b->l
 static int ref_id(const film_ref *r)                 /* -1: not on this card */
 {
     if (!r->lut[0]) return r->look <= look_count() ? r->look : -1;
-    for (int i = 0; i < n_luts; i++) if (s_eq(lut_name[i], r->lut)) return CAN_LUT + i;
+    for (int i = n_luts; i-- > 0;) if (s_eq(lut_name[i], r->lut)) return CAN_LUT + i;      /* from the end: a LUT of the user may be called like a built-in one */
     return -1;
 }
 

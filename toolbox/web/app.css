@@ -49,6 +49,8 @@ p b, li b { color: var(--ink); font-weight: 500 }
 
 .hero { display: grid; grid-template-columns: minmax(0, 1fr) 430px; gap: 40px; align-items: center; max-width: 960px }
 .hero img { width: 100%; border-radius: 10px; display: block; box-shadow: 0 0 0 7px #000, 0 0 0 8px rgba(243, 244, 239, .16), 0 18px 40px rgba(0, 0, 0, .5) }
+.words { color: var(--mid); margin-bottom: 20px }
+.words .chips { margin-top: 0 }
 .with { list-style: none; padding: 0; margin: 20px 0 24px }
 .with li { padding: 4px 0 }
 label.tick { display: inline-flex; gap: 11px; align-items: flex-start; cursor: pointer }

@@ -11,9 +11,17 @@ New files: `src/key_scan.inc` (keys), `s9_bridge/sim/quick_g100d.inc` (quick bar
 ## V0.914 mod 14 / Gate 1.2 + Gate Toolbox 1.7 (2027-01-01, `standard` only)
 
 A new interface on both levels, 16 famous film stocks more, and materials for the menu from the card. Checked in the emulated camera:
-**164 / 164 automated tests** (110 firmware, 35 toolbox, 19 installer). **Not yet tried on a real camera**; the boot, the hooks and the
+**173 / 173 automated tests** (116 firmware, 38 toolbox, 19 installer). **Not yet tried on a real camera**; the boot, the hooks and the
 installer are those of Gate 1.1.
 
+- **An English edition (2027-01-02, `dist/gate-1.2-en/`):** the same Gate, built with `-DGATE_ENGLISH`, that starts in English, with English names for the
+  14 series and 112 LUTs and for the shutter sounds. `tools/english.py` holds the names and makes the folder; the colour tables and boxes are the same
+  bytes. The edition keeps its language in `NOVA.CFG` under a key of its own (`language=`), so a card that was used with the Chinese edition starts
+  in English, and the other way round. Favourites and values of the pack are stored by name and start again after a change of edition.
+- **Two LUTs with the same name:** after a restart, and in the case, Gate now finds the one of the user's pack. Before, `CineStill 800T` of the pack
+  could come back as the built-in film of that name.
+- **Toolbox:** "Words on the camera" chooses the edition; until then it follows the language of the window. Our own names are written in that language.
+- **README** in English and Chinese, one file each.
 - **Choosing a film happens on the picture itself (`gate_films.inc`, `gate_g100d.inc`, `gate_main.c`):** no gradient, no panel, no frame round
   the name. One narrow line of series names along the top (the one in use in the middle and larger), the films of the series on the left, the
   parameters along the lower edge in the same letters. About 13 % of the picture is covered (56 % in 1.1).

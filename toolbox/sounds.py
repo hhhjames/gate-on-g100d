@@ -51,8 +51,8 @@ def peaks(whole, n=160):
 class Library:
     """data/sounds: library.json and, for sounds of the user, the piece of the recording as it was."""
 
-    def __init__(self, folder):
-        self.dir = folder
+    def __init__(self, folder, word=str):
+        self.dir, self.word = folder, word           # word: what a sound that came with Gate is called in the language of the camera
         self.dir.mkdir(parents=True, exist_ok=True)
         self.file = folder / 'library.json'
         self.made = {}
@@ -91,7 +91,10 @@ class Library:
         items = [i for i in self.items if ids is None or i['id'] in ids]
         if not items:
             raise Stop('一个声音也没有。', 'There is no sound to write.')
-        return ms.pack([(i['name'], *self.ready(i)) for i in items])
+        return ms.pack([(self.called(i), *self.ready(i)) for i in items])
+
+    def called(self, i):
+        return self.word(i['name']) if 'own' in i or 'more' in i else i['name']
 
     def parts(self, i):
         return dict(zip(PARTS, ms.unpack(ms.pack([(i['name'], *self.ready(i))]))[0][1]))
@@ -100,7 +103,7 @@ class Library:
         out = []
         for i in self.items:
             p = self.parts(i)
-            out.append({'id': i['id'], 'name': i['name'], 'own': 'own' in i, 'mine': 'own' not in i and 'more' not in i, 'speaker': i['speaker'], 'peaks': peaks(p['whole']),
+            out.append({'id': i['id'], 'name': self.called(i), 'own': 'own' in i, 'mine': 'own' not in i and 'more' not in i, 'speaker': i['speaker'], 'peaks': peaks(p['whole']),
                         'ms': {k: round(len(v) / 48) for k, v in p.items()}})
         return out
 
@@ -147,7 +150,7 @@ class Library:
     def more(self):
         """Recordings of other cameras that are here, but not in the list."""
         have = {i.get('more') for i in self.items}
-        return [{'n': n, 'name': name} for n, (name, _) in enumerate(ms.MORE) if n not in have]
+        return [{'n': n, 'name': self.word(name)} for n, (name, _) in enumerate(ms.MORE) if n not in have]
 
     def add_more(self, n):
         if n not in {m['n'] for m in self.more()}:

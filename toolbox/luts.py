@@ -230,8 +230,8 @@ class Shelf:
         to.write_bytes(body)
         return to
 
-    def add_zip(self, source, name=''):
-        """(added, there already). A film that is on the shelf is not put there twice."""
+    def add_zip(self, source, name='', word=str):
+        """(added, there already). A film that is on the shelf is not put there twice. word: what a series or a LUT is called here."""
         with Archive(source) as z:
             pack, films = z.sheet()
             luts = z.luts()
@@ -262,7 +262,7 @@ class Shelf:
                 have.add(sha)
                 title = file_name(in_camera(f['title'], f['about'])) if f and not own else ''        # one of our packages: named for the camera already
                 group = file_name(f['drawer'] if f and not own else at.parent.name if len(at.parts) > 1 else Path(name).stem) or '我的 LUT'
-                stem, k = title or file_name(at.stem) or 'LUT', 2
+                group, stem, k = word(group), word(title or file_name(at.stem) or 'LUT'), 2
                 to = self.path(f'{group}/{stem}{at.suffix.lower()}')
                 while to.exists():
                     to, k = self.path(f'{group}/{stem} {k}{at.suffix.lower()}'), k + 1

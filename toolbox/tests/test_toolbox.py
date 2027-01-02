@@ -30,6 +30,7 @@ import numpy as np  # noqa: E402
 import card  # noqa: E402
 import gate_toolbox as tb  # noqa: E402
 import luts  # noqa: E402
+import make_sound  # noqa: E402
 import packs  # noqa: E402
 
 KEY = 'k'
@@ -664,6 +665,56 @@ class Packages(Base):
         data = self.made(self.make(luts=[s + n + '.cube' for n in ('Kodak Portra 400 VC warm', 'Kodak Portra 400 VC cold', 'a b c', '一二三四五六七八')], name='长' * 50, note='注' * 200))
         self.app(data)
         self.assertEqual(sorted(l['name'] for l in call('packs/open', body=data)['luts']), ['Kodak Portra 400 2', 'Kodak Portra 400 VC', 'a b c', '一二三四五六'])
+
+
+
+class English(Base):
+    def setUp(self):
+        super().setUp()
+        empty_shelf()
+        self.addCleanup(tb.remember, words='', lang='zh')
+
+    def test_the_edition_follows_the_window_until_it_is_chosen(self):
+        tb.remember(words='', lang='zh')
+        self.assertEqual((call('state', 'GET')['words'], call('state', 'GET')['firmware']['words']), ('zh', 'zh'))
+        call('lang', lang='en')
+        self.assertEqual((call('state', 'GET')['words'], call('state', 'GET')['firmware']['words']), ('en', 'en'))
+        call('words', words='zh')
+        self.assertEqual((call('state', 'GET')['lang'], call('state', 'GET')['firmware']['words']), ('en', 'zh'))
+
+    def test_the_english_edition_onto_a_card_and_back(self):
+        zh, en = tb.RELEASE, tb.RELEASE.with_name(tb.RELEASE.name + '-en')
+        for words, where in (('en', en), ('zh', zh)):
+            call('words', words=words)
+            self.assertEqual(job('update', root=CARD, files='gate,luts,sounds')['state'], 'done')
+            f = files(CARD)
+            for n in (card.LOADER, 'MYLUTS.BIN', 'NOVALUTS.BIN', 'GATESKIN.BIN'):
+                self.assertEqual(f[n], (where / n).read_bytes(), (words, n))
+            self.assertEqual(call('state', 'GET')['cards'][0]['gate']['words'], words)
+            if words == 'en':
+                self.assertNotEqual(f['MYLUTS.BIN'], (zh / 'MYLUTS.BIN').read_bytes())
+                self.assertEqual([n for n, _ in make_sound.unpack((CARD / 'SHUTTER.SND').read_bytes())], ['Leica M11', 'Leica M11 Short', 'Hasselblad 500C', 'Leaf Shutter'])
+                self.assertIn('Nikon Z f', [m['name'] for m in call('sounds', 'GET')['more']])
+
+    def test_our_luts_have_english_names_and_others_keep_theirs(self):
+        call('words', words='en')
+        r = call('luts/world')
+        names = [l['name'] for g in r['groups'] for l in g['luts']]
+        self.assertEqual((len(names), len(set(names))), (112, 112))
+        self.assertTrue(all(x.isascii() for x in names + [g['name'] for g in r['groups']]), names)
+        self.assertTrue({'Velvia 50', 'Kodak ColorPlus 200', 'Ontario'} <= set(names))
+        empty_shelf()
+        call('words', words='zh')                    # put on the shelf and packed in Chinese, written in English
+        call('luts/films')
+        self.assertTrue(call('luts/add', body=WARM, name='我的黄昏.cube', group='日常')['ok'])
+        self.assertEqual(job('luts/pack')['state'], 'done')
+        call('words', words='en')
+        self.assertEqual(job('update', root=CARD, files='gate,luts')['state'], 'done')
+        was, now = luts.parse_raw((TMP / 'data' / 'MYLUTS.BIN').read_bytes()), luts.parse_raw((CARD / 'MYLUTS.BIN').read_bytes())
+        self.assertEqual([(e['tables'], e['box'], e['big'], e['tone']) for e in was], [(e['tables'], e['box'], e['big'], e['tone']) for e in now])
+        self.assertEqual([e['name'] for e in now if not e['name'].isascii()], ['我的黄昏'])
+        self.assertEqual({e['group'] for e in now}, {'Sunny', 'Everyday', 'Instant', 'Night', 'North', 'B&W'})
+        self.assertIn('White Nights', [e['name'] for e in now])
 
 
 class Window(Base):

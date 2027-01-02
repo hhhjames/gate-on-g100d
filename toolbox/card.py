@@ -41,7 +41,7 @@ def version_of(path):
     gate = re.search(rb'Gate \d+\.\d+(?:\.\d+)?', data)
     inner = re.search(rb'V0\.\d+(?: mod \d+)?', data)
     text = lambda m: m.group().decode() if m else ''
-    return {'name': text(gate) or 'NOVA', 'inner': text(inner), 'size': len(data)}
+    return {'name': text(gate) or 'NOVA', 'inner': text(inner), 'size': len(data), 'words': 'en' if b'\0language\0' in data else 'zh'}         # the English edition keeps its language under a key of its own
 
 
 def drives():

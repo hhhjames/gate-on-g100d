@@ -1192,7 +1192,15 @@ void feat_screenshot(void)
     X(cm_s0,-100,100) X(cm_s1,-100,100) X(cm_s2,-100,100) X(cm_s3,-100,100) X(cm_s4,-100,100) X(cm_s5,-100,100) X(cm_s6,-100,100) X(cm_s7,-100,100) \
     X(film_var,0,4) X(grain,0,4) X(grain_type,0,1) X(lmonod,0,1) X(sscan_hz,2400,100000) X(cm_h0,-24,24) X(cm_h1,-24,24) X(cm_h2,-24,24) X(cm_h3,-24,24) X(cm_h4,-24,24) X(cm_h5,-24,24) X(cm_h6,-24,24) X(cm_h7,-24,24) \
     X(lut,0,MAXLUT) X(live,0,1) X(texture,0,3) X(cinelike,0,1) X(alc_off,0,1) X(ecm,0,1) X(cam_accent,0,5) \
-    X(vq,0,3) X(open_gate,0,1) X(c24,0,3) X(sscan,0,1) X(lang,0,1)
+    X(vq,0,3) X(open_gate,0,1) X(c24,0,3) X(sscan,0,1) LANG_ZH(X)
+/* The language under a key of its own in each edition: a card that was used with the other edition starts in the language of this one. */
+#ifdef GATE_ENGLISH
+#define LANG_ZH(X)
+#define LANG_EN(X) X(language, cfg.lang, 0, 1, 1)
+#else
+#define LANG_ZH(X) X(lang,0,1)
+#define LANG_EN(X)
+#endif
 extern int og_uv; void og_uv_changed(void);
 /* settings that are not fields of cfg: {key, variable, min, max, default} */
 #ifdef GATE_UI
@@ -1210,7 +1218,7 @@ extern int g100_shape, g100_open_key;
 #define GATE_ITEMS(X)
 #define GATE_CFG 0
 #endif
-#define EXTRA_ITEMS(X) GATE_ITEMS(X) X(touch_ctl, menu_touch_on, 0, 1, 1) X(og_uv, og_uv, 0, 1, 0) X(webcam_hud, ucam_hud_on, 0, 1, 0) \
+#define EXTRA_ITEMS(X) LANG_EN(X) GATE_ITEMS(X) X(touch_ctl, menu_touch_on, 0, 1, 1) X(og_uv, og_uv, 0, 1, 0) X(webcam_hud, ucam_hud_on, 0, 1, 0) \
     X(lut_opacity, ui_lut_strength, 0, 100, 100) X(film_wb, film_wb_on, 0, 1, 1) X(wb_ab, wb_shift_ab, -12, 12, 0) X(wb_gm, wb_shift_gm, -12, 12, 0) \
     X(hdf, hdf_level, 0, 3, 0) X(halation, hal_level, 0, 2, 0) X(efc_unlock, efc_unlock, 0, 1, 0) X(livend, livend_mode, 0, 6, 0) X(quick_bar, quick_first, 0, 1, 1) X(still_lut17, still_lut17, 0, 1, 0) X(trig_mode, nova_trig_mode, 0, 1, 0)
 static config cfg_def;                                    /* the defaults, for out-of-range values */
@@ -1378,7 +1386,7 @@ static void cfg_parse(char *buf)
     }
     if (cfg.look > look_count()) cfg.look = 0;
     if (cfg.lut > 0 && lutname[0]) {                                     /* same LUT as before, wherever it is in today's list */
-        if (cfg.lut > n_luts || !name19(lut_name[cfg.lut - 1], lutname)) { int f = 0; for (int i = 0; i < n_luts && !f; i++) if (name19(lut_name[i], lutname)) f = i + 1; cfg.lut = f; }
+        if (cfg.lut > n_luts || !name19(lut_name[cfg.lut - 1], lutname)) { int f = 0; for (int i = n_luts; i-- > 0 && !f;) if (name19(lut_name[i], lutname)) f = i + 1; cfg.lut = f; }        /* the user's own come last */
     }
     if (cfg.lut > n_luts) cfg.lut = 0;
 }
