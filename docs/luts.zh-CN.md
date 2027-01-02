@@ -4,10 +4,26 @@
 
 **145 款风格，14 个系列。** 其中 102 款在卡上的 `MYLUTS.BIN` 里，43 款是固件自带的。同一款胶片只出现一次。
 
-<p align="center"><img src="media/looks.jpg" alt="同一条街：原图和十一款风格" width="100%" /></p>
+<p align="center"><img src="media/looks.jpg" alt="同一张照片：原图和十一款风格" width="100%" /></p>
 
 > [!NOTE]
 > 这些是按照各款胶片和相机为人熟知的样子，专门给这台相机调的风格，不是测量或复制来的。名字只用来说明风格。
+
+照片都由作者拍摄，颜色用固件里的同一张色彩表算出，和相机直出会有细小的差别。这是没有套胶片的原图：
+
+<table>
+  <tr>
+    <td width="25%"><img src="media/looks/0-road.jpg" alt="山路" width="100%" /><br /><sub>山路</sub></td>
+    <td width="25%"><img src="media/looks/0-wall.jpg" alt="红砖墙" width="100%" /><br /><sub>红砖墙</sub></td>
+    <td width="25%"><img src="media/looks/0-golf.jpg" alt="旧车" width="100%" /><br /><sub>旧车</sub></td>
+    <td width="25%"><img src="media/looks/0-apples.jpg" alt="苹果" width="100%" /><br /><sub>苹果</sub></td>
+  </tr>
+  <tr>
+    <td width="25%"><img src="media/looks/0-lake.jpg" alt="水库" width="100%" /><br /><sub>水库</sub></td>
+    <td width="25%"><img src="media/looks/0-chair.jpg" alt="湖边的椅子" width="100%" /><br /><sub>湖边的椅子</sub></td>
+    <td width="25%"><img src="media/looks/0-ridge.jpg" alt="雪山" width="100%" /><br /><sub>雪山</sub></td>
+  </tr>
+</table>
 
 ## 盒面
 
@@ -20,6 +36,15 @@
 名字后面是它的样子。没有说明的是固件自带的经典胶片和相机格调。相机上会省掉和系列重复的厂名，「柯达 CP200」显示成「CP200」。
 
 ### LUMIX
+
+<table>
+  <tr>
+    <td width="25%"><img src="media/looks/lumix-1.jpg" alt="安大略湖" width="100%" /><br /><sub>安大略湖</sub></td>
+    <td width="25%"><img src="media/looks/lumix-2.jpg" alt="落日蓝调" width="100%" /><br /><sub>落日蓝调</sub></td>
+    <td width="25%"><img src="media/looks/lumix-3.jpg" alt="雨伞微凉" width="100%" /><br /><sub>雨伞微凉</sub></td>
+    <td width="25%"><img src="media/looks/lumix-4.jpg" alt="夏日糖果" width="100%" /><br /><sub>夏日糖果</sub></td>
+  </tr>
+</table>
 
 | 名字 | 样子 |
 |---|---|
@@ -39,6 +64,15 @@
 
 ### 柯达
 
+<table>
+  <tr>
+    <td width="25%"><img src="media/looks/kodak-1.jpg" alt="Gold 200" width="100%" /><br /><sub>Gold 200</sub></td>
+    <td width="25%"><img src="media/looks/kodak-2.jpg" alt="Portra 400" width="100%" /><br /><sub>Portra 400</sub></td>
+    <td width="25%"><img src="media/looks/kodak-3.jpg" alt="柯达克罗姆 64" width="100%" /><br /><sub>柯达克罗姆 64</sub></td>
+    <td width="25%"><img src="media/looks/kodak-4.jpg" alt="柯达 CP200" width="100%" /><br /><sub>柯达 CP200</sub></td>
+  </tr>
+</table>
+
 | 名字 | 样子 |
 |---|---|
 | **柯达克罗姆 64** | 厚实的红，奶油色的阳光，沉稳耐看 |
@@ -49,6 +83,15 @@
 固件自带：Portra 400、Portra 160、Portra 800、Ektar 100、Gold 200、UltraMax 400、Ektachrome E100GX。
 
 ### 富士胶卷
+
+<table>
+  <tr>
+    <td width="25%"><img src="media/looks/fujifilm-1.jpg" alt="富士 Velvia 50" width="100%" /><br /><sub>富士 Velvia 50</sub></td>
+    <td width="25%"><img src="media/looks/fujifilm-2.jpg" alt="Pro 400H" width="100%" /><br /><sub>Pro 400H</sub></td>
+    <td width="25%"><img src="media/looks/fujifilm-3.jpg" alt="Superia 400" width="100%" /><br /><sub>Superia 400</sub></td>
+    <td width="25%"><img src="media/looks/fujifilm-4.jpg" alt="富士 C200" width="100%" /><br /><sub>富士 C200</sub></td>
+  </tr>
+</table>
 
 | 名字 | 样子 |
 |---|---|
@@ -63,6 +106,15 @@
 固件自带：Pro 400H、Reala 100、Superia 400、Superia 1600、Velvia 100、Astia 100F。
 
 ### 富士直出
+
+<table>
+  <tr>
+    <td width="25%"><img src="media/looks/fuji-sim-1.jpg" alt="Classic Neg" width="100%" /><br /><sub>Classic Neg</sub></td>
+    <td width="25%"><img src="media/looks/fuji-sim-2.jpg" alt="Classic Chrome" width="100%" /><br /><sub>Classic Chrome</sub></td>
+    <td width="25%"><img src="media/looks/fuji-sim-3.jpg" alt="怀旧负片 NN" width="100%" /><br /><sub>怀旧负片 NN</sub></td>
+    <td width="25%"><img src="media/looks/fuji-sim-4.jpg" alt="富士 Eterna" width="100%" /><br /><sub>富士 Eterna</sub></td>
+  </tr>
+</table>
 
 | 名字 | 样子 |
 |---|---|
@@ -82,6 +134,15 @@
 
 ### 小众胶卷
 
+<table>
+  <tr>
+    <td width="25%"><img src="media/looks/other-1.jpg" alt="CineStill 400D" width="100%" /><br /><sub>CineStill 400D</sub></td>
+    <td width="25%"><img src="media/looks/other-2.jpg" alt="乐凯 C200" width="100%" /><br /><sub>乐凯 C200</sub></td>
+    <td width="25%"><img src="media/looks/other-3.jpg" alt="哈曼 凤凰 200" width="100%" /><br /><sub>哈曼 凤凰 200</sub></td>
+    <td width="25%"><img src="media/looks/other-4.jpg" alt="Vista 200" width="100%" /><br /><sub>Vista 200</sub></td>
+  </tr>
+</table>
+
 | 名字 | 样子 |
 |---|---|
 | **CineStill 400D** | 日光电影卷：皮肤微红偏暖，晴空青蓝 |
@@ -99,6 +160,14 @@
 
 ### 拍立得
 
+<table>
+  <tr>
+    <td width="25%"><img src="media/looks/instant-1.jpg" alt="宝丽来 SX-70" width="100%" /><br /><sub>宝丽来 SX-70</sub></td>
+    <td width="25%"><img src="media/looks/instant-2.jpg" alt="富士 Instax" width="100%" /><br /><sub>富士 Instax</sub></td>
+    <td width="25%"><img src="media/looks/instant-3.jpg" alt="600 (PX-680)" width="100%" /><br /><sub>600 (PX-680)</sub></td>
+  </tr>
+</table>
+
 | 名字 | 样子 |
 |---|---|
 | **宝丽来 SX-70** | 褪色的青绿暗部，奶油色高光，反差柔 |
@@ -107,6 +176,15 @@
 固件自带：600 (PX-680)、Fuji FP-100C、Polaroid 669。
 
 ### 黑白
+
+<table>
+  <tr>
+    <td width="25%"><img src="media/looks/bw-1.jpg" alt="Tri-X 400" width="100%" /><br /><sub>Tri-X 400</sub></td>
+    <td width="25%"><img src="media/looks/bw-2.jpg" alt="T-MAX 400" width="100%" /><br /><sub>T-MAX 400</sub></td>
+    <td width="25%"><img src="media/looks/bw-3.jpg" alt="罗莱 IR 400" width="100%" /><br /><sub>罗莱 IR 400</sub></td>
+    <td width="25%"><img src="media/looks/bw-4.jpg" alt="乐凯 SHD 100" width="100%" /><br /><sub>乐凯 SHD 100</sub></td>
+  </tr>
+</table>
 
 | 名字 | 样子 |
 |---|---|
@@ -119,6 +197,15 @@
 固件自带：Tri-X 400、T-MAX 400、HP5 Plus、Acros 100、L.Monochrome D。
 
 ### 电影
+
+<table>
+  <tr>
+    <td width="25%"><img src="media/looks/cinema-1.jpg" alt="CineStill 800T" width="100%" /><br /><sub>CineStill 800T</sub></td>
+    <td width="25%"><img src="media/looks/cinema-2.jpg" alt="Vision 2383" width="100%" /><br /><sub>Vision 2383</sub></td>
+    <td width="25%"><img src="media/looks/cinema-3.jpg" alt="花样年华" width="100%" /><br /><sub>花样年华</sub></td>
+    <td width="25%"><img src="media/looks/cinema-4.jpg" alt="韦斯安德森" width="100%" /><br /><sub>韦斯安德森</sub></td>
+  </tr>
+</table>
 
 | 名字 | 样子 |
 |---|---|
@@ -136,6 +223,15 @@
 
 ### 徕卡
 
+<table>
+  <tr>
+    <td width="25%"><img src="media/looks/leica-1.jpg" alt="徕卡 M9 CCD" width="100%" /><br /><sub>徕卡 M9 CCD</sub></td>
+    <td width="25%"><img src="media/looks/leica-2.jpg" alt="徕卡 经典" width="100%" /><br /><sub>徕卡 经典</sub></td>
+    <td width="25%"><img src="media/looks/leica-3.jpg" alt="徕卡 永恒" width="100%" /><br /><sub>徕卡 永恒</sub></td>
+    <td width="25%"><img src="media/looks/leica-4.jpg" alt="徕卡 硒调黑白" width="100%" /><br /><sub>徕卡 硒调黑白</sub></td>
+  </tr>
+</table>
+
 | 名字 | 样子 |
 |---|---|
 | **徕卡 M9 CCD** | 醇厚的深红，沉郁的绿，高光暖白 |
@@ -147,6 +243,15 @@
 
 ### 哈苏
 
+<table>
+  <tr>
+    <td width="25%"><img src="media/looks/hasselblad-1.jpg" alt="哈苏 自然色" width="100%" /><br /><sub>哈苏 自然色</sub></td>
+    <td width="25%"><img src="media/looks/hasselblad-2.jpg" alt="哈苏 鲜艳" width="100%" /><br /><sub>哈苏 鲜艳</sub></td>
+    <td width="25%"><img src="media/looks/hasselblad-3.jpg" alt="哈苏 XPan 彩" width="100%" /><br /><sub>哈苏 XPan 彩</sub></td>
+    <td width="25%"><img src="media/looks/hasselblad-4.jpg" alt="哈苏 XPan 黑白" width="100%" /><br /><sub>哈苏 XPan 黑白</sub></td>
+  </tr>
+</table>
+
 | 名字 | 样子 |
 |---|---|
 | **哈苏 自然色** | 肤色干净，绿色深邃，高光过渡柔顺 |
@@ -156,6 +261,15 @@
 | **哈苏 XPan 黑白** | 橙滤镜黑白：压暗蓝天，突出云和建筑 |
 
 ### 理光 GR
+
+<table>
+  <tr>
+    <td width="25%"><img src="media/looks/gr-1.jpg" alt="GR 正片" width="100%" /><br /><sub>GR 正片</sub></td>
+    <td width="25%"><img src="media/looks/gr-2.jpg" alt="GR 负片" width="100%" /><br /><sub>GR 负片</sub></td>
+    <td width="25%"><img src="media/looks/gr-3.jpg" alt="GR 漂白" width="100%" /><br /><sub>GR 漂白</sub></td>
+    <td width="25%"><img src="media/looks/gr-4.jpg" alt="GR 高对比黑白" width="100%" /><br /><sub>GR 高对比黑白</sub></td>
+  </tr>
+</table>
 
 | 名字 | 样子 |
 |---|---|
@@ -168,6 +282,15 @@
 
 ### 相机直出
 
+<table>
+  <tr>
+    <td width="25%"><img src="media/looks/camera-1.jpg" alt="佳能 人像" width="100%" /><br /><sub>佳能 人像</sub></td>
+    <td width="25%"><img src="media/looks/camera-2.jpg" alt="尼康 RED 影调" width="100%" /><br /><sub>尼康 RED 影调</sub></td>
+    <td width="25%"><img src="media/looks/camera-3.jpg" alt="索尼 FL 胶片" width="100%" /><br /><sub>索尼 FL 胶片</sub></td>
+    <td width="25%"><img src="media/looks/camera-4.jpg" alt="飞思 商业色" width="100%" /><br /><sub>飞思 商业色</sub></td>
+  </tr>
+</table>
+
 | 名字 | 样子 |
 |---|---|
 | **佳能 人像** | 白里透红的肤色，清亮的高光 |
@@ -179,6 +302,15 @@
 | **飞思 商业色** | 白平衡纯净，暗部层次丰富，质感克制 |
 
 ### 摄影师
+
+<table>
+  <tr>
+    <td width="25%"><img src="media/looks/photographers-1.jpg" alt="恩斯特 哈斯" width="100%" /><br /><sub>恩斯特 哈斯</sub></td>
+    <td width="25%"><img src="media/looks/photographers-2.jpg" alt="斯蒂芬 肖尔" width="100%" /><br /><sub>斯蒂芬 肖尔</sub></td>
+    <td width="25%"><img src="media/looks/photographers-3.jpg" alt="森山 挑衅黑白" width="100%" /><br /><sub>森山 挑衅黑白</sub></td>
+    <td width="25%"><img src="media/looks/photographers-4.jpg" alt="格雷格 霓虹" width="100%" /><br /><sub>格雷格 霓虹</sub></td>
+  </tr>
+</table>
 
 | 名字 | 样子 |
 |---|---|
@@ -196,6 +328,15 @@
 | **森山 闪光街拍** | 前景被闪光打亮，背景收进黑里 |
 
 ### 日系
+
+<table>
+  <tr>
+    <td width="25%"><img src="media/looks/japan-1.jpg" alt="滨田英明 蓝" width="100%" /><br /><sub>滨田英明 蓝</sub></td>
+    <td width="25%"><img src="media/looks/japan-2.jpg" alt="川内伦子 微光" width="100%" /><br /><sub>川内伦子 微光</sub></td>
+    <td width="25%"><img src="media/looks/japan-3.jpg" alt="镰仓 夏日" width="100%" /><br /><sub>镰仓 夏日</sub></td>
+    <td width="25%"><img src="media/looks/japan-4.jpg" alt="京都 抹茶雾" width="100%" /><br /><sub>京都 抹茶雾</sub></td>
+  </tr>
+</table>
 
 | 名字 | 样子 |
 |---|---|

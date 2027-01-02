@@ -1,4 +1,4 @@
-"""Pictures of the firmware that was built last, over a drawn landscape (no photograph).
+"""Pictures of the firmware that was built last: over a drawn landscape in the toolbox, over photographs of the author (design/photos) in the documentation.
 
     python make_screen.py           web/screen.jpg and screen_en.jpg, the two the toolbox shows: the Chinese and the English edition
     python make_screen.py --docs    docs/media/*.jpg as well, those of the README and the guide
@@ -83,8 +83,12 @@ def films(cam, lang):
     assert cam.cfg('lut') == want
 
 
-def shot(cam):
-    return cam.screen(look(cam, im)).convert('RGB')
+def photo(name):
+    return Image.open(HERE.parent / 'design' / 'photos' / f'{name}.jpg').convert('RGB')
+
+
+def shot(cam, back='road'):
+    return cam.screen(look(cam, photo(back) if back else im)).convert('RGB')
 
 
 def sheet(pictures, cols, w, gap=12):
@@ -98,7 +102,7 @@ def sheet(pictures, cols, w, gap=12):
 def window(lang):
     cam = camera(lang)
     films(cam, lang)
-    shot(cam).save(HERE / 'web' / ('screen_en.jpg' if lang else 'screen.jpg'), quality=90)
+    shot(cam, None).save(HERE / 'web' / ('screen_en.jpg' if lang else 'screen.jpg'), quality=90)
 
 
 def choosing(lang):
@@ -109,10 +113,10 @@ def choosing(lang):
     cam.dial(1, 2, front=True)
     cam.dial(1, 3)
     cam.run(700)
-    save(shot(cam), 'values', lang)
+    save(shot(cam, 'wall'), 'values', lang)
     cam.tap(SET)
     cam.run(1200)
-    save(shot(cam), 'box', lang)
+    save(shot(cam, 'chair'), 'box', lang)
 
 
 def stand(lang):
@@ -141,7 +145,7 @@ def finder(lang):
     films(cam, lang)
     px = np.frombuffer(bytes(cam.u.mem_read(cam.buffer(), 1024 * 768 * 4)), np.uint32).reshape(768, 1024)
     back = Image.new('RGB', (1024, 768))
-    back.paste(look(cam, im).convert('RGB').resize((1024, 683), Image.LANCZOS), (0, 42))
+    back.paste(look(cam, photo('ridge')).convert('RGB').resize((1024, 683), Image.LANCZOS), (0, 42))
     a = (px & 255)[..., None] / 255
     out = np.stack([px >> 24, px >> 16 & 255, px >> 8 & 255], -1) * a + np.asarray(back) * (1 - a)
     save(Image.fromarray(out.round().astype(np.uint8)), 'finder', lang)
@@ -182,27 +186,60 @@ def font(size):
     return ImageFont.truetype('C:/Windows/Fonts/msyh.ttc', size)
 
 
+# the photograph and the looks that stand for a series in docs/luts; numbers: films that are built in
+SERIES = {
+    'lumix': ('wall', ['安大略湖', '落日蓝调', '雨伞微凉', '夏日糖果']),
+    'kodak': ('road', [10, 4, '柯达克罗姆 64', '柯达 CP200']),
+    'fujifilm': ('wall', ['富士 Velvia 50', 15, 20, '富士 C200']),
+    'fuji-sim': ('apples', [26, 34, '怀旧负片 NN', '富士 Eterna']),
+    'other': ('golf', ['CineStill 400D', '乐凯 C200', '哈曼 凤凰 200', 24]),
+    'instant': ('chair', ['宝丽来 SX-70', '富士 Instax', 79]),
+    'bw': ('ridge', [45, 48, '罗莱 IR 400', '乐凯 SHD 100']),
+    'cinema': ('golf', ['CineStill 800T', 73, '花样年华', '韦斯安德森']),
+    'leica': ('apples', ['徕卡 M9 CCD', '徕卡 经典', '徕卡 永恒', '徕卡 硒调黑白']),
+    'hasselblad': ('lake', ['哈苏 自然色', '哈苏 鲜艳', '哈苏 XPan 彩', '哈苏 XPan 黑白']),
+    'gr': ('golf', ['GR 正片', 'GR 负片', 'GR 漂白', 'GR 高对比黑白']),
+    'camera': ('golf', ['佳能 人像', '尼康 RED 影调', '索尼 FL 胶片', '飞思 商业色']),
+    'photographers': ('road', ['恩斯特 哈斯', '斯蒂芬 肖尔', '森山 挑衅黑白', '格雷格 霓虹']),
+    'japan': ('wall', ['滨田英明 蓝', '川内伦子 微光', '镰仓 夏日', '京都 抹茶雾']),
+}
 LOOKS = [CP200, 4, ('富士 C200', 'Fujicolor C200'), ('富士 Velvia 50', 'Velvia 50'), ('柯达克罗姆 64', 'Kodachrome 64'), 26, ('哈苏 自然色', 'HNCS Natural'), ('徕卡 永恒', 'Leica Eternal'), ('GR 正片', 'GR Positive'), 'CineStill 800T', 45]        # 4 Portra 400, 26 Classic Neg, 45 Tri-X 400
 
 
+def load(cam, lang, x):
+    """A look by its number (built in) or by its name or names (on the card)."""
+    if isinstance(x, int):
+        cam.cfg('lut', 0)
+        cam.cfg('look', x)
+        cam.call('feat_apply_look')
+    else:
+        cam.cfg('look', 0)
+        cam.choose_lut(number(cam, lang, x if isinstance(x, str) else x[lang]))
+    cam.run(300)
+
+
+def series(_):
+    """docs/media/looks: some looks of every series over one photograph, and the photographs as they are. The names stand in docs/luts."""
+    cam = camera(0)
+    (MEDIA / 'looks').mkdir(parents=True, exist_ok=True)
+    put = lambda a, name: a.convert('RGB').resize((540, 360), Image.LANCZOS).save(MEDIA / 'looks' / f'{name}.jpg', quality=84, optimize=True)
+    for name in sorted({v[0] for v in SERIES.values()}):
+        put(photo(name), f'0-{name}')
+    for key, (back, some) in SERIES.items():
+        for i, x in enumerate(some, 1):
+            load(cam, 0, x)
+            put(look(cam, photo(back)), f'{key}-{i}')
+
+
 def looks(lang):
-    """A street as it is, and in eleven looks, out of the tables of the firmware."""
+    """A photograph as it is, and in eleven looks, out of the tables of the firmware."""
     cam = camera(lang)
-    street = Image.open(HERE.parent / 'design' / 'shots' / 'pan-0.jpg').convert('RGB').resize((W, H), Image.LANCZOS)
+    street = photo('golf')
     text = lambda p: bytes(cam.u.mem_read(p, 64)).split(b'\0')[0].decode()
     cells = [(street, ('原图', 'As it is')[lang])]
     for x in LOOKS:
-        if isinstance(x, int):
-            cam.cfg('lut', 0)
-            cam.cfg('look', x)
-            cam.call('feat_apply_look')
-            name = text(cam.call('name_of', x))
-        else:
-            cam.cfg('look', 0)
-            name = x if isinstance(x, str) else x[lang]
-            cam.choose_lut(number(cam, lang, name))
-        cam.run(300)
-        cells.append((look(cam, street), name))
+        load(cam, lang, x)
+        cells.append((look(cam, street), text(cam.call('name_of', x)) if isinstance(x, int) else x if isinstance(x, str) else x[lang]))
     w, h, bar, gap = 432, 288, 42, 12
     out = Image.new('RGB', (4 * w + 3 * gap, -(-len(cells) // 4) * (h + bar + gap) - gap), (20, 21, 19))
     d = ImageDraw.Draw(out)
@@ -247,6 +284,6 @@ def boxes(lang):
 
 if __name__ == '__main__':
     with ProcessPoolExecutor(6) as ex:
-        jobs = [ex.submit(f, lang) for f in ((window, choosing, stand, finder, themes, creative, looks, boxes) if '--docs' in sys.argv else (window,)) for lang in (0, 1)]
+        jobs = [ex.submit(f, lang) for f in ((window, choosing, stand, finder, themes, creative, looks, boxes, series) if '--docs' in sys.argv else (window,)) for lang in (0, 1)]
     for j in jobs:
         j.result()

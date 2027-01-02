@@ -43,7 +43,9 @@ Gate 是一套社区固件，放在 SD 卡里，开机时载入相机内存，�
 
 柯达、富士、徕卡、哈苏、理光 GR、电影、黑白、拍立得和摄影师。同一款胶片只出现一次。浓度、冷暖、对比、高光、阴影、饱和、颗粒都能调，每款胶片记住自己的数值。也可以放进自己的 `.cube`、`.cub`、`.vlt`。全部名单和说明在[胶片图鉴](docs/luts.zh-CN.md)。
 
-<p align="center"><img src="docs/media/looks.jpg" alt="同一条街：原图和十一款风格" width="100%" /></p>
+<p align="center"><img src="docs/media/looks.jpg" alt="同一张照片：原图和十一款风格" width="100%" /></p>
+
+<p align="center"><sub>照片由作者拍摄，颜色用固件里的同一张色彩表算出。每个系列的例子见<a href="docs/luts.zh-CN.md">胶片图鉴</a>。</sub></p>
 
 ### 菜单画的是你的相机
 
@@ -89,7 +91,7 @@ Gate 是一套社区固件，放在 SD 卡里，开机时载入相机内存，�
 | **屏幕和取景器** | 两边都是全屏，各有自己的排版 |
 | **中文和英文** | 两个版本，功能一样，LUT 的名字和开机语言不同 |
 
-<sub>所有画面都由固件自己在模拟相机里画出，背景和街景是画的。创意拍法的对照图是模拟图，不是照片。</sub>
+<sub>界面由固件自己在模拟相机里画出，背景是作者拍的照片，颜色用固件的色彩表算出，不是相机直出。创意拍法的对照图是模拟图，不是照片。</sub>
 
 ## 兼容性和验证状态
 
@@ -218,6 +220,6 @@ Gate 不自己渲染照片。它把每款胶片换算成相机硬件认得的色
 
 Gate 建立在 [frxncyyy/nova](https://github.com/frxncyyy/nova) 和 [SodaPromise/nova-on-g100d](https://github.com/SodaPromise/nova-on-g100d)的工作之上。没有他们，就没有这个项目。
 
-**MIT + Commons Clause**（[LICENSE](LICENSE)）：可以使用、修改和分享，不能出售。第三方的许可见 [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md)，快门声的来源见 [CREDITS.md](tools/shutter/CREDITS.md)。
+**MIT + Commons Clause**（[LICENSE](LICENSE)）：可以使用、修改和分享，不能出售。第三方的许可见 [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md)，快门声的来源见 [CREDITS.md](tools/shutter/CREDITS.md)。照片（`design/photos`、`docs/media`）版权归作者所有，不在这份许可之内，请不要另作他用。
 
 独立的社区项目，与松下及其他厂商无关。LUMIX、Kodak、Fujifilm、Leica、Hasselblad 等名字属于各自的所有者，在这里只用来说明风格。

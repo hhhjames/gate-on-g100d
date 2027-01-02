@@ -43,7 +43,9 @@ The series stand along the top, the films on the left, the values along the lowe
 
 Kodak, Fujifilm, Leica, Hasselblad, Ricoh GR, cinema, black and white, instant film and photographers. Every film is there once. Amount, warmth, contrast, lights, darks, colour and grain can be changed, and each film remembers its own values. Your own `.cube`, `.cub` and `.vlt` files work too. The [film library](docs/luts.md) lists and describes them all.
 
-<p align="center"><img src="docs/media/looks-en.jpg" alt="The same street as it is and in eleven looks" width="100%" /></p>
+<p align="center"><img src="docs/media/looks-en.jpg" alt="One photograph as it is and in eleven looks" width="100%" /></p>
+
+<p align="center"><sub>Photograph by the author; the colours are calculated with the very tables of the firmware. Examples of every series are in the <a href="docs/luts.md">film library</a>.</sub></p>
 
 ### A menu that draws your camera
 
@@ -89,7 +91,7 @@ Ground, strap, letters, scale and even the drawing of the camera change together
 | **Screen and viewfinder** | Full size on both, each with a layout of its own |
 | **English and Chinese** | Two editions with the same functions; the names of the LUTs and the first language differ |
 
-<sub>All screens are drawn by the firmware itself in an emulated camera; the landscape and the street are drawings. The pictures of the recipes are simulations, not photographs.</sub>
+<sub>The screens are drawn by the firmware itself in an emulated camera, over photographs by the author; their colours are calculated with the tables of the firmware and did not come out of a camera. The pictures of the recipes are simulations, not photographs.</sub>
 
 ## Compatibility and status
 
@@ -218,6 +220,6 @@ What helps most are results from real cameras: which camera, which version, what
 
 Gate stands on the work of [frxncyyy/nova](https://github.com/frxncyyy/nova) and [SodaPromise/nova-on-g100d](https://github.com/SodaPromise/nova-on-g100d). Without them there would be no Gate.
 
-**MIT + Commons Clause** ([LICENSE](LICENSE)): free to use, change and share, not to be sold. Licences of others are in [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md), the sources of the shutter sounds in [CREDITS.md](tools/shutter/CREDITS.md).
+**MIT + Commons Clause** ([LICENSE](LICENSE)): free to use, change and share, not to be sold. Licences of others are in [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md), the sources of the shutter sounds in [CREDITS.md](tools/shutter/CREDITS.md). The photographs (`design/photos`, `docs/media`) remain the property of the author and are not covered by this licence; please do not use them elsewhere.
 
 An independent community project, not connected with Panasonic or any other maker. LUMIX, Kodak, Fujifilm, Leica, Hasselblad and the other names belong to their owners and only describe the style here.
