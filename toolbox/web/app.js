@@ -108,6 +108,8 @@ const VIEW = {
             <div><b>${t('SET：就用这一款', 'SET: take this one')}</b>${t('胶片盒飞到右下角，其余都收起来。按住 SET 是放进或拿出「片匣」', 'Its box flies to the lower right corner and everything else leaves. Hold SET to put it into your case or take it out')}</div>
             <div><b>${t('前拨轮：调浓度、冷暖、对比……', 'Front dial: amount, warmth, contrast …')}</b>${t('屏幕下方那一行字。选中后用后拨轮或左右键调，刻度直接立在画面上', 'The words along the lower edge. Turn the value with the rear dial or left and right; the scale stands on the picture itself')}</div>
             <div><b>${t('短按 DISP：主菜单', 'Tap DISP: the menu')}</b>${t('左边是相机和它现在的状态，右边五个口袋是画面、拍摄、录像、显示、关于。在口袋里按住 DISP 可以看一眼实时画面', 'The camera and its state on the left, five pockets with the settings on the right. Inside a pocket, hold DISP to look at the picture')}</div>
+            <div><b>${t('展示台上拨前拨轮：把相机转过来', 'Front dial on the stand: turn the camera round')}</b>${t('点一下线稿也行。背面的屏幕里是带着胶片的实时画面', 'Or tap the drawing. The screen on its back shows the live picture with the film in it')}</div>
+            <div><b>${t('拍摄 → 创意拍法', 'Shoot → Creative shots')}</b>${t('车流、流水、星轨等八种，有对照图和步骤。按 SET 一次设好胶片、参数和实时减光；模式、快门、光圈、ISO 按提示自己拨', 'Eight recipes from light trails to star trails, with pictures and steps. SET sets the film, its values and LiveND; mode, shutter, aperture and ISO you dial as shown')}</div>
             <div><b>${t('Fn2：退一步', 'Fn2: one step back')}</b>${t('选片时是换回原来那款并关闭。Fn1 是和原图对比，在设置里是恢复默认', 'While choosing, back to the film from before. Fn1 compares with the original picture; in a setting it restores the default')}</div>
             <div><b>${t('触屏', 'Touch')}</b>${t('点系列名、点胶片、点下面的字都可以；手指停在一款胶片上就是收进片匣', 'Tap a series, a film or a word. Rest the finger on a film to put it into your case')}</div>
           </div></div>

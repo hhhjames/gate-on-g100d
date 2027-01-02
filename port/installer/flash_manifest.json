@@ -45,8 +45,8 @@
       "relative_path": "../dist/gate-1.2/G100DLDR.BIN",
       "target_name": "G100DLDR.BIN",
       "version": "Gate 1.2",
-      "size": 345496,
-      "sha256": "196e6a516a646c38f30f7c2d13dc2b0e508db43f092062f5b13a04d781f65701",
+      "size": 369348,
+      "sha256": "34d750d4df94846a0f0fd0d1bcc78b67a5b43a184eb4d2686d1f45f3b8b4a0ac",
       "required_for_boot": true
     },
     {
@@ -62,8 +62,8 @@
       "id": "optional_skin",
       "relative_path": "../dist/gate-1.2/GATESKIN.BIN",
       "target_name": "GATESKIN.BIN",
-      "size": 528984,
-      "sha256": "45ef6ad51c193615a6aab2146acd2b949b9ab9188dafbbd966e627155f6a0dce",
+      "size": 889324,
+      "sha256": "debabfc86236c2e37b6de82f70541420f788829b9b5e0011b6f05944847f5ba6",
       "required_for_boot": false,
       "description_zh": "可选；菜单八套主题的材质。没有它，菜单用纯色底。"
     }

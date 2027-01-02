@@ -4,7 +4,8 @@ enum { X_POINTS = 8 };                               /* beside BARE, SEAM, PRESS
 #define WHITE 0xFAFAF6u
 #define SOFT  0xDEDDD8u
 static int is_number(const char *s) { for (const char *p = s; *p;) { unsigned c = next_char(&p); if (!(c >= '0' && c <= '9') && c != '+' && c != 0x2212 && c != '-' && c != '.' && c != ',' && c != ':' && c != '%' && c != '/' && c != ' ') return 0; } return s[0] != 0; }
-static int face_for(const char *s) { return faces[FACE_HAND].n && ours(s, FACE_HAND) ? FACE_HAND : FACE_TEXT; }
+static int one_face;                                 /* words that stand side by side are all in the same letters */
+static int face_for(const char *s) { return !one_face && faces[FACE_HAND].n && ours(s, FACE_HAND) ? FACE_HAND : FACE_TEXT; }
 static int say_w(const char *s, int px) { return text_w(s, px, face_for(s), skin->track); }
 static int fit(const char *s, int px, int least, int room) { while (px > least && say_w(s, px) > room) px--; return px; }
 static int put_text(const char *s, int px, int x, int base, u32 rgb, u32 al, int how, u32 under)      /* returns how wide it is */

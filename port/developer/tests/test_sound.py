@@ -45,7 +45,7 @@ def playing(cam, i, at=LIKELY):
 def row(cam):
     if not is_open(cam):
         cam.hold(DISP, 500)
-    menu(cam, 1, 2)
+    menu(cam, 1, 3)
 
 
 def test_the_sounds_change_and_come_back(target):

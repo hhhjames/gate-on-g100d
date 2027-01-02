@@ -1,16 +1,19 @@
 /* The second level. Left the camera itself as a drawing, on a stand, with what it knows about itself written beside it;
  * right the settings, a pocket for every page, each with what has been changed in it. A pocket that is opened takes the right half,
- * and a thin line leads from the chosen setting to the place in the camera it works on. The camera turns round when that
- * place is at its back. At the foot a key: the name plate, and in a pocket the value.
+ * and a thin line leads from the chosen setting to the place in the camera it works on. Which side of the camera is seen is chosen on
+ * the stand and kept; it turns round by itself when the place is on the other side. From behind, its screen is a window: the picture
+ * the lens sees shows through. At the foot a key: the name plate, and in a pocket the value.
  *
  *                      the stand                 a pocket
  *   arrows             another pocket            up, down: the row; left, right: its value
  *   rear dial          another pocket            the row; the value while it is held
- *   front dial         another pocket            another pocket; with the eight colours the other column
+ *   front dial         turn the camera           another pocket; with the eight colours the other column
  *   SET                open it                   switch, or hold a number until SET is pressed again
  *   Fn1                                          back to its default (only the page of the picture)
  *   Fn2                back to the films         one step back
- *   DISP               back to the films; held in a pocket: the picture alone, left and right still turn the value */
+ *   DISP               back to the films; held in a pocket: the picture alone, left and right still turn the value
+ *   a tap on the camera turns it, here and there
+ * 创意拍法, the first row under 拍摄, has a list and pages of its own: gate_recipes.inc */
 #include "gate_cam.inc"
 int g100d_battery_percent(void);                     /* plat: 100, 75, 50, 20, 5; less than 0 = the mains */
 #if CAMERA_COUNTS
@@ -22,9 +25,11 @@ u32 g100d_shutter_count(void); u32 g100d_power_count(void);
 extern int livend_mode, efc_unlock, edit_scan, edit_hz, film_wb_on, gate_shutter;
 
 static int tab, row_at[GATE_TABS], mix, mix_at, mix_hue, dialing;
+enum { N_REC = 8 }; static int les, les_at;          /* 创意拍法: 0 closed, 1 the list, 2 a recipe; which one */
 static int hub;                                      /* the stand is shown, no pocket is open */
 static u32 sure;                                     /* SET was pressed once on a row that asks twice */
 static u32 turned_at; static int turned;             /* clicks in quick succession */
+static int flip;                                     /* in a pocket: the other side of the camera for a look, until the next row */
 static int cam_turn, row_pos, tape_row; static short up_[GATE_TABS];      /* on their way: 0 front .. 1024 back; the chosen row, 1/256; how far a pocket is lifted, 0..256 */
 
 static const char *const COLOUR_ZH[8] = { "红", "橙（肤色）", "黄", "绿", "青", "蓝", "紫", "品红" }, *const COLOUR_EN[8] = { "Red", "Orange, skin", "Yellow", "Green", "Cyan", "Blue", "Violet", "Magenta" };
@@ -32,34 +37,42 @@ static const u32 COLOUR[8] = { 0xE83434, 0xF08C3C, 0xF0D43C, 0x50BE50, 0x3CC8C8,
 static const gate_row *row(void) { return &gate_tabs[tab].rows[row_at[tab]]; }
 static knob mix_knob(int i, int hue) { knob k = { hue ? &cfg.cm_h0 + i : &cfg.cm_s0 + i, hue ? -24 : -100, hue ? 24 : 100, hue ? 1 : 5, hue ? 0 : "%", relook }; return k; }
 static int row_live(const gate_row *r) { return !r->needs || *r->needs; }
-static int row_n(void) { return mix ? 8 : gate_tabs[tab].n; }
-static int row_now(void) { return mix ? mix_at : row_at[tab]; }
+static int shot_busy(u32 t); static void shot_time(u32 ms, int dt); static int rec_set(void); static void show_shot(const thing *t);
+static int row_n(void) { return les ? N_REC : mix ? 8 : gate_tabs[tab].n; }
+static int row_now(void) { return les ? les_at : mix ? mix_at : row_at[tab]; }
 static int row_p(void) { return row_n() > 7 ? 47 : 50; }      /* from one row to the next */
 static int row_part(void)                            /* the place in the camera */
 {
 #ifdef G100_MODEL
-    static const u8 FIRST[GATE_TABS] = { P_SENSOR, P_MODE, P_FINDER, P_WHOLE }; int key_ = g100_open_key ? P_SEND : P_FN1;
+    static const u8 FIRST[2][GATE_TABS] = { { P_SENSOR, P_MODE, P_FINDER, P_WHOLE }, { P_SCREEN, P_MODE, P_EYE, P_BACK } }; int key_ = g100_open_key ? P_SEND : P_FN1;
 #else
-    static const u8 KEY[6] = { P_MENU, P_DISP, P_FN1, P_DEL, P_FN3, P_SEND }, FIRST[GATE_TABS] = { P_SENSOR, P_MODE, P_REC, P_FINDER, P_WHOLE }; int key_ = KEY[clampi(cfg.open_combo, 0, 5)];
+    static const u8 KEY[6] = { P_MENU, P_DISP, P_FN1, P_DEL, P_FN3, P_SEND }, FIRST[2][GATE_TABS] = { { P_SENSOR, P_MODE, P_REC, P_FINDER, P_WHOLE }, { P_SCREEN, P_MODE, P_REC, P_EYE, P_BACK } }; int key_ = KEY[clampi(cfg.open_combo, 0, 5)];
 #endif
-    if (hub) return FIRST[tab];
-    int p = mix ? P_SENSOR : row()->part; return p == P_KEY ? key_ : p;
+    if (hub) return FIRST[gate_side][tab];
+    int p = mix ? P_SENSOR : row()->part; if (p == P_KEY) return key_;
+    return !gate_side ? p : p == P_SENSOR ? P_SCREEN : p == P_WHOLE ? P_BACK : p;      /* from behind the picture is where it is seen */
+}
+static int cam_back(void) { return hub ? gate_side : PARTS[row_part()].back ^ flip; }      /* the side that is to be seen */
+static void cam_round(void)                          /* turn it; what has a place on both sides stays so, the rest is only for a look */
+{
+    if (cam_turn != (cam_back() ? 1024 : 0)) return; /* it is still turning */
+    int p = mix ? P_SENSOR : row()->part; if (hub || p == P_SENSOR || p == P_WHOLE) gate_side = !gate_side; else flip = !flip;
 }
 static void menu_settle(void) { row_pos = row_now() * 256; }
-static void menu_enter(void) { mix = dialing = 0; sure = 0; hub = 1; cam_turn = 0; if (tab < 0 || tab >= GATE_TABS) tab = 0; for (int i = 0; i < GATE_TABS; i++) up_[i] = i == tab ? 256 : 0; menu_settle(); }
-static void menu_leave(void) { unpeek(); mix = dialing = 0; sure = 0; say_until = 0; }
+static void menu_enter(void) { les = mix = dialing = flip = 0; sure = 0; hub = 1; cam_turn = gate_side * 1024; if (tab < 0 || tab >= GATE_TABS) tab = 0; for (int i = 0; i < GATE_TABS; i++) up_[i] = i == tab ? 256 : 0; menu_settle(); }
+static void menu_leave(void) { unpeek(); les = mix = dialing = 0; sure = 0; say_until = 0; }
 static int menu_busy(u32 t)
 {
-    int far = row_pos != row_now() * 256 || cam_turn != (!hub && PARTS[row_part()].back ? 1024 : 0) || tape != tape_to; for (int i = 0; i < GATE_TABS; i++) far |= up_[i] != (i == tab ? 256 : 0);
-    return far || (sure && (int)(t - sure) >= 0);
+    int far = row_pos != row_now() * 256 || cam_turn != (cam_back() ? 1024 : 0) || tape != tape_to; for (int i = 0; i < GATE_TABS; i++) far |= up_[i] != (i == tab ? 256 : 0);
+    return far || shot_busy(t) || (sure && (int)(t - sure) >= 0);
 }
 static int near_(int v, int to, int dt, int ms) { int d = to - v; return ABS(d) < 6 ? to : v + d * dt / (dt + ms) + (d > 0 ? 1 : -1); }
 static void menu_time(u32 ms)
 {
-    static u32 was; int dt = clampi((int)(ms - was), 4, 48), to = !hub && PARTS[row_part()].back ? 1024 : 0; was = ms;
+    static u32 was; int dt = clampi((int)(ms - was), 4, 48), to = cam_back() ? 1024 : 0; was = ms;
     if (sure && (int)(ms - sure) >= 0) sure = 0;
     if (!sk() && sk_state != SK_PLAIN) return;       /* not to be seen yet */
-    row_pos = near_(row_pos, row_now() * 256, dt, 46); for (int i = 0; i < GATE_TABS; i++) up_[i] = (short)near_(up_[i], i == tab ? 256 : 0, dt, 46);
+    shot_time(ms, dt); row_pos = near_(row_pos, row_now() * 256, dt, 46); for (int i = 0; i < GATE_TABS; i++) up_[i] = (short)near_(up_[i], i == tab ? 256 : 0, dt, 46);
     if (cam_turn != to) { int d = dt * 1024 / 300; cam_turn = to > cam_turn ? MIN(to, cam_turn + d) : MAX(to, cam_turn - d); }
 }
 
@@ -76,6 +89,7 @@ static void row_text(const gate_row *r, char *b, int n)
 static int preset_of(const knob *k) { return k->val == &film_wb_on; }
 static int row_moved(const gate_row *r)              /* changed from what the camera does by itself; only where that can be said */
 {
+    if (r->mixer == 2) return rec_set() != 0;
     if (r->mixer) { for (int i = 0; i < 8; i++) if ((&cfg.cm_s0)[i] || (&cfg.cm_h0)[i]) return 1; return 0; }
     for (int t = TAB_SHOW; t < GATE_TABS; t++) if (r >= gate_tabs[t].rows && r < gate_tabs[t].rows + gate_tabs[t].n) return 0;
 #ifdef G100_MODEL
@@ -111,12 +125,13 @@ enum { CAM_X = 40, CAM_Y = 142, CAM_MID = 240, CAM_W = 400 };
 static int cam_c;                                    /* how wide it is seen while it turns: 1024 = from the front */
 static int cam_x(int u) { int x = CAM_X * 16 + u * 160 / 29; return cam_c == 1024 ? x : CAM_MID * 16 + ((x - CAM_MID * 16) * cam_c >> 10); }
 static int cam_y(int v) { return CAM_Y * 16 + v * 160 / 29; }
+static int cam_cos(int i) { return (CAM_COS[i >> 1] + CAM_COS[(i + 1) >> 1]) >> 1; }      /* i: 0..127, a full turn */
 static const short *cam_next(const short *o) { int w = o[0] >> 8; return o + (w == CAM_LINE ? 2 + 2 * o[1] : w == CAM_DISC ? 4 : w == CAM_RAYS ? 6 : 4 + o[1]); }
 static FAST void cam_lines(const short *o, int from, int to, const u8 *w, const u8 *al, int dx, int dy)      /* the lines of these kinds, width in 1/16 px and strength by kind */
 {
     for (; o[0] >> 8 != CAM_END; o = cam_next(o)) {
         int k = o[0] & 255; if (k < from || k > to) continue;
-        int W = w[k], A = al[k]; dash_at = 0;
+        int W = w[k], A = al[k]; dash_at = 0; spent += 90u * (u32)(o[0] >> 8 == CAM_DISC ? 64 : o[0] >> 8 == CAM_RAYS ? o[5] : o[1]);
         switch (o[0] >> 8) {
         case CAM_LINE: for (const short *p = o + 2, *e = p + 2 * o[1] - 2; p < e; p += 2) stroke(cam_x(p[0]) + dx, cam_y(p[1]) + dy, cam_x(p[2]) + dx, cam_y(p[3]) + dy, W, A); break;
         case CAM_DISC: {
@@ -124,7 +139,7 @@ static FAST void cam_lines(const short *o, int from, int to, const u8 *w, const 
             if (cam_y(o[2] - r) > (cov_y + cov_h + 4) * 16 || cam_y(o[2] + r) < (cov_y - 4) * 16) break;
             for (int i = by; i <= 64; i += by) { int a = cam_x(o[1]) + (r * 160 / 29 * CAM_COS[i] / 1024) * cam_c / 1024, b = cam_y(o[2]) + r * 160 / 29 * CAM_COS[(i + 48) & 63] / 1024; stroke(x + dx, y + dy, a + dx, b + dy, W, A); x = a; y = b; }
             break; }
-        case CAM_RAYS: for (int i = 0; i < o[5]; i++) { int j = i * 64 / o[5], c = CAM_COS[j], s = CAM_COS[(j + 48) & 63]; stroke(cam_x(o[1] + o[3] * c / 1024) + dx, cam_y(o[2] + o[3] * s / 1024) + dy, cam_x(o[1] + o[4] * c / 1024) + dx, cam_y(o[2] + o[4] * s / 1024) + dy, W, A); } break;
+        case CAM_RAYS: for (int i = 0; i < o[5]; i++) { int j = i * 128 / o[5], c = cam_cos(j), s = cam_cos((j + 96) & 127); stroke(cam_x(o[1] + o[3] * c / 1024) + dx, cam_y(o[2] + o[3] * s / 1024) + dy, cam_x(o[1] + o[4] * c / 1024) + dx, cam_y(o[2] + o[4] * s / 1024) + dy, W, A); } break;
         default: for (int i = 0; i < o[1]; i++) stroke(cam_x(o[4 + i]) + dx, cam_y(o[2]) + dy, cam_x(o[4 + i]) + dx, cam_y(o[3]) + dy, W, A);
         }
     }
@@ -147,10 +162,25 @@ static FAST void cam_area(const short *ops)          /* what lies inside these l
         }
     }
 }
-static int on_plane(const thing *t) { return plane(t->at.x0, t->at.y0, t->at.x1, t->at.y1); }
-static void pen_down(const thing *t, const short *o, int fine)      /* the pen of the theme over a list of lines */
+static int word_x(int v) { int x = CAM_X * 256 + v * 160 / 29; return cam_c == 1024 ? x : CAM_MID * 256 + ((x - CAM_MID * 256) * cam_c >> 10); }      /* v: 1/16 unit; 1/256 px */
+static int word_y(int v) { return CAM_Y * 256 + v * 160 / 29; }
+static FAST void cam_word(void)                      /* the name on the front, full, onto the plane with the lines */
 {
-    const skin_t *s = skin; u8 w[3] = { (u8)(s->pen_w * 27 / 20), s->pen_w, (u8)MAX(9, s->pen_w * 5 / 8) }; static const u8 AL[3] = { 255, 235, 128 };
+    int cx = word_x(530 * 16) >> 8, cy = word_y(101 * 16) >> 8, w = (word_x(770 * 16) >> 8) - cx + 3, h = (word_y(149 * 16) >> 8) - cy + 2;
+    if (cx >= cov_x + cov_w || cx + w <= cov_x || cy >= cov_y + cov_h || cy + h <= cov_y) return;
+    acc_w = w; for (int i = 0; i < w * h; i++) acc[i] = 0;
+    spent += (u32)(w * h) * 6u + sizeof CAM_WORD * 40u;
+    for (const short *o = CAM_WORD; *o; o += 1 + 2 * *o) for (const short *p = o + 1, *e = p + 2 * *o - 2; p < e; p += 2) seg(word_x(p[0]) - cx * 256, word_y(p[1]) - cy * 256, word_x(p[2]) - cx * 256, word_y(p[3]) - cy * 256);
+    for (int j = 0; j < h; j++) {
+        if (cy + j < cov_y || cy + j >= cov_y + cov_h) continue;
+        const short *q = acc + j * w; u8 *d = cov + (cy + j - cov_y) * cov_w - cov_x; int sum = 0;
+        for (int i = 0; i < w; i++) { sum += q[i]; int v = ABS(sum) >> 4; if (v && cx + i >= cov_x && cx + i < cov_x + cov_w) d[cx + i] = (u8)MIN(255, v); }
+    }
+}
+static int on_plane(const thing *t) { return plane(t->at.x0, t->at.y0, t->at.x1, t->at.y1); }
+static void pen_down(const thing *t, const short *o, int fine, int word)      /* the pen of the theme over a list of lines, and the name */
+{
+    const skin_t *s = skin; u8 w[4] = { (u8)(s->pen_w * 27 / 20), s->pen_w, (u8)MAX(9, s->pen_w * 5 / 8), (u8)MAX(9, s->pen_w / 2) }; static const u8 AL[4] = { 255, 235, 140, 92 };
     int least = s->pen_kind >= PEN_PEARLS && s->pen_kind != PEN_STITCH;
     if (least && on_plane(t)) {                      /* the outline: pearls on a thread, or icing */
         int pearl = s->pen_kind == PEN_PEARLS; static const u8 UNDER[3] = { 88, 88, 88 }, BODY_[3] = { 80, 80, 80 }, TOP_P[3] = { 56, 56, 56 }, TOP_I[3] = { 50, 50, 50 }, ALL[3] = { 255, 255, 255 }; beads = pearl ? 96 : 0;
@@ -160,23 +190,30 @@ static void pen_down(const thing *t, const short *o, int fine)      /* the pen o
         beads = 0;
     }
     if (!on_plane(t)) return;
-    if (s->pen_kind == PEN_DOTS) { static const u8 W[3] = { 70, 48, 0 }, A[3] = { 255, 255, 0 }; cam_lines(o, 0, 1, W, A, 0, 0); to_points(4); stamp(s->pen, 255, BARE, 0); return; }
-    if (s->pen_kind == PEN_STITCH) { dash_on = 96; dash_off = 54; cam_lines(o, 0, 1, w, AL, 0, 0); dash_on = dash_off = 0; if (fine) cam_lines(o, 2, 2, w, AL, 0, 0); }
-    else cam_lines(o, least, fine ? 2 : 1, w, AL, 0, 0);
+    if (s->pen_kind == PEN_DOTS) { static const u8 W[3] = { 70, 48, 0 }, A[3] = { 255, 255, 0 }; cam_lines(o, 0, 1, W, A, 0, 0); to_points(4); if (word) cam_word(); stamp(s->pen, 255, BARE, 0); return; }
+    if (s->pen_kind == PEN_STITCH) { dash_on = 96; dash_off = 54; cam_lines(o, 0, 0, w, AL, 0, 0); dash_on = dash_off = 0; w[1] = (u8)(s->pen_w * 5 / 8); w[2] = (u8)(s->pen_w / 2); cam_lines(o, 1, fine ? 3 : 1, w, AL, 0, 0); }      /* sewn along the edge, drawn inside */
+    else cam_lines(o, least, fine ? 3 : 1, w, AL, 0, 0);
+    if (word) cam_word();
     stamp(s->pen, 255, s->pen_cut ? PRESSED : BARE, s->pen_cut);
 }
-enum { C_BODY, C_LIT, C_STAND, C_LINES, C_CHARGE };
+static FAST void window(int x0, int y0, int x1, int y1)      /* nothing lies here: the picture the lens sees */
+{
+    if (x0 < tx0) x0 = tx0;
+    if (x1 > tx1) x1 = tx1;
+    for (int y = MAX(y0, ty0); y < y1 && y < ty1; y++) { u32 *d = band_row(y); for (int x = x0; x < x1; x++) d[x] = 0; }
+}
+enum { C_BODY, C_LIT, C_STAND, C_LINES, C_CHARGE, C_ROUND };
 static void show_camera(const thing *t)
 {
     cam_c = t->b; const skin_t *s = skin;
     if (t->how == C_BODY) {
         int back = t->a & 1, full_ = cam_c == 1024; if (s->fill && on_plane(t)) { cam_area(back ? CAM_BODY_R : CAM_BODY_F); stamp(s->fill >> 8, s->fill & 255, BARE, 0); }
-        if (back) { pen_down(t, CAM_REAR, full_); return; }
-        pen_down(t, CAM_FRONT, full_); pen_down(t, t->a & 2 ? CAM_LENS : CAM_MOUNT, full_); return;
+        if (back) { window((cam_x(200) + 8) >> 4, (cam_y(338) + 8) >> 4, (cam_x(830) + 8) >> 4, (cam_y(762) + 8) >> 4); pen_down(t, CAM_REAR, full_, 0); return; }
+        pen_down(t, CAM_FRONT, full_, 1); pen_down(t, t->a & 2 ? CAM_LENS : CAM_MOUNT, full_, 0); return;
     }
     if (t->how == C_LIT) {                           /* the place the setting works on */
-        int whole = t->a == P_WHOLE; const short *o = PARTS[t->a].what; if (!on_plane(t)) return;
-        cam_area(o); stamp(s->hi, whole ? 26 : 66, BARE, 0);
+        int whole = t->a == P_WHOLE || t->a == P_BACK; const short *o = PARTS[t->a].what; if (!on_plane(t)) return;
+        if (t->a != P_SCREEN) { cam_area(o); stamp(s->hi, whole ? 26 : 66, BARE, 0); }      /* no colour over the picture */
         if ((!whole || s->pen_kind < PEN_PEARLS || s->pen_kind == PEN_STITCH) && on_plane(t)) { u8 w = whole ? 26 : 38, W[3] = { w, w, w }; static const u8 A[3] = { 255, 255, 255 }; cam_lines(o, 0, 2, W, A, 0, 0); stamp(s->hi, 255, BARE, 0); }
         return;
     }
@@ -189,6 +226,12 @@ static void show_camera(const thing *t)
         for (int d = -1; d < 2; d += 2) stroke(CAM_MID * 16 + d * 3296, y, CAM_MID * 16 + d * 3296, y + 144, w, 235);
         if (s->pen_kind == PEN_DOTS) to_points(4);
         stamp(s->pen, 255, s->pen_cut ? PRESSED : BARE, s->pen_cut); return;
+    }
+    if (t->how == C_ROUND) {                         /* once round the stand */
+        if (!on_plane(t)) return;
+        int x = t->at.x0 * 16 + 320, y = t->at.y0 * 16 + 160, u = 0, v = 0;
+        for (int i = 4; i <= 53; i++) { int a = x + 256 * CAM_COS[i & 63] / 1024, b = y + 100 * CAM_COS[(i + 48) & 63] / 1024; if (i > 4) stroke(u, v, a, b, 28, 255); u = a; v = b; }
+        stroke(u + 20, v + 8, u - 72, v - 72, 28, 255); stroke(u + 20, v + 8, u - 88, v + 64, 28, 255); stamp(s->ink, 214, BARE, 0); return;
     }
     if (t->how == C_CHARGE) {                        /* the battery in the grip has five cells, as many steps as the camera knows */
         int n = t->a, x0 = cam_x(118) >> 4, x1 = (cam_x(250) + 15) >> 4;
@@ -327,6 +370,7 @@ static void show_menu_thing(const thing *t)
     case T_CAMERA: show_camera(t); return;
     case T_POCKET: show_pocket(t); return;
     case T_KEY: show_key(t); return;
+    case T_SHOT: show_shot(t); return;
     case T_OBJECT: { const sk_pic *p = &sk()->obj[t->a]; sprite s = sk_sprite(p->pal, p->pix, p->w, p->h); int was = ty1; if (ty1 > t->at.y1) ty1 = t->at.y1; if (ty1 > ty0) paste(&s, t->x, t->y, t->w, t->h, 255, 0); ty1 = was; return; }
     case T_ROUND:                                    /* no film: only the place for a box */
         for (int p = 0; p < 2; p++) if (on_plane(t)) { int a = t->x * 16 + 16, b = t->y * 16 + 16, c = (t->x + t->w) * 16 - 16, d = (t->y + t->h) * 16 - 16, w = p ? 24 : 56; stroke(a, b, c, b, w, 255); stroke(c, b, c, d, w, 255); stroke(c, d, a, d, w, 255); stroke(a, d, a, b, w, 255); stamp(p ? WHITE : 0, (p ? 255u : 102u) * t->al / 255, BARE, 0); }
@@ -337,7 +381,7 @@ static void show_menu_thing(const thing *t)
 static void call_out(const char *name, const char *v, int x, int low, int tx, int ty)      /* a word with its value, and the line to where it belongs */
 {
     u32 c = skin->hi; int wn = say_w(name, 19), wv = say_w(v, 30), w = MAX(wn, wv);
-    if (low) { inked(name, 19, x, 468, skin->ink, 214); inked(v, 30, x + wn + 10, 469, skin->ink, 255); put_way(tx, ty, tx, 438, 26, c, 242); put_dot(tx, ty, 54, c); return; }
+    if (low) { inked(name, 19, x, 468, skin->ink, 214); inked(v, 30, x + wn + 10, 469, skin->ink, 255); if (low > 1) return; put_way(tx, ty, tx, 438, 26, c, 242); put_dot(tx, ty, 54, c); return; }
     inked(name, 19, x, 91, skin->ink, 214); inked(v, 30, x, 120, skin->ink, 255);
     put_way(x, 128, x + w, 128, 26, c, 242); put_way(clampi(tx, x, x + w), 128, tx, ty, 26, c, 242); put_dot(tx, ty, 54, c);
 }
@@ -359,13 +403,22 @@ static void put_hub(void)
         }
     }
     put_camera();
+    if (cam_turn == 1024) call_out(T("胶片", "Film"), name_of(now_id()), 40, 0, 40 + 221 * 10 / 29, 142 + 338 * 10 / 29);      /* with it the picture on the screen is seen */
+    if (!cam_turn) {
 #if CAMERA_COUNTS
     fmt_int(b, (int)g100d_shutter_count()); call_out(T("快门次数", "Shutter count"), b, 40, 0, 40 + 240 * 10 / 29, 142 + 140 * 10 / 29);
-    call_out(T("镜头", "Lens"), g100d_lens_on() ? T("已装", "On") : T("未识别", "None seen"), 322, 0, 40 + 820 * 10 / 29, 142 + 328 * 10 / 29);
+    call_out(T("镜头", "Lens"), g100d_lens_on() ? T("已装", "On") : T("未识别", "None seen"), 322, 0, 40 + 877 * 10 / 29, 142 + 432 * 10 / 29);
 #else                                                /* the film lies where a film lies: behind the lens */
     call_out(T("胶片", "Film"), name_of(now_id()), 40, 0, 40 + 560 * 10 / 29, 142 + 440 * 10 / 29);
 #endif
-    int v = g100d_battery_percent(); b[0] = 0; if (v > 0) { fmt_int(b, v); s_cat(b, "%"); } call_out(T("电量", "Battery"), v > 0 ? b : T("外接电源", "Mains"), 40, 1, 40 + 184 * 10 / 29, 142 + 716 * 10 / 29);
+    }
+    int v = g100d_battery_percent(); b[0] = 0; if (v > 0) { fmt_int(b, v); s_cat(b, "%"); } call_out(T("电量", "Battery"), v > 0 ? b : T("外接电源", "Mains"), 40, cam_turn ? 2 : 1, 40 + 184 * 10 / 29, 142 + 716 * 10 / 29);
+#ifdef G100_MODEL
+    const char *s = gate_side ? g100_open_key ? T("Fn1 看正面", "Fn1: the front") : T("Fn4 看正面", "Fn4: the front") : g100_open_key ? T("Fn1 看背面", "Fn1: the back") : T("Fn4 看背面", "Fn4: the back");
+#else
+    const char *s = gate_side ? T("前拨轮看正面", "Front dial: the front") : T("前拨轮看背面", "Front dial: the back");
+#endif
+    int x = 446 - say_w(s, 19); inked(s, 19, x, 468, skin->ink, 214); thing *t = put(T_CAMERA, x - 48, 451, x - 8, 473); t->how = C_ROUND; t->b = 1024;
 }
 static void put_hand(int x, int y) { put_charm(x * 16, y * 16, skin->big * 16, 255, 1); }
 static void put_plate(void)
@@ -407,14 +460,18 @@ static void put_control(void)                        /* what belongs to the chos
         return;
     }
     if (r->k.val && r->words[0]) { put_choices(r); return; }
-    const char *s = r->mixer ? T("按 SET 打开八种颜色", "SET opens the eight colours") : r->act ? sure ? T("再按一次 SET，就恢复", "SET once more to reset") : T("按 SET 恢复", "SET resets everything") : b;
+    const char *s = r->mixer == 2 ? rec_set() ? T("已套用一种，按 SET 打开", "One is set. SET opens them") : T("按 SET 打开八种拍法", "SET opens the eight recipes") : r->mixer ? T("按 SET 打开八种颜色", "SET opens the eight colours") : r->act ? sure ? T("再按一次 SET，就恢复", "SET once more to reset") : T("按 SET 恢复", "SET resets everything") : b;
     int big = is_number(s), px = fit(s, big ? 42 : 30, 18, KEY_W - 240); put_hand(r->act && sure ? KEY_X + KEY_W - 52 : KEY_X + 52, KEY_C); on_key(s, px, KEY_X + KEY_W / 2 - say_w(s, px) / 2, KEY_C + (big ? 15 : 11), r->act && sure ? skin->val : skin->on, 255);
 }
+#include "gate_recipes.inc"
+static const u8 HAND[BAG_N] = { 22, 20, 22, 16, 20, 24, 26, 16 };     /* beside the chosen row */
 static void put_room(void)
 {
     int en = !q_zh(), n = row_n(), part = row_part(); char b[128]; const char *s;
     for (int i = 0; i < GATE_TABS; i++) put_object(i, 540 + 88 * i, ROOM.y, i ? 78 : 56, (up_[i] >> 4) - 8);
-    put_pocket(&ROOM, 256); put_camera();
+    put_pocket(&ROOM, 256);
+    if (les) { put_lesson(); if (les == 1) put_charm((ROW_X0 - 17) * 16, (ROW_Y + row_p() * row_pos / 256 - 9) * 16, HAND[g_style] * 16, 255, 1); return; }
+    put_camera();
     if (mix) {
         int x = 40 + inked(s = T("分色", "Eight colours"), 40, 40, 118, skin->ink, 255) + 30;
         for (int i = 0; i < 2; i++) x += inked(i ? T("色相", "Hue") : T("饱和", "Colour"), i == mix_hue ? 28 : 24, x, 116, i == mix_hue ? skin->hi : skin->ink, i == mix_hue ? 255 : 214) + 26;
@@ -433,7 +490,7 @@ static void put_room(void)
         const char *name = mix ? en ? COLOUR_EN[i] : COLOUR_ZH[i] : r->label[en]; int vp = fit(b, 24, 16, 190), w = b[0] ? say_w(b, vp) : 0, px = fit(name, 25 + (3 * k >> 8), 16, ROW_X1 - x - ((w + 18) * (256 - k) >> 8));
         inked(name, px, x, y, skin->ink, al); if (k < 250 && w) inked(b, vp, ROW_X1 - w, y, moved_ ? skin->hi : skin->ink, al * (u32)(256 - k) >> 8);
     }
-    static const u8 HAND[BAG_N] = { 22, 20, 22, 16, 20, 24, 26, 16 }; int y = ROW_Y + row_p() * row_pos / 256 - 9;
+    int y = ROW_Y + row_p() * row_pos / 256 - 9;
     put_charm((ROW_X0 - 17) * 16, y * 16, HAND[g_style] * 16, 255, 1);
     if (PARTS[part].back * 1024 != cam_turn) return;
     int x0 = 40 + PARTS[part].x * 10 / 29, y0 = 142 + PARTS[part].y * 10 / 29, x1 = MAX(x0 + 6, MIN(x0 + ABS(y - y0), 474)); u32 c = g_style >= BAG_SATIN && g_style <= BAG_CAKE ? 0xFFFFFF : 0;
@@ -448,7 +505,7 @@ static void scene_menu(void)
     }
     if (hub) put_hub(); else put_room();
     put(T_KEY, KEY_X - 7, KEY_Y - 2, KEY_X + KEY_W + 8, KEY_Y + KEY_H + 12);
-    if (hub) put_plate(); else put_control();
+    if (hub) put_plate(); else if (les) put_lesson_key(); else put_control();
     if (now_id() && rest_id) put_box_(B_REST, rest_front, rest_id, HOME_X * 16, HOME_Y * 16, BOX_R_W * 16, BOX_R_H * 16, 255);
 }
 
@@ -466,19 +523,20 @@ static void menu_step(int d, int wrap)
 static void menu_open_pocket(int i, int at)          /* it grows out of its place */
 {
     const tile_t *t = &TILE[i]; tab = i; if (at >= 0) row_at[i] = at;
-    hub = mix = dialing = 0; sure = 0; say_until = 0; menu_settle(); uncover(GROW, t->x, t->y, t->x + t->w, t->y + t->h);
+    les = hub = mix = dialing = flip = 0; sure = 0; say_until = 0; menu_settle(); uncover(GROW, t->x, t->y, t->x + t->w, t->y + t->h);
 }
-static void menu_to_hub(void) { const tile_t *t = &TILE[tab]; hub = 1; mix = dialing = 0; sure = 0; say_until = 0; cam_turn = 0; uncover(SHRINK, t->x, t->y, t->x + t->w, t->y + t->h); }
-static void menu_page(int d) { dialing = 0; sure = 0; say_until = 0; if (mix) { mix_hue = !mix_hue; return; } tab = (tab + d + GATE_TABS) % GATE_TABS; menu_settle(); }
+static void menu_to_hub(void) { const tile_t *t = &TILE[tab]; hub = 1; les = mix = dialing = flip = 0; sure = 0; say_until = 0; cam_turn = gate_side * 1024; uncover(SHRINK, t->x, t->y, t->x + t->w, t->y + t->h); }
+static void menu_page(int d) { dialing = flip = 0; sure = 0; say_until = 0; if (mix) { mix_hue = !mix_hue; return; } tab = (tab + d + GATE_TABS) % GATE_TABS; menu_settle(); }
 static void menu_row(int d)
 {
     int *at = mix ? &mix_at : &row_at[tab], n = row_n();
-    *at = (*at + d + n) % n; dialing = 0; sure = 0; say_until = 0;
+    *at = (*at + d + n) % n; dialing = flip = 0; sure = 0; say_until = 0;
 }
 static void menu_set(void)
 {
     const gate_row *r = row();
     if (mix) { dialing = !dialing; return; }
+    if (r->mixer == 2) { les_open(1); return; }
     if (r->mixer) { mix = 1; mix_at = mix_hue = 0; say_until = 0; menu_settle(); return; }
     if (r->act) {
         if (!sure) { sure = (p_ticks() + 4000) | 1u; return; }
@@ -503,10 +561,12 @@ static void menu_keys(u32 k)
         if (k & K_DOWN) tab = TO[1][tab];
         if (k & K_LEFT) tab = TO[2][tab];
         if (k & K_RIGHT) tab = TO[3][tab];
-        if (k & (K_GROUP_PREV | K_REAR_PREV)) tab = (tab + GATE_TABS - 1) % GATE_TABS;
-        if (k & (K_GROUP_NEXT | K_REAR_NEXT)) tab = (tab + 1) % GATE_TABS;
+        if (k & K_REAR_PREV) tab = (tab + GATE_TABS - 1) % GATE_TABS;
+        if (k & K_REAR_NEXT) tab = (tab + 1) % GATE_TABS;
+        if (k & (K_GROUP_PREV | K_GROUP_NEXT)) cam_round();
         return;
     }
+    if (les) { les_keys(k); return; }
     if (k & K_FN2) { if (dialing) dialing = 0; else if (sure) sure = 0; else if (mix) { mix = 0; menu_settle(); } else menu_to_hub(); return; }
     if (k & K_MENU) menu_set();
     if (k & K_FN1) menu_reset();
@@ -525,11 +585,11 @@ static void key_finger(int x)                        /* on the scale, or on a ch
 }
 static void menu_finger(int x, int y, int state)
 {
-    if (state == 1) { t_down = 1; t_moved = 0; t_x = t_x0 = x; t_y = t_y0 = y; if (!hub && y >= KEY_Y - 6 && x < KEY_X + KEY_W && (mix || row()->k.val)) { t_moved = 3; key_finger(x); if (row()->k.val == &gate_shutter && !mix) { t_moved = 2; menu_step(x < KEY_X + KEY_W / 2 ? -1 : 1, 0); } } return; }
+    if (state == 1) { t_down = 1; t_moved = 0; t_x = t_x0 = x; t_y = t_y0 = y; if (!hub && !les && y >= KEY_Y - 6 && x < KEY_X + KEY_W && (mix || row()->k.val)) { t_moved = 3; key_finger(x); if (row()->k.val == &gate_shutter && !mix) { t_moved = 2; menu_step(x < KEY_X + KEY_W / 2 ? -1 : 1, 0); } } return; }
     if (!t_down) return;
     if (state == 3) {
         if (t_moved == 3) { key_finger(x); return; }
-        if (t_moved < 2 && ABS(x - t_x0) >= 70 && ABS(x - t_x0) > 2 * ABS(y - t_y0) && !hub) { menu_page(x < t_x0 ? 1 : -1); t_moved = 2; }
+        if (t_moved < 2 && ABS(x - t_x0) >= 70 && ABS(x - t_x0) > 2 * ABS(y - t_y0) && !hub) { if (les) les_go(x < t_x0 ? 1 : -1); else menu_page(x < t_x0 ? 1 : -1); t_moved = 2; }
         else if (!t_moved && (ABS(x - t_x0) > 24 || ABS(y - t_y0) > 24)) t_moved = 1;
         return;
     }
@@ -537,17 +597,19 @@ static void menu_finger(int x, int y, int state)
     if (x >= HOME_X - 16 && y >= HOME_Y - 12) { open_panel(); return; }      /* the box: back to the films */
     if (hub) {
         for (int i = 0; i < GATE_TABS; i++) if (x >= TILE[i].x - 6 && x < TILE[i].x + TILE[i].w + 6 && y >= TILE[i].y - (TALL(i) ? 112 : 70) && y < TILE[i].y + TILE[i].h + 6) { menu_open_pocket(i, -1); return; }
+        if (x >= 470) return;
+        if (y >= 142) { if (y < 500) cam_round(); return; }
 #if CAMERA_COUNTS
-        if (y < 128 && x < 200) menu_open_pocket(TAB_ABOUT, 1); else if (y < 128 && x < 470) menu_open_pocket(1, 1);      /* the count, the lens: to their row */
-#else
-        if (y < 128 && x < 470) open_panel();        /* the film: to the films */
+        if (!gate_side) { if (x < 200) menu_open_pocket(TAB_ABOUT, 1); else menu_open_pocket(1, 2); return; }      /* the count, the lens: to their row */
 #endif
-        return;
+        open_panel(); return;                        /* the film: to the films */
     }
+    if (les) { les_finger(x, y); return; }
     if (y >= KEY_Y - 6) { if (x < KEY_X + KEY_W && (row()->act || row()->mixer)) menu_set(); return; }
+    if (x < 470 && y >= 142 && y < 438) { cam_round(); return; }
     if (x < 470) { if (mix && y < 130) { mix_hue = !mix_hue; return; } if (mix) { mix = 0; menu_settle(); } else menu_to_hub(); return; }
     if (y < ROOM.y && !mix) { int i = clampi((x - 496) / 88, 0, GATE_TABS - 1); if (i != tab) menu_page(i - tab); return; }
     int i = (y - ROW_Y + 34) / row_p(), n = row_n(), *at = mix ? &mix_at : &row_at[tab]; if (y < ROW_Y - 34 || i >= n) return;
-    int was = *at; *at = i; if (was != i) { dialing = 0; sure = 0; say_until = 0; if (!mix && row()->mixer) menu_set(); return; }
+    int was = *at; *at = i; if (was != i) { dialing = flip = 0; sure = 0; say_until = 0; if (!mix && row()->mixer) menu_set(); return; }
     if (!mix && (row()->words[0] || row()->act || row()->mixer)) menu_set();
 }

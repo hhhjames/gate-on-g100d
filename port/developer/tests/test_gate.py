@@ -1,8 +1,10 @@
 """Gate in the standard edition: the films on the picture, the one box that stays, and the menu with its camera."""
 import re
 import struct
+from pathlib import Path
 
 import numpy as np
+from PIL import Image
 from unicorn import UC_HOOK_BLOCK, UC_HOOK_CODE
 
 from camera import (BATTERY, CFG, CLICK, DIAL_L, DIAL_R, DISP, DOWN, FB, FN1, FN2, HALF, LEFT, MGR, PACK, PLAY, PRESS, RELEASE,
@@ -16,6 +18,7 @@ STUFF = {'A:\\GATESKIN.BIN': SKIN.read_bytes()}      # the materials of the menu
 PORTRA, KODACHROME, CINESTILL, TRI_X, CLASSIC_NEG = FIRST = (4, 36, 67, 45, 26)
 LUT = 0x4000
 LIVE_MODE, LENS = 0x084753F4, 0x06A47798
+SHOTS = Path(__file__).resolve().parents[3] / 'design/shots'
 HOME, ALT = (892, 556), (856, 504)                   # where the one box stands, 48 x 64
 
 
@@ -921,7 +924,7 @@ def menu(cam, page=None, row=0):
     if cam.num('mix'):
         cam.tap(FN2)
     while cam.num('tab') != page:
-        cam.dial(1, 1, front=True)
+        cam.dial(1, 1, front=not cam.num('hub'))
     if cam.num('hub'):
         cam.tap(SET)
     assert not cam.num('hub') and cam.num('tab') == page
@@ -932,7 +935,7 @@ def menu(cam, page=None, row=0):
 def test_every_row_of_the_menu_can_be_read_and_changed(target):
     cam = opened(target)
     all_rows = pages(cam)
-    assert [len(p) for p in all_rows] == [7, 6, 4, 7, 8] and [r[0] for r in all_rows[3]] == ['角标', '打开 Gate', '触发方式', '语言', '主题皮肤', '内置胶片', 'EVF 居中'] and all_rows[0][6][0] == '全局颗粒'
+    assert [len(p) for p in all_rows] == [7, 7, 4, 7, 8] and [r[0] for r in all_rows[3]] == ['角标', '打开 Gate', '触发方式', '语言', '主题皮肤', '内置胶片', 'EVF 居中'] and all_rows[0][6][0] == '全局颗粒'
     for t, rows in enumerate(all_rows):
         for r, (label, addr, lo, hi, step, act, _) in enumerate(rows):
             if not addr or label in ('语言', '框外压暗', '快门声'):
@@ -951,7 +954,7 @@ def test_every_row_of_the_menu_can_be_read_and_changed(target):
             while cam.num(addr) != before and is_open(cam):
                 cam.tap(RIGHT if cam.num(addr) < before else LEFT)
             assert is_open(cam), label
-    menu(cam, 1, 4)
+    menu(cam, 1, 5)
     was = cam.cfg('guide_dim')
     cam.tap(RIGHT)
     assert cam.cfg('guide_dim') == was, 'without a frame there is nothing to darken'
@@ -962,10 +965,9 @@ def test_every_row_of_the_menu_can_be_read_and_changed(target):
 
 def test_every_setting_points_at_its_place(target):
     """The line from a row ends at the part of the camera it works on, and the camera shows the side where that is."""
-    WHOLE, SENSOR, GLASS, MOUNT, SHUTTER, REC, MODE, FINDER, CARD, SCREEN, EYE, DISP_, MENU_, DEL_, POWER, FN3_, FN1_, SEND, KEY = range(19)
-    BACK = {SCREEN, EYE, DISP_, MENU_, DEL_, FINDER}
+    WHOLE, SENSOR, GLASS, MOUNT, SHUTTER, REC, MODE, FINDER, CARD, SCREEN, EYE, DISP_, MENU_, DEL_, POWER, FN3_, FN1_, SEND, BEHIND, KEY = range(20)
     want = {'绿品偏色': SENSOR, '中间调': SENSOR, '黑位': SENSOR, '白位': SENSOR, '胶片自带白平衡': SENSOR, '分色': SENSOR, '全局颗粒': SENSOR,
-            '实时减光': GLASS, '副厂镜头电子前帘': MOUNT, '快门声': SHUTTER, '构图框': SCREEN, '框外压暗': SCREEN, '安全区': SCREEN,
+            '创意拍法': MODE, '实时减光': GLASS, '副厂镜头电子前帘': MOUNT, '快门声': SHUTTER, '构图框': SCREEN, '框外压暗': SCREEN, '安全区': SCREEN,
             '录制时长': REC, '4:3 全高': SENSOR, '同步扫描': SHUTTER, '扫描频率': SHUTTER,
             '角标': SCREEN, '打开 Gate': KEY, '触发方式': KEY, '语言': SCREEN, '主题皮肤': WHOLE, '内置胶片': SCREEN, 'EVF 居中': EYE,
             '版本': WHOLE, '快门次数': SHUTTER, '开机次数': POWER, '设置文件': CARD, '恢复默认': WHOLE, '基于 NOVA': WHOLE, 'G100D 移植': WHOLE, '手机 App': WHOLE}
@@ -992,6 +994,76 @@ def test_every_setting_points_at_its_place(target):
         cam.cfg('open_combo', combo)
         menu(cam, 3, 1)
         assert cam.call('row_part') == part, combo
+    cam.tap(FN2)
+    cam.dial(1, 1, front=True)
+    cam.run(500)
+    for (t, r), part in {(0, 1): SCREEN, (4, 0): BEHIND, (3, 0): SCREEN, (1, 1): GLASS, (2, 0): REC}.items():
+        menu(cam, t, r)
+        cam.run(700)
+        assert cam.call('row_part') == part and cam.num('cam_turn') == (1024 if part in (SCREEN, BEHIND) else 0), ('chosen from behind', t, r)
+
+
+WINDOW = slice(264, 400), slice(114, 320)             # the screen of the camera that is drawn, inside its frame
+
+
+def test_the_camera_turns_when_it_is_asked_to(target):
+    """Front or back is chosen on the stand and kept, also over a restart. From behind the picture shows through its screen, and only there."""
+    cam = opened(target, **STUFF)
+    texts(cam)
+    menu(cam)
+    cam.run(900)
+    assert '前拨轮看背面' in cam.said and '快门次数' in cam.said
+    solid(cam, 'the front')
+    cam.said.clear()
+    cam.dial(1, 1, front=True)
+    assert cam.num('tab') == 0 and cam.num('gate_side') == 1 and 0 < cam.num('cam_turn') < 1024, 'it turns, and it takes a moment'
+    cam.dial(1, 1, front=True)
+    assert cam.num('gate_side') == 1, 'a dial turned on does not send it back at once'
+    cam.run(900)
+    a = whole(cam)[:, :960]
+    assert not a[WINDOW].any(), 'nothing lies over the picture'
+    rest = (a & 255) < 255
+    rest[258:406, 108:328] = False
+    assert not rest.any(), 'and it shows nowhere else'
+    assert '前拨轮看正面' in cam.said and '胶片' in cam.said
+    cam.cfg('guides', 9)
+    cam.cfg('guide_dim', 3)
+    cam.run(400)
+    b = whole(cam)[:, :960] & 255
+    assert not b[310:350, 130:300].any() and b[264:276, 130:300].min() > 100, 'the frame lines stand on it, and it is dark outside them'
+    cam.cfg('guides', 0)
+    menu(cam, 0, 1)
+    cam.run(900)
+    assert not whole(cam)[WINDOW].any(), 'what is set is seen at once'
+    was = cam.cfg('t_mid')
+    cam.tap(RIGHT)
+    assert cam.cfg('t_mid') > was and not whole(cam)[WINDOW].any()
+    menu(cam, 1, 1)
+    cam.run(900)
+    solid(cam, 'the lens is in front')
+    tap(cam, 240, 300)
+    cam.run(900)
+    assert cam.num('cam_turn') == 1024 and cam.num('gate_side') == 1 and not cam.num('hub') and not whole(cam)[WINDOW].any(), 'a look at the other side'
+    cam.tap(DOWN)
+    cam.run(900)
+    assert cam.num('cam_turn') == 0, 'the next row: where its place is'
+    cam.tap(FN2)
+    cam.run(900)
+    assert cam.num('cam_turn') == 1024, 'on the stand as it was chosen'
+    fresh(cam, 'from behind', 400)
+    tap(cam, 80, 100)
+    assert in_panel(cam), 'the name of the film: to the films'
+    cam.tap(PLAY)
+    cam.run(6000)
+    assert cam.config()['side'] == '1'
+    again = Camera(target, {**DISK, **STUFF, 'A:\\NOVA.CFG': cam.files['A:\\NOVA.CFG']}).boot(1500)
+    again.hold(DISP, 700)
+    menu(again)
+    again.run(900)
+    assert again.num('cam_turn') == 1024
+    tap(again, 240, 300)
+    again.run(900)
+    assert again.num('cam_turn') == 0 and again.num('hub') and again.num('gate_side') == 0, 'a tap turns it as well'
 
 
 def test_what_the_camera_says_about_itself(target):
@@ -1022,6 +1094,9 @@ def test_what_the_camera_says_about_itself(target):
 
 def solid(cam, what, h=640, w=960):
     a = whole(cam, h, w) & 255
+    if cam.num('cam_turn') == 1024:                  # from behind: the screen is a window
+        assert not a[WINDOW].any(), what
+        a[258:406, 108:328] = 255
     assert a.min() == 255, (what, 'the picture shows through', int((a < 255).sum()), [int(v[0]) for v in np.nonzero(a < 255)])
 
 
@@ -1103,6 +1178,197 @@ def test_eight_colours(target):
     assert in_menu(cam) and not cam.num('mix') and cam.num('row_at') == 5
 
 
+# ---- the recipes ----
+
+class Recipe:
+    """One of 创意拍法, as the ARM image has it."""
+    N = 8
+
+    def __init__(self, cam, i):
+        at = cam.sym['RECIPES'] + 80 * i
+        text = [cam.string(cam.num(at + 4 * k)) for k in range(10)]
+        self.name, self.mode, self.time, self.stop, self.iso = text[0], text[4], text[5], text[7], text[9]
+        self.film, self.contrast, self.high, self.shadow, self.sat, self.nd = struct.unpack('<B4bB', cam.raw(at + 40, 6))
+        self.steps = [cam.string(cam.num(at + 48 + 4 * k)) for k in range(8)]
+
+
+def recipes(cam, i=None):
+    """To the list, or on to one of them."""
+    menu(cam, 1, 0)
+    if not cam.num('les'):
+        cam.tap(SET)
+        cam.run(700)
+    assert cam.num('les') == 1
+    if i is not None:
+        while cam.num('les_at') != i:
+            cam.tap(DOWN)
+        cam.tap(SET)
+        assert cam.num('les') == 2
+
+
+def shown(cam, i, full):
+    """How far the picture on the display is from the one in design/shots: the mean difference, 0..255."""
+    name = 'road fall crowd square pan stars torch zoom'.split()[i]
+    want = np.asarray(Image.open(SHOTS / f'{name}-{full}.jpg').convert('RGB')).astype(int)
+    got = whole(cam)[144:432, 24:456]
+    return np.abs(np.stack([got >> 24, got >> 16 & 255, got >> 8 & 255], -1).astype(int) - want).mean()
+
+
+def test_the_recipes_and_their_pictures(target):
+    """The list shows what comes out of each; a recipe begins with the moment, the finished photograph comes down over it, and
+    left or right compares the two."""
+    cam = opened(target, **STUFF)
+    for lang in (0, 1):
+        cam.cfg('lang', lang)
+        cam.call('i18n_init')
+        recipes(cam)
+        for i in range(Recipe.N):
+            assert cam.num('les_at') == i
+            cam.run(900)
+            assert shown(cam, i, 1) < 6, (i, shown(cam, i, 1))
+            if lang:
+                solid(cam, (i, 'list'))
+            cam.tap(DOWN)
+        cam.tap(FN2)
+        assert cam.num('les') == 0 and not cam.num('hub')
+    fresh_at = {2, 5}
+    for i in range(Recipe.N):
+        recipes(cam, i)
+        cam.run(800)
+        assert cam.num('les_full') == 0 and shown(cam, i, 0) < 9, (i, shown(cam, i, 0))
+        cam.run(1700)
+        assert cam.num('les_full') == 1 and shown(cam, i, 1) < 6, (i, shown(cam, i, 1))
+        if i in fresh_at:
+            fresh(cam, i, 700)
+            solid(cam, i)
+            cam.tap(LEFT)
+            cam.run(900)
+            assert shown(cam, i, 0) < 9
+            cam.run(2000)
+            assert cam.num('les_full') == 0, 'it stays as it was chosen'
+        cam.tap(FN2)
+    recipes(cam, 7)
+    cam.tap(DOWN)
+    assert (cam.num('les'), cam.num('les_at')) == (2, 0), 'from one to the next'
+    cam.packet(DISP, PRESS)
+    cam.run(700)
+    assert not cam.num('peek')
+    cam.packet(DISP, RELEASE)
+    cam.run(900)
+    assert in_panel(cam)
+
+
+def test_the_recipes_say_what_to_dial(target):
+    """What stands in them is possible on this camera, and every film is one that is on the shelf."""
+    cam = opened(target, **STUFF)
+    for i in range(Recipe.N):
+        r = Recipe(cam, i)
+        assert r.mode in 'MS' and (r.stop == '自动') == (r.mode == 'S') and r.iso in ('200', '400', '800', '1600'), r.name
+        assert all(r.steps) and r.time.endswith(' 秒'), r.name
+        assert all(v % 5 == 0 for v in (r.contrast, r.high, r.shadow)) and r.sat % 10 == 0, 'the steps of the scale'
+        cam.call('choose', r.film)
+        cam.call('gal_locate', r.film)
+        assert series(cam)[0] == 0 or r.film in films(cam), r.name
+        seconds = eval(r.time[:-2])
+        assert r.nd == 0 or (r.mode == 'M' and seconds >= 1), 'LiveND needs Live View Composite, and that M and a slow shutter'
+
+
+def test_one_key_sets_a_recipe_and_takes_it_back(target):
+    cam = opened(target, **STUFF)
+    for f, warm in ((CINESTILL, 3), (KODACHROME, -2)):  # both have values of their own
+        cam.call('load_id', f)
+        cam.set('wb_shift_ab', warm)
+        cam.cfg('t_contrast', 20)
+        cam.call('tune_keep')
+    for i in (0, 3):
+        r = Recipe(cam, i)
+        recipes(cam, i)
+        cam.tap(SET)
+        assert not is_open(cam), 'the live view is free'
+        assert loaded(cam) == r.film and cam.num('livend_mode') == r.nd
+        assert (cam.num('wb_shift_ab'), cam.cfg('t_contrast')) == (0, r.contrast)
+        assert cam.cfg('t_highlights') == r.high
+        cam.call('feat_chip_text', cam.sym['say'])
+        assert cam.string(cam.sym['say']).split() == [r.mode, *r.time.split(), r.stop, 'ISO', r.iso], 'what has to be dialled, in the live view'
+        reopen(cam)
+        menu(cam, 1, 0)
+        assert cam.string(cam.call('gate_recipe_text', 0)) == r.name
+    recipes(cam, 3)
+    cam.tap(SET)
+    assert is_open(cam) and loaded(cam) == KODACHROME and cam.num('livend_mode') == 0, 'the second took back the first'
+    assert cam.cfg('t_contrast') == 20 and cam.num('wb_shift_ab') == -2
+    cam.call('choose', CINESTILL)
+    assert cam.cfg('t_contrast') == 20 and cam.num('wb_shift_ab') == 3, 'its own values came back'
+    cam.call('choose', KODACHROME)
+    cam.tap(SET)
+    reopen(cam)
+    step(cam, DOWN)                                  # another film by hand: the recipe is over
+    menu(cam, 1, 0)
+    assert cam.string(cam.call('gate_recipe_text', 0)) == '8 种'
+
+
+def test_the_recipes_by_touch(target):
+    cam = opened(target, **STUFF)
+    menu(cam, 1, 1)
+    tap(cam, 700, 174 - 8)
+    cam.run(900)
+    assert cam.num('les') == 1, 'the row'
+    tap(cam, 700, 174 + 47 * 4 - 8)
+    cam.run(2600)
+    assert (cam.num('les'), cam.num('les_at'), cam.num('les_full')) == (2, 4, 1)
+    tap(cam, 240, 300)
+    assert cam.num('les_full') == 0, 'the picture: compare'
+    stroke(cam, 800, 400, 600, 405)
+    assert cam.num('les_at') == 5, 'a stroke: the next one'
+    tap(cam, 100, 110)
+    assert cam.num('les') == 1, 'its name: one step back'
+    tap(cam, 700, 174 + 47 * 1 - 8)
+    tap(cam, 400, 590)
+    assert not is_open(cam) and loaded(cam) == Recipe(cam, 1).film, 'the key'
+
+
+def test_the_recipes_without_their_pictures(target):
+    """An older file, a damaged picture, no file, a card that is pulled: the camera stands there instead, and the key still works."""
+    good = STUFF['A:\\GATESKIN.BIN']
+    at, n = struct.unpack_from('<2I', good, 16 + 64 + 8)
+    hurt = bytearray(good)
+    hurt[at + 9000] ^= 4
+    older = bytearray(good)
+    older[72:76] = b'SKIN'
+    for name, files in (('none', {}), ('older', {'A:\\GATESKIN.BIN': bytes(older)}), ('hurt', {'A:\\GATESKIN.BIN': bytes(hurt)})):
+        cam = opened(target, **files)
+        recipes(cam)
+        cam.run(900)
+        assert cam.num('shot_none') == 1, name
+        solid(cam, name)
+        cam.tap(DOWN)
+        cam.tap(SET)
+        cam.run(600)
+        solid(cam, name)
+        cam.tap(SET)
+        assert not is_open(cam) and loaded(cam) == Recipe(cam, 1).film, name
+    cam = opened(target, **STUFF)
+    recipes(cam)
+    cam.run(900)
+    cam.files.pop('A:\\GATESKIN.BIN')
+    cam.tap(DOWN)
+    cam.run(900)
+    assert cam.num('shot_none') == 1 and cam.num('les') == 1
+    solid(cam, 'pulled')
+
+
+def test_a_click_in_the_recipes_never_waits_long(target):
+    cam = opened(target, **STUFF)
+    cam.cfg('theme', 1)
+    recipes(cam)
+    worst = busy(cam)
+    for k in (DOWN, DOWN, SET, LEFT):
+        cam.tap(k)
+        cam.run(450)
+    assert 0 < worst[0] / 2.6 < 6e6, f'{worst[0] / 2.6e6:.1f} M instructions in one go'
+    print(f'    longest stretch {worst[0] / 2.6e6:.1f} M instructions')
+
+
 def test_reset_asks_twice(target):
     cam = opened(target)
     menu(cam, 0, 2)
@@ -1158,12 +1424,14 @@ def test_the_menu_by_touch(target):
     assert cam.cfg('t_mid') > 0, 'the key follows the finger'
     stroke(cam, 800, 400, 600, 405)
     assert cam.num('tab') == 1, 'a stroke: the next pocket'
-    tap(cam, 700, 174 + 50 * 3 - 8)
+    tap(cam, 700, 174 + 50 * 4 - 8)
     at = struct.unpack('<12h', cam.raw('opt_x', 24))
     tap(cam, at[4] + 20, 590)
     assert cam.cfg('guides') == 4, 'a word on the key'
     tap(cam, 240, 300)
-    assert cam.num('hub') == 1, 'the camera: back to the stand'
+    assert not cam.num('hub') and cam.num('flip') == 1, 'the camera: it turns'
+    tap(cam, 80, 110)
+    assert cam.num('hub') == 1, 'the name of the page: back to the stand'
     tap(cam, 80, 100)
     assert not cam.num('hub') and cam.num('tab') == 4 and cam.num('row_at', 16) == 1, 'the count: to its row'
     tap(cam, HOME[0] + 20, HOME[1] + 30)
@@ -1198,11 +1466,19 @@ def test_everything_that_is_said_has_letters(target):
         to(cam, word)
         cam.dial(1)
         cam.run(200)
+    menu(cam)
+    for _ in range(2):
+        cam.dial(1, 1, front=True)
+        cam.run(500)
     for page in range(5):
         menu(cam, page, 0)
         for _ in range(8):
             cam.tap(DOWN)
             cam.run(60)
+    recipes(cam, 0)
+    for _ in range(8):
+        cam.tap(DOWN)
+        cam.run(60)
     assert cam.asked <= set('旅行'), cam.asked         # a series of the test pack
 
 
@@ -1252,6 +1528,9 @@ def click_through_the_menu(target, theme):
     worst = busy(cam)
     cam.tap(DISP)
     cam.run(450)
+    for _ in range(2):                               # the camera round, and round again
+        cam.dial(1, 1, front=True)
+        cam.run(450)
     cam.tap(SET)
     cam.run(350)
     for _ in range(2):
@@ -1395,7 +1674,7 @@ def test_direct_sd_root_cub_and_vlt_auto_read(target):
 def test_the_frame_of_65_24(target):
     """The frame guide of the XPan: the picture outside it is darkened at once."""
     cam = opened(target)
-    menu(cam, 1, 3)
+    menu(cam, 1, 4)
     cam.cfg('guide_dim', 0)
     for _ in range(9):
         cam.tap(RIGHT)

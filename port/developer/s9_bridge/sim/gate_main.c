@@ -209,7 +209,7 @@ void menu_tick(u32 ms)
     if (say_until && (int)(ms - say_until) >= 0) say_until = 0;
     if (disp_at) {                                   /* a tap goes to the other screen, holding it shows the picture alone */
         if (!(nova_raw_keys() & K_DISP)) { if (peek) unpeek(); else if (in_menu) open_panel(); else open_menu(); disp_at = 0; }
-        else if (!peek && (int)(ms - disp_at) >= 300 && !(in_menu && hub)) { if (!in_menu) apply(); peek = 1; if (in_menu) stale = 1; else { feat_peek(1); tell(T("原图", "Without film"), 60000); } }
+        else if (!peek && (int)(ms - disp_at) >= 300 && !(in_menu && (hub || les))) { if (!in_menu) apply(); peek = 1; if (in_menu) stale = 1; else { feat_peek(1); tell(T("原图", "Without film"), 60000); } }
     }
     if (in_menu) menu_time(ms); else panel_tick(ms);
 }
@@ -250,6 +250,7 @@ void gate_paint(u32 *front, int fresh)
 #endif
     if (fresh || stale) { n_shown = 0; mark_dirty(vx0, vy0, vx1, vy1); stale = 0; }
     if (in_menu && sk_state == SK_READING) { more = 1; skin_read(); if (sk_state == SK_READING) return; veil_at = now; }      /* what is shown stays until the stuff of the menu is there */
+    if (in_menu && les && shot_due && (int)(now - shot_due) >= 0 && !stale && shot_free()) { shot_read(); more = 1; }
     ground_clear = !in_menu || peek;
     rest_make(); move_on(now); scene();
     if (n_need) { more |= boxes_bring(); scene(); n_need = 0; }

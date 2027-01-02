@@ -5,7 +5,8 @@
 The pictures come from design/ui3: bags.py (materials of the app GATE, only read) and things.png. The letters are those of the app, SIL OFL 1.1:
 Gate Song for leather and the jewel box, Gate Hand for the straw bag.
 
-File:  "GSKN", u16 version 1, u16 themes, then {u32 offset, u32 length} for every theme.
+File:  "GSKN", u16 version 1, u16 themes, then {u32 offset, u32 length} for every theme; "SHOT", u32 pictures, then the same for
+every picture of 创意拍法 (tools/gate_shots.py).
 Theme: 128 bytes of head, then pixels and letters. Every offset counts from the beginning of the theme and is a multiple of 4.
    0  "SKIN"   4 length   8 check (FNV-1a over the words after this one)
   12  u16 period, edge, middle, foot      rows of the stuff: the upper edge once, the middle again and again, the foot once
@@ -26,6 +27,7 @@ FW = ROOT / 'port/developer/s9_bridge'
 sys.path[:0] = [str(ROOT / 'design/ui3'), str(FW)]
 import bags
 import gate_font
+import gate_shots
 from fontTools.ttLib import TTFont
 
 FONTS = pathlib.Path(os.environ.get('GATE_APP') or ROOT.parents[1] / 'lumix x') / 'app/src/main/res/font'      # the sources of the app are not public
@@ -33,7 +35,7 @@ PERIOD, ROOM = 192, 106496                            # the work memory of the m
 #         edge, from, to of the middle, rows of the foot   (rows of the sheet bags.make() draws)
 CUT = [(6, 200, 264, 0), (60, 200, 328, 0), (44, 180, 244, 104), None, (50, 200, 280, 148), (68, 200, 264, 162), (106, 230, 294, 180), (60, 200, 328, 0)]
 HAND = [None, 'gate_song.ttf', None, None, 'gate_song.ttf', 'gate_hand.ttf', None, None]
-PLATE = '固件开关用不机次未装已接电源镜头电量快门次数色相饱和分原样照厂识别外'   # written by gate_menu.inc itself
+PLATE = '固件开关用不机次未装已接电源镜头电量快门次数色相饱和分原样照厂识别外前拨轮看背正面胶片'   # written by gate_menu.inc itself
 G100 = '画幅比例当前显示颗粒计数移植'                       # the rows only the DC-G100 has: one GATESKIN.BIN for both cameras
 SCALE = (1.08, .74, .74, .74, .74)
 BIG = (46, 38, 46, 26, 42, 50, 48, 34)                 # how high the handle stands on the key
@@ -279,7 +281,9 @@ def preview(blob, path):
 
 if __name__ == '__main__':
     B = bags.make(); charms(B)
-    T = [theme(k, b) for k, b in enumerate(B)]; head = bytearray(struct.pack('<4s2H', b'GSKN', 1, len(T))); at = 8 + 8 * len(T)
+    T = [theme(k, b) for k, b in enumerate(B)]; shots = gate_shots.all_(); head = bytearray(struct.pack('<4s2H', b'GSKN', 1, len(T))); at = 16 + 8 * (len(T) + len(shots))
     for t in T: head += struct.pack('<2I', at, len(t)); at += len(t)
-    out = bytes(head) + b''.join(T); pathlib.Path(sys.argv[1]).write_bytes(out); print([len(t) for t in T], len(out))
+    head += struct.pack('<4sI', b'SHOT', len(shots))
+    for t in shots: head += struct.pack('<2I', at, len(t)); at += len(t)
+    out = bytes(head) + b''.join(T + shots); pathlib.Path(sys.argv[1]).write_bytes(out); print([len(t) for t in T], len(out))
     if len(sys.argv) > 2: preview(out, sys.argv[2])

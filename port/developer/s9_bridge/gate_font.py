@@ -18,7 +18,7 @@ from fontTools.ttLib import TTFont
 
 HERE = Path(__file__).resolve().parent
 DESIGN = HERE.parents[2] / 'design'
-SOURCES = 'gate_main.c gate_g100d.inc gate_films.inc gate_menu.inc gate_rows.inc gate_i18n.c feat_g100d.c gate_tables.inc'.split()
+SOURCES = 'gate_main.c gate_g100d.inc gate_films.inc gate_menu.inc gate_recipes.inc gate_rows.inc gate_i18n.c feat_g100d.c gate_tables.inc'.split()
 LATIN = ''.join(chr(c) for c in range(33, 127) if chr(c) not in '"$;<=>@[\\]^_`{|}~') + '·−×'
 LABEL = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789-.+/'
 

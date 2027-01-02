@@ -82,7 +82,8 @@ produced for interoperability research. They are **not Panasonic releases or end
 ## Trademarks and contact
 
 Panasonic and LUMIX are trademarks of Panasonic Holdings Corporation. This project is independent and not affiliated
-with, sponsored by or endorsed by Panasonic. Other names identify hardware, film stock or styles only.
+with, sponsored by or endorsed by Panasonic. Other names identify hardware, film stock or styles only. The word LUMIX on the
+drawing of the camera in the menu of Gate only shows what stands on the front of that camera.
 
 Bug reports and permission questions: open an issue at <https://github.com/SodaPromise/nova-on-g100d/issues> or email
 the maintainer at <sodaxunuo@gmail.com>.
@@ -131,7 +132,7 @@ the maintainer at <sodaxunuo@gmail.com>.
 
 ## 商标与联系信息
 
-Panasonic 和 LUMIX 是 Panasonic Holdings Corporation 的商标。本项目独立开发，与 Panasonic 无关联，未受其赞助，也未获其背书。其他名称仅用于标识硬件、胶片或风格。
+Panasonic 和 LUMIX 是 Panasonic Holdings Corporation 的商标。本项目独立开发，与 Panasonic 无关联，未受其赞助，也未获其背书。其他名称仅用于标识硬件、胶片或风格。Gate 菜单里相机线稿上的 LUMIX 字样，只是照实画出这台相机正面的文字。
 
 错误报告与许可问题：请在 GitHub Issues 通过 <https://github.com/SodaPromise/nova-on-g100d/issues> 提交问题，或发送电子邮件至维护者 <sodaxunuo@gmail.com>。
 

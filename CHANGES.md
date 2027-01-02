@@ -11,7 +11,7 @@ New files: `src/key_scan.inc` (keys), `s9_bridge/sim/quick_g100d.inc` (quick bar
 ## V0.914 mod 14 / Gate 1.2 + Gate Toolbox 1.7 (2027-01-01, `standard` only)
 
 A new interface on both levels, 16 famous film stocks more, and materials for the menu from the card. Checked in the emulated camera:
-**157 / 157 automated tests** (103 firmware, 35 toolbox, 19 installer). **Not yet tried on a real camera**; the boot, the hooks and the
+**164 / 164 automated tests** (110 firmware, 35 toolbox, 19 installer). **Not yet tried on a real camera**; the boot, the hooks and the
 installer are those of Gate 1.1.
 
 - **Choosing a film happens on the picture itself (`gate_films.inc`, `gate_g100d.inc`, `gate_main.c`):** no gradient, no panel, no frame round
@@ -23,10 +23,22 @@ installer are those of Gate 1.1.
 - **The menu is a stand (`gate_stage.inc`, `gate_cam.inc`, `gate_menu.inc`, `gate_can.c`):** full screen. On the left a line drawing of the camera
   says what the camera knows of itself: battery in five steps, shutter count, lens on or off, power-ons, clock. On the right five pockets with
   the settings; each says what was changed inside. An open pocket joins every setting to the part of the camera it concerns with a thin line.
-  The live window of 1.1 is gone: hold DISP inside a pocket to look at the picture.
+  Hold DISP inside a pocket to look at the picture.
+- **The drawing is new (`gate_camera.py`):** front and back of the DC-G100D after straight photographs, four strengths of line, the word LUMIX on
+  the front, and the keys where they really are (Fn1, Fn3 and Fn4 stood in the wrong places before).
+- **The camera turns round:** the front dial on the stand, or a tap on the drawing. Gate remembers the side (`side=` in `NOVA.CFG`). A setting that
+  lives on the other side still turns the camera while it is chosen. On the back the drawn screen is a window to the live picture with the film in it.
+  It shows the part behind it at its real size: a way to shrink the whole picture is not known on this camera.
+- **Creative shots / 创意拍法 (`sim/gate_recipes.inc`, `design/shots/scenes.py`, `tools/gate_shots.py`), first row of the pocket Shoot:** light trails,
+  silky water, one stands still, empty square, panning, star trails, painting with light, zoom burst. Each has the scene as one moment and as the
+  long exposure, four steps, mode, shutter, aperture and ISO, and what Gate sets. SET sets the film, its values and LiveND and goes back to the live
+  view, where the four numbers stay for 9 seconds. SET again on the same recipe brings back what was there before (until the camera is switched off).
+  - **Not set by Gate:** mode dial, shutter, aperture, ISO. Where this camera keeps them is not known, so they are only shown.
+  - **Not tried on a camera:** the numbers are starting points. Three steps for Live View Composite follow the manual of another LUMIX (DC-G9M2).
+  - The 16 pictures are simulations drawn for this project. They are in `GATESKIN.BIN`; without them the camera drawing stands there and SET works.
 - **Eight themes, each with its own hand (`gate_theme.inc`, `gate_charms.inc`, `tools/gate_skin.py`):** ground, strap, handle, drawing, objects and
   letters. New: **Leica red**, after the palette of upstream NOVA. Lime stays the default and the plainest.
-- **`GATESKIN.BIN`, a new file on the card (528,984 bytes):** the materials, read strip by strip. Without it, or if it is damaged, or if the card
+- **`GATESKIN.BIN`, a new file on the card (889,324 bytes):** the materials and the pictures of the recipes, read piece by piece. Without it, or if it is damaged, or if the card
   is pulled half-way, the menu draws a plain ground; the drawing, the pockets and every setting are still there.
 - **112 LUTs, 14 series:** new are 国民胶卷 (Kodak ColorPlus 200 "CP200", Fuji C200, Pro Image 100, Premium 400, Lucky C200, Konica Centuria,
   Agfa Ultra 100, Lomo 800) and 传奇胶卷 (Fortia SP, E100VS, 160NS, Instax, Plus-X 125, Lucky SHD 100, Delta 3200, Rollei IR 400). These are
@@ -35,7 +47,7 @@ installer are those of Gate 1.1.
 - **Larger box art:** `MYLUTS.BIN` carries a 96 x 128 picture beside the small one. Packs without it still work.
 - **Keys that changed:** Fn2 while choosing goes back to the film from before; hold SET to put a film into the case; while a value is open the
   rear dial turns it (1.1: next value). A setting in the menu is one SET further away than in 1.1.
-- **Size:** image 345,496 B (362,824 in 1.1), 28,352 B free after the scratch buffers; longest stretch of work on a click below 6.0 M instructions.
+- **Size:** image 369,348 B (362,824 in 1.1), 4,480 B free after the scratch buffers; longest stretch of work on a click below 6.0 M instructions.
 - **Toolbox 1.7:** writes, backs up and restores `GATESKIN.BIN` with the rest, packs up to 128 LUTs with both box sizes, new key guide. Who never packed anything but the 96 LUTs of
   Gate 1.1 gets the 112 by itself; a pack of your own stays as it is.
 - **Not in this version:** sending photos with one key. The functions of the hotspot are known for the DC-G100 V1.3 only, not for the

@@ -111,3 +111,21 @@ if __name__ == '__main__':
         cam.tap(DOWN)
         cam.run(1200)
         sheet([eight[7], shot(cam)], 'gate12-leica-red.jpg', 2, 960)
+        cam = camera()                               # the camera from behind, and the recipes
+        films(cam)
+        cam.tap(DISP)
+        cam.dial(1, 1, front=True)
+        cam.run(1500)
+        new = [shot(cam)]
+        cam.dial(1, 1, front=True)
+        cam.tap(RIGHT)
+        cam.tap(SET)
+        cam.tap(SET)
+        cam.run(1200)
+        new.append(shot(cam))
+        for keys in ([SET], [DOWN, DOWN]):
+            for k in keys:
+                cam.tap(k)
+            cam.run(3000)
+            new.append(shot(cam))
+        sheet(new, 'gate12-creative.jpg', 2, 960)

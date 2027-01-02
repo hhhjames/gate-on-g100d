@@ -1197,14 +1197,14 @@ extern int og_uv; void og_uv_changed(void);
 /* settings that are not fields of cfg: {key, variable, min, max, default} */
 #ifdef GATE_UI
 #include "sound_g100d.h"
-extern int gate_view, gate_view_key, gate_hint, gate_grain_all, gate_evf_ui, gate_builtin_mask, gate_corner;
+extern int gate_view, gate_view_key, gate_hint, gate_grain_all, gate_evf_ui, gate_builtin_mask, gate_corner, gate_side;
 #ifdef G100_MODEL                                          /* the DC-G100: the shape of the picture and the key that opens Gate */
 extern int g100_shape, g100_open_key;
 #define MODEL_ITEMS(X) X(pic_shape, g100_shape, 0, 3, 0) X(g100_open, g100_open_key, 0, 1, 0)
 #else
 #define MODEL_ITEMS(X)
 #endif
-#define GATE_ITEMS(X) X(view, gate_view, 0, 2, 0) X(view_key, gate_view_key, 0, 1, 1) X(hint, gate_hint, 0, 1, 1) X(shutter, gate_shutter, 0, 8, 0) X(grain_all, gate_grain_all, 0, 4, 0) X(evf_ui, gate_evf_ui, 0, 2, 0) X(builtin, gate_builtin_mask, 0, 127, 127) X(corner, gate_corner, 0, 2, 1) MODEL_ITEMS(X)
+#define GATE_ITEMS(X) X(view, gate_view, 0, 2, 0) X(view_key, gate_view_key, 0, 1, 1) X(hint, gate_hint, 0, 1, 1) X(shutter, gate_shutter, 0, 8, 0) X(grain_all, gate_grain_all, 0, 4, 0) X(evf_ui, gate_evf_ui, 0, 2, 0) X(builtin, gate_builtin_mask, 0, 127, 127) X(corner, gate_corner, 0, 2, 1) X(side, gate_side, 0, 1, 0) MODEL_ITEMS(X)
 #define GATE_CFG 3200                                     /* bytes of NOVA.CFG kept free for the case and the values of the films */
 #else
 #define GATE_ITEMS(X)

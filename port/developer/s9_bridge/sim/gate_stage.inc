@@ -299,7 +299,7 @@ static thing things[THINGS], none; static int n_things; static spot shown[THINGS
 static char pool[POOL]; static int n_pool;
 static int vx0, vy0, vx1, vy1;                       /* the view: the canvas and, in the viewfinder, what is round it */
 static u32 dirty[LAYER_H / 16];                      /* cells of CELL x 16 pixels that have to be made again, a row of the view in a word */
-enum { T_TEXT, T_FILL, T_ROUND, T_BOX, T_CHARM, T_MARKS, T_LINE, T_POCKET, T_OBJECT, T_CAMERA, T_KEY };
+enum { T_TEXT, T_FILL, T_ROUND, T_BOX, T_CHARM, T_MARKS, T_LINE, T_POCKET, T_OBJECT, T_CAMERA, T_KEY, T_SHOT };
 static void mark_dirty(int x0, int y0, int x1, int y1)
 {
     x0 -= vx0; x1 -= vx0; y0 -= vy0; y1 -= vy0; int w = vx1 - vx0, h = vy1 - vy0;

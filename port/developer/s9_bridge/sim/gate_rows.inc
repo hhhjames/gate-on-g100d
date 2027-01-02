@@ -2,7 +2,7 @@
 #include "gate.h"
 #include "sound_g100d.h"
 
-int gate_view, gate_view_key, gate_hint, gate_grain_all, gate_evf_ui, gate_builtin_mask = 127, gate_corner = 1;
+int gate_view, gate_view_key, gate_hint, gate_grain_all, gate_evf_ui, gate_builtin_mask = 127, gate_corner = 1, gate_side;
 static int gate_builtin_preset;
 
 #define ON_OFF { OFF_ON_ZH, OFF_ON_EN }
@@ -76,6 +76,7 @@ static const gate_row ROW_PICTURE[] = {
  { {"全局颗粒", "Global grain"}, {"所有胶片用同一种颗粒。全部关闭，连拍写卡更快。", "One grain for all films. All off keeps bursts fast."}, {GRAIN_ALL_ZH, GRAIN_ALL_EN}, {&gate_grain_all, 0, 4, 0, 0, grain_all_changed}, .part = P_SENSOR },
 };
 static const gate_row ROW_SHOOT[] = {
+ { {"创意拍法", "Creative shots"}, {"八种长曝光的拍法：效果图、步骤、要拨的参数。按一下，胶片和数值就设好。", "Eight long exposures: what comes out, the steps, the settings. One key sets the film and its values."}, {0, 0}, {0}, gate_recipe_text, 0, 0, 2, .part = P_MODE },
  { {"实时减光", "LiveND"}, {"在实时视图合成里连拍多张再平均，像加了减光镜。用 M 档，要上三脚架。", "Averages many frames in Live View Composite, like an ND filter. M mode, on a tripod."}, {ND_ZH, ND_EN}, {&livend_mode, 0, 6, 0, 0, livend_changed}, .part = P_GLASS },
  { {"副厂镜头电子前帘", "EFC for other lenses"}, {"让副厂电子镜头也能用电子前帘快门，最快 1/500 秒。", "Electronic front curtain with lenses of other makers, up to 1/500 s."}, ON_OFF, {&efc_unlock, 0, 1, 0, 0, efc_changed}, .part = P_MOUNT },
  { {"快门声", "Shutter sound"}, {"换掉电子快门的声音，选原厂就还原。声音放在卡里的 SHUTTER.SND。", "For the electronic shutter. The sounds are in SHUTTER.SND on the card."}, {SHOW_ZH, SHOW_EN}, {&gate_shutter, 0, 8, 0, 0, shutter_changed}, txt_shutter, .part = P_SHUTTER },

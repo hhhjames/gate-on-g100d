@@ -1,7 +1,7 @@
 /* What the Gate edition's files share: gate_main.c (panel, menu, live view line) and pages_g100d.c (the settings). */
 #pragma once
 #include "menu.h"
-enum { P_WHOLE, P_SENSOR, P_GLASS, P_MOUNT, P_SHUTTER, P_REC, P_MODE, P_FINDER, P_CARD, P_SCREEN, P_EYE, P_DISP, P_MENU, P_DEL, P_POWER, P_FN3, P_FN1, P_SEND, P_KEY /* the one that opens Gate */, P_N = P_KEY };
+enum { P_WHOLE, P_SENSOR, P_GLASS, P_MOUNT, P_SHUTTER, P_REC, P_MODE, P_FINDER, P_CARD, P_SCREEN, P_EYE, P_DISP, P_MENU, P_DEL, P_POWER, P_FN3, P_FN1, P_SEND, P_BACK /* all of it, from behind */, P_KEY /* the one that opens Gate */, P_N = P_KEY };
 typedef struct {
     int *val, lo, hi, step;                          /* step 0: lo..hi are choices */
     const char *unit;
@@ -14,7 +14,7 @@ typedef struct {
     const char *(*text)(item *);                     /* shown instead of the value */
     void (*act)(item *);                             /* SET, twice */
     int *needs;                                      /* the row counts only while this is not 0 */
-    u8 mixer;                                        /* SET opens the eight colours */
+    u8 mixer;                                        /* SET opens 1 the eight colours, 2 the recipes */
     u8 part;                                         /* the place in the camera it works on, P_... */
 } gate_row;
 typedef struct { const char *title[2]; const gate_row *rows; int n; } gate_tab;
@@ -34,6 +34,7 @@ extern const gate_tab gate_tabs[GATE_TABS];
 enum { VIEW_FULL, VIEW_ROW, VIEW_PICTURE };          /* how much of the camera's display stays in the live view */
 extern int gate_view, gate_view_key;                 /* the setting; 1 = a short DISP switches it */
 extern int gate_hint;                                /* kept in NOVA.CFG for the versions up to 1.1 */
+extern int gate_side;                                /* the side of the camera the menu shows: 0 the front, 1 the back */
 extern int gate_corner;                              /* the corner of the live view: 0 nothing, 1 the box of the film, 2 its name along the top */
 extern int gate_grain_all;                           /* global grain master switch: 0 per-film, 1 all off, 2..4 all low..high */
 extern int gate_evf_ui;                              /* the layout in the viewfinder: 0 auto, 1 off (always LCD 960x640), 2 on (always EVF) */
@@ -50,6 +51,8 @@ static inline int rest_x(int evf, int alt) { (void)evf; return alt ? 856 : 892; 
 static inline int rest_y(int evf, int alt) { (void)evf; return alt ? 504 : 556; }
 #endif
 unsigned char *gate_pool(void);                      /* plat */
+unsigned char *gate_shot_mem(void);                  /* plat: 22,528 bytes, for one picture of the recipes */
+const char *gate_recipe_text(item *);                /* the recipe that is set, or how many there are */
 int gd_rest_alt(void);                               /* plat: 1 = the camera itself writes where the box would stand */
 const unsigned short *gate_rest(void);               /* the box, 48 x 64 pixels RGB565; 0 = there is none */
 int gate_rest_make(void);                            /* make it if another film is in the camera */

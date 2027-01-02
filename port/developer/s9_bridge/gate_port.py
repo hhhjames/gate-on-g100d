@@ -291,6 +291,8 @@ static void osd_probe_dump(void)
     # The one box that stays in the corner of the live view, 48 x 64 pixels of the layer. Where the camera itself writes in
     # that corner (the count of the pictures, the touch tabs) it stands a little higher and further in.
     edit('static void restore_stock_fb_if_needed(void)\n{', '''unsigned char *gate_pool(void) { return g_lease_pool; }
+static unsigned char g_shot_mem[22528] __attribute__((aligned(64)));
+unsigned char *gate_shot_mem(void) { return g_shot_mem; }
 extern const u16 *gate_rest(void); extern int gate_rest_make(void);
 static u32 g_rest_alt;
 /* Does the camera write in this field of its own picture? Letters cover rows and columns; a line of the frame guide covers one
